@@ -698,13 +698,13 @@ export const AuthScreen: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-                  Anon / Public API Key
+                  Anon / Publishable API Key (স্ক্রিনশটের Publishable key বা Legacy anon key)
                 </label>
                 <textarea
                   rows={2}
                   value={sbKeyInput}
                   onChange={(e) => setSbKeyInput(e.target.value)}
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  placeholder="sb_publishable_... অথবা eyJhbGciOi..."
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                 />
               </div>

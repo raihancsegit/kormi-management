@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 import { dbStore } from '@kormi/database';
-import { CadreUser, CaseStatus } from '@kormi/shared-types';
+import { CadreUser, CaseStatus, SocialPost } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/Auth/AuthScreen';
@@ -13,7 +13,9 @@ import { Sidebar, WebTabType } from '@/components/Sidebar';
 import { OverviewCockpit } from '@/components/OverviewCockpit';
 import { CadreDirectory } from '@/components/CadreDirectory';
 import { VigilanceKanban } from '@/components/VigilanceKanban';
+import { SocialFeed } from '@/components/SocialFeed';
 import { GisWarRoom } from '@/components/GisWarRoom';
+import { WalkieTalkieBroadcast } from '@/components/WalkieTalkieBroadcast';
 import { PublicMediaShield } from '@/components/PublicMediaShield';
 import { SystemSettings } from '@/components/SystemSettings';
 import { supabaseInsertCadre } from '@/lib/supabase';
@@ -31,25 +33,29 @@ function DashboardInner() {
   const [divisions, setDivisions] = useState(dbStore.getDivisions());
   const [districts, setDistricts] = useState(dbStore.districts);
   const [fieldTasks, setFieldTasks] = useState(dbStore.fieldTasks);
+  const [posts, setPosts] = useState<SocialPost[]>(dbStore.posts);
 
   // On mount, fetch live data from API
   useEffect(() => {
     async function loadLiveData() {
       try {
-        const [liveKpis, liveCadres, liveDossiers, liveDivs, liveDistricts, liveTasks] = await Promise.all([
-          api.getKPIs(),
-          api.getCadres(),
-          api.getDossiers(),
-          api.getDivisions(),
-          api.getDistricts(),
-          api.getFieldTasks()
-        ]);
+        const [liveKpis, liveCadres, liveDossiers, liveDivs, liveDistricts, liveTasks, livePosts] =
+          await Promise.all([
+            api.getKPIs(),
+            api.getCadres(),
+            api.getDossiers(),
+            api.getDivisions(),
+            api.getDistricts(),
+            api.getFieldTasks(),
+            api.getPosts()
+          ]);
         if (liveKpis) setKpis(liveKpis);
         if (liveCadres?.length) setCadres(liveCadres);
         if (liveDossiers?.length) setDossiers(liveDossiers);
         if (liveDivs?.length) setDivisions(liveDivs);
         if (liveDistricts?.length) setDistricts(liveDistricts);
         if (liveTasks?.length) setFieldTasks(liveTasks);
+        if (livePosts?.length) setPosts(livePosts);
       } catch (e) {
         // Fallback already handled
       }
@@ -80,18 +86,21 @@ function DashboardInner() {
   // 3. Authenticated State -> Load Command Center for Logged-In Cadre
   const handleRefresh = async () => {
     try {
-      const [liveKpis, liveCadres, liveDossiers] = await Promise.all([
+      const [liveKpis, liveCadres, liveDossiers, livePosts] = await Promise.all([
         api.getKPIs(),
         api.getCadres(),
-        api.getDossiers()
+        api.getDossiers(),
+        api.getPosts()
       ]);
       setKpis(liveKpis);
       setCadres([...liveCadres]);
       setDossiers([...liveDossiers]);
+      setPosts([...livePosts]);
     } catch (e) {
       setKpis(dbStore.getKPIs());
       setCadres([...dbStore.getUsers()]);
       setDossiers([...dbStore.getDossiers()]);
+      setPosts([...dbStore.posts]);
     }
   };
 
@@ -151,7 +160,7 @@ function DashboardInner() {
 
       {/* Main Command Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left 6-Tab Navigation Sidebar */}
+        {/* Left 8-Tab Navigation Sidebar */}
         <Sidebar
           activeTab={activeTab}
           onTabChange={(tab) => {
@@ -159,6 +168,7 @@ function DashboardInner() {
             if (tab !== 'dossiers') setSelectedDossierId(null);
           }}
           pendingDossierCount={pendingDossierCount}
+          currentUser={user}
         />
 
         {/* Center / Right Content Panel */}
@@ -191,8 +201,23 @@ function DashboardInner() {
             />
           )}
 
+          {activeTab === 'feed' && (
+            <SocialFeed
+              currentUser={user}
+              posts={posts}
+              onRefreshPosts={handleRefresh}
+            />
+          )}
+
           {activeTab === 'gismap' && (
             <GisWarRoom districts={districts} divisions={divisions} />
+          )}
+
+          {activeTab === 'radio' && (
+            <WalkieTalkieBroadcast
+              currentUser={user}
+              onlineCount={kpis.online_cadres_count}
+            />
           )}
 
           {activeTab === 'media' && <PublicMediaShield />}

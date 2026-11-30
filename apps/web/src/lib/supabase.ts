@@ -196,3 +196,51 @@ export async function supabaseUpdateDossierStatus(
     return false;
   }
 }
+
+export async function supabaseGetPosts(scope?: string): Promise<any[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    let query = client.from('social_posts').select('*').order('created_at', { ascending: false });
+    if (scope && scope !== 'ALL') {
+      query = query.eq('scope', scope);
+    }
+    const { data, error } = await query;
+    if (error || !data) return null;
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function supabaseInsertPost(post: any): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('social_posts').insert([post]);
+    return !error;
+  } catch (err) {
+    return false;
+  }
+}
+
+export async function supabaseReactPost(postId: string, reactionType: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    // Increment reaction count
+    const col = reactionType === 'SALUTE' ? 'salutes_count' : reactionType === 'FIRE' ? 'salutes_count' : 'likes_count';
+    const { data: post } = await client.from('social_posts').select(col).eq('id', postId).single();
+    if (post) {
+      const current = (post as any)[col] || 0;
+      await client.from('social_posts').update({ [col]: current + 1 }).eq('id', postId);
+      return true;
+    }
+    return false;
+  } catch (err) {
+    return false;
+  }
+}

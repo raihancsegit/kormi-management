@@ -9,13 +9,22 @@ import {
   FileText,
   CheckCircle,
   Share2,
-  Clock
+  Clock,
+  Plus,
+  Copy,
+  Check
 } from 'lucide-react';
 
 export const PublicMediaShield: React.FC = () => {
   const [pressTitle, setPressTitle] = useState('');
   const [pressContent, setPressContent] = useState('');
   const [publishSuccess, setPublishSuccess] = useState(false);
+
+  // New Debunk state
+  const [showAddDebunk, setShowAddDebunk] = useState(false);
+  const [newRumor, setNewRumor] = useState('');
+  const [newFact, setNewFact] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [counterAlerts, setCounterAlerts] = useState([
     {
@@ -34,15 +43,63 @@ export const PublicMediaShield: React.FC = () => {
     }
   ]);
 
+  const [publishedPressList, setPublishedPressList] = useState([
+    {
+      id: 'p1',
+      title: 'বগুড়ায় নেতাকর্মীদের ওপর হামলার তীব্র প্রতিবাদ ও দেশব্যাপী কেন্দ্রীয় বিক্ষোভ কর্মসূচি',
+      date: 'আজ সকাল ১০:০০',
+      reach: '৪৫,০০০+ তৃণমূল কর্মী'
+    }
+  ]);
+
   const handlePublishPress = (e: React.FormEvent) => {
     e.preventDefault();
     if (!pressTitle || !pressContent) return;
+
+    const newPress = {
+      id: `p-${Date.now()}`,
+      title: pressTitle.trim(),
+      date: 'এইমাত্র',
+      reach: 'সকল সক্রিয় কর্মী ও পাবলিক পোর্টাল'
+    };
+
+    setPublishedPressList([newPress, ...publishedPressList]);
     setPublishSuccess(true);
+    setPressTitle('');
+    setPressContent('');
+
     setTimeout(() => {
-      setPressTitle('');
-      setPressContent('');
       setPublishSuccess(false);
-    }, 3000);
+    }, 4000);
+  };
+
+  const handleAddDebunk = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRumor || !newFact) return;
+
+    const newAlert = {
+      id: `c-${Date.now()}`,
+      rumor: newRumor.trim(),
+      fact: newFact.trim(),
+      status: 'SHIELD_ACTIVE',
+      published_at: 'এইমাত্র'
+    };
+
+    setCounterAlerts([newAlert, ...counterAlerts]);
+    setNewRumor('');
+    setNewFact('');
+    setShowAddDebunk(false);
+  };
+
+  const handleCopyShare = (item: typeof counterAlerts[0]) => {
+    const text = `🚨 ফ্যাক্ট-চেক সতর্কবার্তা:\n\n🔴 অপপ্রচার: ${item.rumor}\n\n🟢 দলের আনুষ্ঠানিক সত্যতা: ${item.fact}\n\n— প্রচার সেল, কর্মীশক্তি ওএস`;
+    try {
+      navigator.clipboard.writeText(text);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId(null), 3000);
+    } catch (e) {
+      // ignore
+    }
   };
 
   return (
@@ -56,11 +113,11 @@ export const PublicMediaShield: React.FC = () => {
               পাবলিক মিডিয়া ও সাইবার কাউন্টার-শিল্ড কনসোল
             </h2>
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
-              সাইবার সেল
+              সাইবার সেল v3.0
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            কেন্দ্রীয় আনুষ্ঠানিক প্রেস বিজ্ঞপ্তি প্রকাশ এবং প্রতিপক্ষের বিভ্রান্তিকর অপপ্রচারের বিরুদ্ধে তাৎক্ষণিক ফ্যাক্ট-চেক শিল্ড
+            কেন্দ্রীয় প্রেস বিজ্ঞপ্তি প্রকাশ এবং প্রতিপক্ষের বিভ্রান্তিকর অপপ্রচারের বিরুদ্ধে তাত্ক্ষণিক ফ্যাক্ট-চেক শিল্ড
           </p>
         </div>
       </div>
@@ -77,7 +134,7 @@ export const PublicMediaShield: React.FC = () => {
           </div>
 
           {publishSuccess && (
-            <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-bold flex items-center gap-2">
+            <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 rounded-xl text-xs font-bold flex items-center gap-2 animate-fadeIn">
               <CheckCircle className="w-4 h-4 text-emerald-400" />
               <span>প্রেস বিজ্ঞপ্তি সফলভাবে দেশব্যাপী তৃণমূল অ্যাপ ও পাবলিক পোর্টালে প্রকাশিত হয়েছে!</span>
             </div>
@@ -120,6 +177,29 @@ export const PublicMediaShield: React.FC = () => {
               <span>দেশব্যাপী সকল কর্মীর ফোনে লাইভ ব্রডকাস্ট করুন</span>
             </button>
           </form>
+
+          {/* Published Archive Stream */}
+          <div className="pt-2 border-t border-slate-800/80 space-y-2">
+            <span className="text-[11px] font-bold text-slate-400 block uppercase tracking-wider">
+              সম্প্রতি প্রকাশিত প্রেস বিজ্ঞপ্তি:
+            </span>
+            <div className="space-y-2">
+              {publishedPressList.map((p) => (
+                <div
+                  key={p.id}
+                  className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 text-xs flex items-center justify-between"
+                >
+                  <div className="space-y-0.5 pr-2">
+                    <p className="font-bold text-white leading-snug">{p.title}</p>
+                    <span className="text-[10px] text-slate-500 font-mono">{p.date} • {p.reach}</span>
+                  </div>
+                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full shrink-0 font-bold">
+                    সক্রিয়
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* Right: Counter-Propaganda & Fake News Shield */}
@@ -129,10 +209,60 @@ export const PublicMediaShield: React.FC = () => {
               <AlertOctagon className="w-4 h-4 text-rose-400" />
               <span>অপপ্রচার প্রতিরোধ ও ফ্যাক্ট-চেক শিল্ড</span>
             </h3>
-            <span className="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-bold">
-              সক্রিয় ডিফেন্স
-            </span>
+            <button
+              onClick={() => setShowAddDebunk(!showAddDebunk)}
+              className="text-xs text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-xl transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>নতুন ফ্যাক্ট-চেক</span>
+            </button>
           </div>
+
+          {/* Add New Debunk Card */}
+          {showAddDebunk && (
+            <form onSubmit={handleAddDebunk} className="p-4 bg-obsidian-950 rounded-xl border border-slate-800 space-y-3 animate-fadeIn">
+              <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>নতুন গুজব খণ্ডন এলার্ট তৈরি</span>
+              </h4>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">গুজব বা অপপ্রচার:</label>
+                <input
+                  type="text"
+                  value={newRumor}
+                  onChange={(e) => setNewRumor(e.target.value)}
+                  placeholder="যেমন: সামাজিক মাধ্যমে ভুয়া অডিও ক্লিপ ছড়ানো হচ্ছে..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400 block mb-1">দলের আনুষ্ঠানিক সত্যতা (Fact):</label>
+                <textarea
+                  rows={2}
+                  value={newFact}
+                  onChange={(e) => setNewFact(e.target.value)}
+                  placeholder="যেমন: এটি এআই দিয়ে তৈরি ভুয়া ক্লিপ, ফরেনসিকে প্রমাণিত..."
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-emerald-500 resize-none"
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddDebunk(false)}
+                  className="px-3 py-1.5 text-xs text-slate-400 hover:text-white bg-slate-800 rounded-xl"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 rounded-xl shadow-md"
+                >
+                  প্রকাশ করুন
+                </button>
+              </div>
+            </form>
+          )}
 
           <div className="space-y-3.5">
             {counterAlerts.map((item) => (
@@ -156,9 +286,21 @@ export const PublicMediaShield: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-end pt-1">
-                  <button className="text-[11px] font-bold text-cyan-400 hover:underline flex items-center gap-1">
-                    <Share2 className="w-3 h-3" />
-                    <span>কর্মীদের মধ্যে শেয়ার নির্দেশিকা পাঠান</span>
+                  <button
+                    onClick={() => handleCopyShare(item)}
+                    className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1.5 transition-all"
+                  >
+                    {copiedId === item.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-emerald-400">কপি সম্পন্ন! সোশ্যাল মিডিয়ায় শেয়ার করুন</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>শেয়ার টেক্সট কপি করুন</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>

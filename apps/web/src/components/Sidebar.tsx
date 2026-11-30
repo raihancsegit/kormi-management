@@ -10,33 +10,77 @@ import {
   Settings,
   Lock,
   ChevronRight,
+  MessageSquare,
+  Radio
 } from 'lucide-react';
+import { CadreUser } from '@kormi/shared-types';
 
-export type WebTabType = 'overview' | 'cadres' | 'dossiers' | 'gismap' | 'media' | 'settings';
+export type WebTabType =
+  | 'overview'
+  | 'cadres'
+  | 'dossiers'
+  | 'feed'
+  | 'gismap'
+  | 'radio'
+  | 'media'
+  | 'settings';
 
 interface SidebarProps {
   activeTab: WebTabType;
   onTabChange: (tab: WebTabType) => void;
   pendingDossierCount: number;
+  currentUser: CadreUser;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onTabChange,
   pendingDossierCount,
+  currentUser
 }) => {
-  const navItems: { id: WebTabType; label: string; icon: React.ComponentType<any>; badge?: number; color?: string }[] = [
+  const navItems: {
+    id: WebTabType;
+    label: string;
+    icon: React.ComponentType<any>;
+    badge?: number;
+    color?: string;
+  }[] = [
     { id: 'overview', label: '১. সারসংক্ষেপ ককপিট', icon: LayoutDashboard },
     { id: 'cadres', label: '২. কর্মী ও স্মার্ট আইডি', icon: Users },
-    { id: 'dossiers', label: '৩. অন্তর্ঘাত ডসিয়ার কানবান', icon: ShieldAlert, badge: pendingDossierCount, color: 'text-rose-400' },
-    { id: 'gismap', label: '৪. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
-    { id: 'media', label: '৫. পাবলিক মিডিয়া শিল্ড', icon: Megaphone },
-    { id: 'settings', label: '৬. সিকিউরিটি পলিসি ও অডিট', icon: Settings },
+    {
+      id: 'dossiers',
+      label: '৩. অন্তর্ঘাত ডসিয়ার কানবান',
+      icon: ShieldAlert,
+      badge: pendingDossierCount,
+      color: 'text-rose-400'
+    },
+    { id: 'feed', label: '৪. মাঠ সোশ্যাল বুলেটিন', icon: MessageSquare, color: 'text-emerald-400' },
+    { id: 'gismap', label: '৫. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
+    { id: 'radio', label: '৬. ওয়াকি-টকি ও ব্রডকাস্টার', icon: Radio, color: 'text-amber-400' },
+    { id: 'media', label: '৭. পাবলিক মিডিয়া শিল্ড', icon: Megaphone },
+    { id: 'settings', label: '৮. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
   ];
+
+  const getClearanceLevel = () => {
+    switch (currentUser.role) {
+      case 'HIGH_COMMAND_CENTRAL':
+        return { label: 'TOP SECRET / L6', color: 'text-emerald-400', title: 'কেন্দ্রীয় হাই-কমান্ড' };
+      case 'LEADER_DIVISION':
+        return { label: 'SECRET / L5', color: 'text-cyan-400', title: 'বিভাগীয় নেতৃত্ব' };
+      case 'LEADER_DISTRICT':
+        return { label: 'CONFIDENTIAL / L4', color: 'text-amber-400', title: 'জেলা নেতৃত্ব' };
+      case 'LEADER_UPAZILA':
+        return { label: 'OPERATIONAL / L3', color: 'text-blue-400', title: 'উপজেলা সমন্বয়ক' };
+      default:
+        return { label: 'FIELD OPS / L2', color: 'text-purple-400', title: 'তৃণমূল মাঠ কর্মী' };
+    }
+  };
+
+  const clearance = getClearanceLevel();
 
   return (
     <aside className="w-64 bg-obsidian-900/90 border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0 backdrop-blur-md">
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Tier Identity Badge */}
         <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-slate-800/80 shadow-inner">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -44,18 +88,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
           <div className="flex items-center gap-2 mt-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="text-xs font-bold text-slate-100">
-              কেন্দ্রীয় হাই-কমান্ড • ঢাকা
+            <span className="text-xs font-bold text-slate-100 truncate">
+              {currentUser.unit_name_bn || clearance.title}
             </span>
           </div>
           <div className="mt-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
             <span>ক্লিয়ারেন্স লেভেল:</span>
-            <span className="text-emerald-400 font-mono font-bold">TOP SECRET / L6</span>
+            <span className={`font-mono font-bold ${clearance.color}`}>{clearance.label}</span>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="space-y-1.5">
+        <nav className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -63,14 +107,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
                   isActive
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-400' : item.color || 'text-slate-400'}`} />
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    className={`w-4 h-4 ${
+                      isActive ? 'text-emerald-400' : item.color || 'text-slate-400'
+                    }`}
+                  />
                   <span>{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
@@ -85,7 +133,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Bottom Security Footer */}
-      <div className="p-3 bg-obsidian-950/70 rounded-2xl border border-slate-800/80 flex items-center justify-between">
+      <div className="p-3 bg-obsidian-950/70 rounded-2xl border border-slate-800/80 flex items-center justify-between mt-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-xs text-emerald-400">
             <Lock className="w-4 h-4" />
