@@ -69,6 +69,53 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     return true;
   });
 
+  const handleExportCsv = () => {
+    const headers = [
+      'ক্রমিক',
+      'নাম',
+      'ফোন নম্বর',
+      'NID নম্বর',
+      'রক্তের গ্রুপ',
+      'পদবী',
+      'সাংগঠনিক স্তর',
+      'ইউনিট / এলাকা',
+      'বিভাগ',
+      'লয়ালটি পয়েন্ট',
+      'স্মার্ট কিউআর টোকেন',
+      'ভেরিফাইড',
+      'যোগদানের তারিখ'
+    ];
+
+    const rows = filteredCadres.map((c, i) => [
+      i + 1,
+      `"${c.full_name}"`,
+      `"${c.phone}"`,
+      `"${c.nid_number || ''}"`,
+      `"${c.blood_group || ''}"`,
+      `"${c.designation_bn || ''}"`,
+      `"${c.role}"`,
+      `"${c.unit_name_bn || ''}"`,
+      `"${c.division_name_bn || ''}"`,
+      c.loyalty_points,
+      `"${c.qr_code_token || ''}"`,
+      c.is_verified ? 'হ্যাঁ' : 'না',
+      `"${c.joined_at || ''}"`
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `kormishakti-cadres-export-${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setActionSuccessMsg(`মোট ${filteredCadres.length} জন কর্মীর তালিকা CSV ফাইলে এক্সপোর্ট সম্পন্ন হয়েছে!`);
+    setTimeout(() => setActionSuccessMsg(null), 3000);
+  };
+
   const handleToggleBlock = (cadre: CadreUser) => {
     const newActiveState = !cadre.is_active;
     onUpdateStatus(cadre.id, { is_active: newActiveState });
@@ -192,6 +239,16 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব</option>
             <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
           </select>
+
+          {/* Action: Export CSV */}
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
+            title="কর্মী তালিকা CSV ফরম্যাটে ডাউনলোড করুন"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span>CSV এক্সপোর্ট</span>
+          </button>
 
           {/* Action: Batch PVC Print */}
           <button

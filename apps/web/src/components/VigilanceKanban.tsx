@@ -18,7 +18,8 @@ import {
   FileCheck,
   ChevronRight,
   X,
-  Send
+  Send,
+  Download
 } from 'lucide-react';
 import { AdverseDossier, CaseStatus } from '@kormi/shared-types';
 
@@ -56,6 +57,45 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     return true;
   });
 
+  const handleExportDossiersCsv = () => {
+    const headers = [
+      'কেস নম্বর',
+      'অভিযুক্তের নাম',
+      'অভিযুক্তের পদবী',
+      'সাংগঠনিক ইউনিট',
+      'ঘটনার তারিখ',
+      'ঘটনার স্থান',
+      'ঝুঁকির মাত্রা',
+      'বর্তমান অবস্থা',
+      'বর্ণনা',
+      'দাখিলের তারিখ'
+    ];
+
+    const rows = filteredDossiers.map((d) => [
+      `"${d.case_number}"`,
+      `"${d.accused_person_name}"`,
+      `"${d.accused_person_role || ''}"`,
+      `"${d.unit_name_bn || ''}"`,
+      `"${d.incident_date}"`,
+      `"${d.incident_location}"`,
+      `"${d.severity}"`,
+      `"${d.status}"`,
+      `"${(d.description || '').replace(/"/g, '""')}"`,
+      `"${d.created_at}"`
+    ]);
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `kormishakti-dossiers-${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleStatusChange = (dossierId: string, newStatus: CaseStatus) => {
     onUpdateStatus(dossierId, newStatus, newNoteText || undefined);
     if (activeInspectorDossier && activeInspectorDossier.id === dossierId) {
@@ -83,9 +123,18 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
           </p>
         </div>
 
-        {/* Severity Filter */}
+        {/* Severity Filter and Export */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400 font-medium">ঝুঁকির মাত্রা:</span>
+          <button
+            onClick={handleExportDossiersCsv}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
+            title="ডসিয়ার তদন্ত কেস রিপোর্ট CSV ডাউনলোড করুন"
+          >
+            <Download className="w-3.5 h-3.5 text-rose-400" />
+            <span>কেস রিপোর্ট ডাউনলোড</span>
+          </button>
+
+          <span className="text-xs text-slate-400 font-medium hidden sm:inline">ঝুঁকির মাত্রা:</span>
           <select
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}

@@ -117,6 +117,51 @@ export async function testSupabaseConnection(): Promise<{ success: boolean; mess
   }
 }
 
+export interface SupabaseTableHealth {
+  tableName: string;
+  nameBn: string;
+  exists: boolean;
+  count: number;
+  error?: string;
+}
+
+export async function verifyAllSupabaseTables(): Promise<{
+  connected: boolean;
+  tables: SupabaseTableHealth[];
+  allReady: boolean;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { connected: false, tables: [], allReady: false };
+  }
+
+  const tableMeta = [
+    { key: 'cadre_users', nameBn: 'কর্মী তালিকা ও প্রোফাইল' },
+    { key: 'geo_units', nameBn: 'প্রশাসনিক ৬-স্তর ও বুথ' },
+    { key: 'adverse_dossiers', nameBn: 'গোপন অন্তর্ঘাত ডসিয়ার' },
+    { key: 'social_posts', nameBn: 'মাঠ বুলেটিন ও সোশ্যাল ফিড' },
+    { key: 'field_tasks', nameBn: 'মাঠের নির্বাচনী টাস্ক' }
+  ];
+
+  const results: SupabaseTableHealth[] = [];
+
+  for (const t of tableMeta) {
+    try {
+      const { count, error } = await client.from(t.key).select('id', { count: 'exact', head: true });
+      if (error) {
+        results.push({ tableName: t.key, nameBn: t.nameBn, exists: false, count: 0, error: error.message });
+      } else {
+        results.push({ tableName: t.key, nameBn: t.nameBn, exists: true, count: count || 0 });
+      }
+    } catch (e: any) {
+      results.push({ tableName: t.key, nameBn: t.nameBn, exists: false, count: 0, error: e.message });
+    }
+  }
+
+  const allReady = results.length === tableMeta.length && results.every((r) => r.exists);
+  return { connected: true, tables: results, allReady };
+}
+
 // -----------------------------------------------------------------------------
 // Real Supabase Data Operations with Fallback
 // -----------------------------------------------------------------------------
