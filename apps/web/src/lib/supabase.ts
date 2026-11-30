@@ -1,0 +1,198 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { CadreUser, AdverseDossier, CaseStatus } from '@kormi/shared-types';
+
+let cachedClient: SupabaseClient | null = null;
+let currentUrl: string = '';
+let currentKey: string = '';
+
+export function getSupabaseCredentials(): { url: string; anonKey: string; isConfigured: boolean } {
+  let url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  let anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+
+  if (typeof window !== 'undefined') {
+    const localUrl = localStorage.getItem('kormi_supabase_url');
+    const localKey = localStorage.getItem('kormi_supabase_anon_key');
+    if (localUrl && localKey) {
+      url = localUrl;
+      anonKey = localKey;
+    }
+  }
+
+  const isConfigured = Boolean(
+    url &&
+    anonKey &&
+    url.startsWith('https://') &&
+    url.includes('.supabase.co') &&
+    anonKey.length > 20
+  );
+
+  return { url, anonKey, isConfigured };
+}
+
+export function getSupabaseClient(): SupabaseClient | null {
+  const { url, anonKey, isConfigured } = getSupabaseCredentials();
+
+  if (!isConfigured) {
+    return null;
+  }
+
+  if (cachedClient && currentUrl === url && currentKey === anonKey) {
+    return cachedClient;
+  }
+
+  try {
+    cachedClient = createClient(url, anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
+    currentUrl = url;
+    currentKey = anonKey;
+    return cachedClient;
+  } catch (err) {
+    console.error('Supabase initialization error:', err);
+    return null;
+  }
+}
+
+export function isSupabaseConfigured(): boolean {
+  return getSupabaseCredentials().isConfigured;
+}
+
+export function saveSupabaseRuntimeConfig(url: string, anonKey: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const cleanUrl = url.trim();
+    const cleanKey = anonKey.trim();
+    localStorage.setItem('kormi_supabase_url', cleanUrl);
+    localStorage.setItem('kormi_supabase_anon_key', cleanKey);
+    cachedClient = null;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function clearSupabaseRuntimeConfig(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('kormi_supabase_url');
+    localStorage.removeItem('kormi_supabase_anon_key');
+    cachedClient = null;
+  }
+}
+
+export async function testSupabaseConnection(): Promise<{ success: boolean; message: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      success: false,
+      message: 'Supabase URL বা Anon Key সঠিকভাবে কনফিগার করা হয়নি।'
+    };
+  }
+
+  try {
+    const { data, error } = await client.from('cadre_users').select('id').limit(1);
+    if (error) {
+      if (error.code === '42P01') {
+        return {
+          success: false,
+          message: 'Supabase সংযোগ সফল কিন্তু `cadre_users` টেবিল পাওয়া যায়নি। অনুগ্রহ করে `supabase-schema.sql` স্ক্রিপ্টটি রান করুন।'
+        };
+      }
+      return {
+        success: false,
+        message: `Supabase ত্রুটি: ${error.message} (${error.code || ''})`
+      };
+    }
+    return {
+      success: true,
+      message: 'Supabase ক্লাউড ডাটাবেজের সাথে সফলভাবে সংযুক্ত হয়েছে!'
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: `সংযোগ ব্যর্থ: ${err.message || 'অজানা ত্রুটি'}`
+    };
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Real Supabase Data Operations with Fallback
+// -----------------------------------------------------------------------------
+
+export async function supabaseGetCadres(): Promise<CadreUser[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('cadre_users')
+      .select('*')
+      .order('loyalty_points', { ascending: false });
+
+    if (error || !data) return null;
+    return data as CadreUser[];
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function supabaseInsertCadre(cadre: CadreUser): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('cadre_users').insert([cadre]);
+    return !error;
+  } catch (err) {
+    return false;
+  }
+}
+
+export async function supabaseGetDossiers(): Promise<AdverseDossier[] | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('adverse_dossiers')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return null;
+    return data as AdverseDossier[];
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function supabaseInsertDossier(dossier: AdverseDossier): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('adverse_dossiers').insert([dossier]);
+    return !error;
+  } catch (err) {
+    return false;
+  }
+}
+
+export async function supabaseUpdateDossierStatus(
+  id: string,
+  status: CaseStatus,
+  notes?: string
+): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const updates: any = { status, updated_at: new Date().toISOString() };
+    if (notes) updates.internal_notes = notes;
+    const { error } = await client.from('adverse_dossiers').update(updates).eq('id', id);
+    return !error;
+  } catch (err) {
+    return false;
+  }
+}

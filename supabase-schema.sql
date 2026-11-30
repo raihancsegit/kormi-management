@@ -1,0 +1,232 @@
+-- ==============================================================================
+-- KORMISHAKTI OS (কর্মীশক্তি ওএস) - MASTER SUPABASE DATABASE SCHEMA
+-- Version: 3.0.0
+-- Architecture: PostgreSQL + Row Level Security (RLS) + Realtime Telemetry
+-- Compatible with: Supabase Cloud SQL Editor
+-- ==============================================================================
+
+-- 1. Enable Required Extensions
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ==============================================================================
+-- 2. TABLE: GEO_UNITS (বাংলাদেশ ৬-স্তরীয় প্রশাসনিক স্তর)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.geo_units (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL,
+    name_en TEXT NOT NULL,
+    name_bn TEXT NOT NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('NATIONAL', 'DIVISION', 'DISTRICT', 'UPAZILA', 'UNION', 'VILLAGE')),
+    parent_id TEXT REFERENCES public.geo_units(id) ON DELETE SET NULL,
+    division_id TEXT,
+    district_id TEXT,
+    total_booths INTEGER DEFAULT 0,
+    total_voters INTEGER DEFAULT 0,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
+-- 3. TABLE: CADRE_USERS (কর্মী তালিকা ও ডিজিটাল এনরোলমেন্ট)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.cadre_users (
+    id TEXT PRIMARY KEY DEFAULT ('user-' || floor(random() * 899999 + 100000)::text),
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    email TEXT,
+    nid_number TEXT,
+    avatar_url TEXT DEFAULT 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+    blood_group TEXT DEFAULT 'O+',
+    role TEXT NOT NULL DEFAULT 'CADRE_FIELD' CHECK (role IN (
+        'HIGH_COMMAND_CENTRAL',
+        'LEADER_DIVISION',
+        'LEADER_DISTRICT',
+        'LEADER_UPAZILA',
+        'LEADER_UNION',
+        'CADRE_FIELD',
+        'BOOTH_AGENT',
+        'INTELLIGENCE_SPECIAL'
+    )),
+    designation_bn TEXT NOT NULL DEFAULT 'তৃণমূল মাঠ কর্মী',
+    unit_id TEXT NOT NULL DEFAULT 'div-dhaka',
+    unit_name_bn TEXT NOT NULL DEFAULT 'ঢাকা ইউনিট',
+    division_name_bn TEXT NOT NULL DEFAULT 'ঢাকা',
+    district_name_bn TEXT NOT NULL DEFAULT 'ঢাকা',
+    upazila_name_bn TEXT,
+    is_verified BOOLEAN DEFAULT true,
+    is_active BOOLEAN DEFAULT true,
+    loyalty_points INTEGER DEFAULT 100,
+    qr_code_token TEXT UNIQUE DEFAULT ('QR-KS-' || floor(random() * 89999 + 10000)::text || '-REG'),
+    password_hash TEXT DEFAULT 'kormi123',
+    joined_at DATE DEFAULT CURRENT_DATE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
+-- 4. TABLE: ADVERSE_DOSSIERS (গোয়েন্দা ও শৃঙ্খলাভঙ্গ ডসিয়ার)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.adverse_dossiers (
+    id TEXT PRIMARY KEY DEFAULT ('dos-' || floor(random() * 89999 + 10000)::text),
+    case_number TEXT NOT NULL UNIQUE,
+    unit_id TEXT NOT NULL,
+    unit_name_bn TEXT NOT NULL,
+    accused_person_name TEXT NOT NULL,
+    accused_person_role TEXT NOT NULL DEFAULT 'অজ্ঞাত',
+    incident_type TEXT NOT NULL DEFAULT 'শৃঙ্খলাভঙ্গ',
+    incident_location TEXT NOT NULL,
+    incident_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    description TEXT NOT NULL,
+    evidence_urls TEXT[] DEFAULT '{}',
+    evidence_types TEXT[] DEFAULT '{"image"}',
+    witness_info TEXT DEFAULT '',
+    severity TEXT NOT NULL DEFAULT 'HIGH' CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL_RED')),
+    status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'UNDER_INVESTIGATION', 'HEARING_SCHEDULED', 'DISCIPLINARY_ACTION_TAKEN', 'RESOLVED_DISMISSED')),
+    is_anonymous BOOLEAN DEFAULT true,
+    reporter_hash TEXT,
+    reporter_id TEXT,
+    internal_notes TEXT DEFAULT 'এনক্রিপ্টেড চ্যানেলে কেন্দ্রীয় কমান্ডে জমা দেওয়া হয়েছে।',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
+-- 5. TABLE: SOCIAL_POSTS (কর্মী সামাজিক ফিড ও মাঠ বুলেটিন)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.social_posts (
+    id TEXT PRIMARY KEY DEFAULT ('post-' || floor(random() * 89999 + 10000)::text),
+    author_id TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    author_role TEXT NOT NULL,
+    author_avatar TEXT NOT NULL,
+    author_unit_bn TEXT NOT NULL,
+    caption TEXT NOT NULL,
+    media_urls TEXT[] DEFAULT '{}',
+    scope TEXT NOT NULL DEFAULT 'UNION' CHECK (scope IN ('NATIONAL', 'DIVISION', 'DISTRICT', 'UPAZILA', 'UNION', 'VILLAGE')),
+    likes_count INTEGER DEFAULT 0,
+    salutes_count INTEGER DEFAULT 0,
+    comments_count INTEGER DEFAULT 0,
+    shares_count INTEGER DEFAULT 0,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    location_name TEXT DEFAULT 'বাংলাদেশ',
+    is_approved BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
+-- 6. TABLE: FIELD_TASKS (মাঠের অপারেশন ও নির্বাচনী বুথ টাস্ক)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.field_tasks (
+    id TEXT PRIMARY KEY DEFAULT ('task-' || floor(random() * 89999 + 10000)::text),
+    title TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'HIGH' CHECK (priority IN ('CRITICAL', 'HIGH', 'MEDIUM', 'NORMAL')),
+    status TEXT NOT NULL DEFAULT 'IN_PROGRESS' CHECK (status IN ('PENDING', 'IN_PROGRESS', 'VERIFIED_COMPLETED', 'DELAYED')),
+    assigned_to_unit TEXT NOT NULL,
+    assigned_to_name TEXT NOT NULL,
+    deadline TEXT NOT NULL,
+    completion_pct INTEGER DEFAULT 0,
+    target_booths INTEGER DEFAULT 100,
+    verified_booths INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
+-- 7. ENABLE ROW LEVEL SECURITY (RLS)
+-- ==============================================================================
+ALTER TABLE public.geo_units ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cadre_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.adverse_dossiers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.field_tasks ENABLE ROW LEVEL SECURITY;
+
+-- Allow Public/Anon Read & Authenticated/Anon Insert for Demo & Hybrid mode
+DO $$ 
+BEGIN
+    DROP POLICY IF EXISTS "Public read geo_units" ON public.geo_units;
+    CREATE POLICY "Public read geo_units" ON public.geo_units FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public read cadre_users" ON public.cadre_users;
+    CREATE POLICY "Public read cadre_users" ON public.cadre_users FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public insert cadre_users" ON public.cadre_users;
+    CREATE POLICY "Public insert cadre_users" ON public.cadre_users FOR INSERT WITH CHECK (true);
+
+    DROP POLICY IF EXISTS "Public update cadre_users" ON public.cadre_users;
+    CREATE POLICY "Public update cadre_users" ON public.cadre_users FOR UPDATE USING (true);
+
+    DROP POLICY IF EXISTS "Public read adverse_dossiers" ON public.adverse_dossiers;
+    CREATE POLICY "Public read adverse_dossiers" ON public.adverse_dossiers FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public insert adverse_dossiers" ON public.adverse_dossiers;
+    CREATE POLICY "Public insert adverse_dossiers" ON public.adverse_dossiers FOR INSERT WITH CHECK (true);
+
+    DROP POLICY IF EXISTS "Public update adverse_dossiers" ON public.adverse_dossiers;
+    CREATE POLICY "Public update adverse_dossiers" ON public.adverse_dossiers FOR UPDATE USING (true);
+
+    DROP POLICY IF EXISTS "Public read social_posts" ON public.social_posts;
+    CREATE POLICY "Public read social_posts" ON public.social_posts FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public insert social_posts" ON public.social_posts;
+    CREATE POLICY "Public insert social_posts" ON public.social_posts FOR INSERT WITH CHECK (true);
+
+    DROP POLICY IF EXISTS "Public update social_posts" ON public.social_posts;
+    CREATE POLICY "Public update social_posts" ON public.social_posts FOR UPDATE USING (true);
+
+    DROP POLICY IF EXISTS "Public read field_tasks" ON public.field_tasks;
+    CREATE POLICY "Public read field_tasks" ON public.field_tasks FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public insert field_tasks" ON public.field_tasks;
+    CREATE POLICY "Public insert field_tasks" ON public.field_tasks FOR INSERT WITH CHECK (true);
+
+    DROP POLICY IF EXISTS "Public update field_tasks" ON public.field_tasks;
+    CREATE POLICY "Public update field_tasks" ON public.field_tasks FOR UPDATE USING (true);
+END $$;
+
+-- ==============================================================================
+-- 8. INITIAL SEED DATA (বিভাগসমূহ ও প্রাথমিক হাই-কমান্ড কর্মী)
+-- ==============================================================================
+
+-- Divisions
+INSERT INTO public.geo_units (id, code, name_en, name_bn, tier, total_booths, total_voters, latitude, longitude)
+VALUES
+    ('div-dhaka', 'BD-C', 'Dhaka', 'ঢাকা', 'DIVISION', 12450, 18500000, 23.8103, 90.4125),
+    ('div-chattogram', 'BD-B', 'Chattogram', 'চট্টগ্রাম', 'DIVISION', 8920, 13200000, 22.3569, 91.7832),
+    ('div-rajshahi', 'BD-E', 'Rajshahi', 'রাজশাহী', 'DIVISION', 6120, 9400000, 24.3636, 88.6241),
+    ('div-khulna', 'BD-D', 'Khulna', 'খুলনা', 'DIVISION', 5480, 8100000, 22.8456, 89.5403),
+    ('div-barishal', 'BD-A', 'Barishal', 'বরিশাল', 'DIVISION', 3240, 4800000, 22.7010, 90.3535),
+    ('div-sylhet', 'BD-G', 'Sylhet', 'সিলেট', 'DIVISION', 3890, 5600000, 24.8949, 91.8687),
+    ('div-rangpur', 'BD-F', 'Rangpur', 'রংপুর', 'DIVISION', 5320, 7900000, 25.7439, 89.2752),
+    ('div-mymensingh', 'BD-H', 'Mymensingh', 'ময়মনসিংহ', 'DIVISION', 4180, 6100000, 24.7471, 90.4203)
+ON CONFLICT (id) DO NOTHING;
+
+-- Initial Seed Users
+INSERT INTO public.cadre_users (id, full_name, phone, email, nid_number, blood_group, role, designation_bn, unit_id, unit_name_bn, division_name_bn, district_name_bn, is_verified, is_active, loyalty_points, qr_code_token, password_hash)
+VALUES
+    ('user-001', 'মির্জা ফখরুল ইসলাম', '01711000001', 'central@kormishakti.org', '19752692500001', 'B+', 'HIGH_COMMAND_CENTRAL', 'মহাসচিব ও কেন্দ্রীয় কোঅর্ডিনেটর', 'div-dhaka', 'কেন্দ্রীয় হাই-কমান্ড • ঢাকা', 'ঢাকা', 'ঢাকা', true, true, 980, 'QR-KS-00001-CENTRAL', 'kormi123'),
+    ('user-002', 'সালাহউদ্দিন আহমেদ', '01811000002', 'ctg@kormishakti.org', '19782692500002', 'O+', 'LEADER_DIVISION', 'বিভাগীয় সাংগঠনিক সম্পাদক', 'div-chattogram', 'চট্টগ্রাম বিভাগীয় কার্যালয়', 'চট্টগ্রাম', 'চট্টগ্রাম', true, true, 875, 'QR-KS-00002-CTG-DIV', 'kormi123'),
+    ('user-003', 'তানভীর হাসান সৈকত', '01712000003', 'bogura@kormishakti.org', '19922692500003', 'A+', 'LEADER_DISTRICT', 'জেলা সভাপতি ও মনিটরিং প্রধান', 'dist-bogura', 'বগুড়া জেলা কমিটি', 'রাজশাহী', 'বগুড়া', true, true, 790, 'QR-KS-00003-BOG-DIST', 'kormi123'),
+    ('user-004', 'মাহমুদুল হক শাকিল', '01911000004', 'savar@kormishakti.org', '19952692500004', 'AB+', 'LEADER_UPAZILA', 'উপজেলা সাধারণ সম্পাদক', 'upz-savar', 'সাভার উপজেলা কমান্ড', 'ঢাকা', 'ঢাকা', true, true, 620, 'QR-KS-00004-SAVAR-UPZ', 'kormi123'),
+    ('user-005', 'রাশেদ চৌধুরী জীবন', '01819000005', 'ashulia@kormishakti.org', '19982692500005', 'B+', 'LEADER_UNION', 'ইউনিয়ন সভাপতি', 'uni-ashulia', 'আশুলিয়া ইউনিয়ন শাখা', 'ঢাকা', 'ঢাকা', true, true, 510, 'QR-KS-00005-ASHULIA-UNI', 'kormi123'),
+    ('user-006', 'আব্দুর রহমান নোমান', '01611000006', 'field@kormishakti.org', '20012692500006', 'O+', 'CADRE_FIELD', 'তৃণমূল মাঠ কর্মী', 'uni-mirpur14', '১৪ নং মিরপুর ওয়ার্ড ইউনিট', 'ঢাকা', 'ঢাকা', true, true, 430, 'QR-KS-00006-FIELD', 'kormi123')
+ON CONFLICT (phone) DO NOTHING;
+
+-- Initial Seed Dossiers
+INSERT INTO public.adverse_dossiers (id, case_number, unit_id, unit_name_bn, accused_person_name, accused_person_role, incident_type, incident_location, incident_date, description, severity, status, is_anonymous)
+VALUES
+    ('dos-101', 'CASE-2026-0891', 'dist-bogura', 'বগুড়া জেলা মনিটরিং সেল', 'রফিকুল বারী', 'সাবেক ইউনিয়ন সহ-সভাপতি', 'দলীয় তহবিল আত্মসাত ও বিপক্ষ দলের সাথে গোপন আঁতাত', 'শিবগঞ্জ উপজেলা বাজার', CURRENT_DATE - INTERVAL '2 day', 'গত নির্বাচনী ফান্ড থেকে ৪ লক্ষ টাকার হিসেব গোপন এবং বিপক্ষ প্রার্থীর সাথে গভীর রাতে গোপন বৈঠকের সিসিটিভি ফুটেজ পাওয়া গেছে।', 'HIGH', 'UNDER_INVESTIGATION', true),
+    ('dos-102', 'CASE-2026-0892', 'div-chattogram', 'চট্টগ্রাম বিভাগীয় তদন্ত সেল', 'কবির হোসেন পাটোয়ারী', 'ওয়ার্ড সমন্বয়ক', 'নির্বাচনী বুথ দখল পরিকল্পনা ফাঁস', 'পাহাড়তলী, চট্টগ্রাম', CURRENT_DATE - INTERVAL '1 day', 'বুথ এজেন্টদের হুমকি দিয়ে স্বাক্ষর নেয়ার অভিযোগ। অডিও টেপ রেকর্ড সংযুক্ত আছে।', 'CRITICAL_RED', 'NEW', false),
+    ('dos-103', 'CASE-2026-0893', 'dist-sylhet', 'সিলেট মহানগর ভিজিল্যান্স টিম', 'আমজাদ আলী', 'সদস্য', 'সংগঠনের অভ্যন্তরীণ সিদ্ধান্ত সোশ্যালে ফাঁস', 'জিন্দাবাজার, সিলেট', CURRENT_DATE - INTERVAL '3 day', 'অননুমোদিত প্রেস রিলিজ ফেসবুকে প্রকাশ করে বিভেদ সৃষ্টির অপচেষ্টা।', 'MEDIUM', 'HEARING_SCHEDULED', true)
+ON CONFLICT (case_number) DO NOTHING;
+
+-- Initial Seed Tasks
+INSERT INTO public.field_tasks (id, title, priority, status, assigned_to_unit, assigned_to_name, deadline, completion_pct, target_booths, verified_booths)
+VALUES
+    ('task-01', 'বগুড়া-৬ নির্বাচনী এলাকার সকল ভোটকেন্দ্রের বুথ কমিটি চূড়ান্তকরণ', 'CRITICAL', 'IN_PROGRESS', 'বগুড়া জেলা মনিটরিং সেল', 'তানভীর হাসান সৈকত', 'আজ রাত ৮:০০', 85, 142, 121),
+    ('task-02', 'চট্টগ্রাম সিটি ওয়ার্ড নং ১৫ তে ২০ জন পোলিং এজেন্টের এনআইডি বায়োমেট্রিক ভেরিফিকেশন', 'HIGH', 'IN_PROGRESS', 'চট্টগ্রাম কোতোয়ালি ইউনিট', 'সালাহউদ্দিন আহমেদ', 'আগামীকাল দুপুর ১২:০০', 60, 50, 30),
+    ('task-03', 'সাভার উপজেলার ১২টি ইউনিয়নের মোটরসাইকেল জরুরি স্কোয়াড মহড়া', 'MEDIUM', 'VERIFIED_COMPLETED', 'সাভার উপজেলা কমান্ড', 'মাহমুদুল হক শাকিল', 'সম্পন্ন', 100, 36, 36)
+ON CONFLICT (id) DO NOTHING;
+
+-- Master Schema Complete

@@ -37,6 +37,7 @@ export interface CadreUser {
   id: string;
   full_name: string;
   phone: string;
+  email?: string;
   nid_number?: string;
   avatar_url?: string;
   blood_group?: string;

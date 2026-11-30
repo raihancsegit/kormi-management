@@ -16,7 +16,10 @@
   },
   "dependencies": {
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "tr46": "^7.0.0",
+    "webidl-conversions": "^8.0.1",
+    "whatwg-url": "^17.3.0"
   },
   "overrides": {
     "react": "19.0.0",

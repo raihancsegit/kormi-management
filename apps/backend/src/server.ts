@@ -267,7 +267,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 16. Auth Mock (OTP Request & Verify)
+    // 16. Auth Mock (OTP Request)
     if (pathname === '/api/auth/otp' && method === 'POST') {
       const body = await parseJsonBody(req);
       const phone = body.phone || '01711000001';
@@ -278,6 +278,82 @@ const server = http.createServer(async (req, res) => {
           phone,
           otp: '123456',
           expires_in: 300
+        }
+      });
+    }
+
+    // 17. Auth Login
+    if (pathname === '/api/auth/login' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const identifier = (body.identifier || body.phone || '').trim();
+      const users = dbStore.getUsers();
+      const user = users.find(u => u.phone === identifier || (u.nid_number && u.nid_number === identifier) || u.id === identifier);
+
+      if (!user) {
+        return sendJson(res, 401, {
+          success: false,
+          error: 'কর্মী পাওয়া যায়নি। সঠিক মোবাইল নম্বর দিন অথবা রেজিস্ট্রেশন করুন।'
+        });
+      }
+
+      return sendJson(res, 200, {
+        success: true,
+        message: 'লগইন সফল হয়েছে।',
+        data: {
+          user,
+          token: `token-${user.id}-${Date.now()}`
+        }
+      });
+    }
+
+    // 18. Auth Register
+    if (pathname === '/api/auth/register' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.full_name || !body.phone || !body.nid_number) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'নাম, মোবাইল নম্বর এবং জাতীয় পরিচয়পত্র আবশ্যক।'
+        });
+      }
+
+      const existing = dbStore.getUsers().find(u => u.phone === body.phone.trim());
+      if (existing) {
+        return sendJson(res, 409, {
+          success: false,
+          error: 'এই মোবাইল নম্বর দিয়ে ইতিমধ্যে একজন কর্মী নিবন্ধিত আছেন।'
+        });
+      }
+
+      const randomDigits = Math.floor(10000 + Math.random() * 90000);
+      const newCadre = {
+        id: `user-${Date.now()}`,
+        full_name: body.full_name.trim(),
+        phone: body.phone.trim(),
+        email: body.email?.trim(),
+        nid_number: body.nid_number.trim(),
+        blood_group: body.blood_group || 'O+',
+        role: body.role || 'CADRE_FIELD',
+        designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
+        unit_id: body.unit_id || 'unit-general',
+        unit_name_bn: body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} সাংগঠনিক সেল`,
+        division_name_bn: body.division_name_bn || 'ঢাকা',
+        district_name_bn: body.district_name_bn || 'ঢাকা',
+        avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+        is_verified: true,
+        is_active: true,
+        loyalty_points: 200,
+        qr_code_token: `QR-KS-${randomDigits}-REG`,
+        joined_at: new Date().toISOString().split('T')[0]
+      };
+
+      dbStore.users.unshift(newCadre as any);
+
+      return sendJson(res, 201, {
+        success: true,
+        message: 'কর্মী সফলভাবে নিবন্ধিত হয়েছে।',
+        data: {
+          user: newCadre,
+          token: `token-${newCadre.id}-${Date.now()}`
         }
       });
     }

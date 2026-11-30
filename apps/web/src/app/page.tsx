@@ -4,8 +4,10 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 import { dbStore } from '@kormi/database';
-import { CadreUser, AdverseDossier, CaseStatus } from '@kormi/shared-types';
+import { CadreUser, CaseStatus } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AuthScreen } from '@/components/Auth/AuthScreen';
 import { Header } from '@/components/Header';
 import { Sidebar, WebTabType } from '@/components/Sidebar';
 import { OverviewCockpit } from '@/components/OverviewCockpit';
@@ -14,12 +16,15 @@ import { VigilanceKanban } from '@/components/VigilanceKanban';
 import { GisWarRoom } from '@/components/GisWarRoom';
 import { PublicMediaShield } from '@/components/PublicMediaShield';
 import { SystemSettings } from '@/components/SystemSettings';
+import { supabaseInsertCadre } from '@/lib/supabase';
+import { Shield } from 'lucide-react';
 
-export default function WebCommandDashboard() {
+function DashboardInner() {
+  const { user, isAuthenticated, isLoading, logout, supabaseConfig } = useAuth();
   const [activeTab, setActiveTab] = useState<WebTabType>('overview');
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
 
-  // Live state from store & API
+  // Live telemetry state
   const [kpis, setKpis] = useState(dbStore.getKPIs());
   const [cadres, setCadres] = useState(dbStore.getUsers());
   const [dossiers, setDossiers] = useState(dbStore.getDossiers());
@@ -52,20 +57,27 @@ export default function WebCommandDashboard() {
     loadLiveData();
   }, []);
 
-  // Current logged in High Command leader
-  const currentUser: CadreUser = cadres[0] || {
-    id: 'user-001',
-    full_name: 'মির্জা ফখরুল ইসলাম',
-    phone: '01711000001',
-    role: 'HIGH_COMMAND_CENTRAL',
-    designation_bn: 'মহাসচিব ও কেন্দ্রীয় কোঅর্ডিনেটর',
-    unit_id: 'div-dhaka',
-    unit_name_bn: 'কেন্দ্রীয় হাই-কমান্ড • ঢাকা',
-    is_verified: true,
-    is_active: true,
-    loyalty_points: 980
-  };
+  // 1. Loading State
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-obsidian-950 flex flex-col items-center justify-center text-slate-200">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 flex items-center justify-center font-black text-white text-2xl shadow-xl shadow-emerald-600/30 animate-pulse mb-4">
+          ক
+        </div>
+        <p className="text-sm font-bold text-white flex items-center gap-2">
+          <Shield className="w-4 h-4 text-emerald-400 animate-spin" />
+          <span>কর্মীশক্তি ওএস এনক্রিপশন ও সেশন যাচাই হচ্ছে...</span>
+        </p>
+      </div>
+    );
+  }
 
+  // 2. Unauthenticated State -> Show Complete Login & Registration Gate
+  if (!isAuthenticated || !user) {
+    return <AuthScreen />;
+  }
+
+  // 3. Authenticated State -> Load Command Center for Logged-In Cadre
   const handleRefresh = async () => {
     try {
       const [liveKpis, liveCadres, liveDossiers] = await Promise.all([
@@ -83,7 +95,7 @@ export default function WebCommandDashboard() {
     }
   };
 
-  const handleAddCadre = (newCadreData: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => {
+  const handleAddCadre = async (newCadreData: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => {
     const newCadre: CadreUser = {
       ...newCadreData,
       id: `user-${Date.now()}`,
@@ -91,6 +103,7 @@ export default function WebCommandDashboard() {
       joined_at: new Date().toISOString().split('T')[0]
     };
     dbStore.users.unshift(newCadre);
+    await supabaseInsertCadre(newCadre);
     setCadres([newCadre, ...cadres]);
     setKpis((prev) => ({ ...prev, total_cadres: prev.total_cadres + 1 }));
   };
@@ -117,21 +130,23 @@ export default function WebCommandDashboard() {
 
   return (
     <div className="min-h-screen flex flex-col bg-obsidian-950 text-slate-100 relative overflow-hidden">
-      {/* Subtle Steganographic Anti-Leak Background Watermark */}
+      {/* Subtle Steganographic Anti-Leak Watermark bound to current user */}
       <div className="fixed inset-0 pointer-events-none z-50 opacity-[0.018] select-none flex flex-wrap gap-20 p-8 text-[11px] font-mono rotate-[-18deg] text-emerald-400">
         {Array.from({ length: 40 }).map((_, i) => (
           <div key={i} className="whitespace-nowrap">
-            KORMISHAKTI-OS // HIGH_COMMAND // {currentUser.phone} // 2026-11-30
+            KORMISHAKTI-OS // {user.role} // {user.phone} // {user.full_name} // 2026-11-30
           </div>
         ))}
       </div>
 
       {/* Top Global Command Header */}
       <Header
-        currentUser={currentUser}
+        currentUser={user}
         onlineCount={kpis.online_cadres_count}
         criticalAlerts={kpis.critical_red_alerts}
         onRefresh={handleRefresh}
+        onLogout={logout}
+        isSupabaseSynced={supabaseConfig.isConfigured}
       />
 
       {/* Main Command Workspace */}
@@ -186,5 +201,13 @@ export default function WebCommandDashboard() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function WebCommandDashboard() {
+  return (
+    <AuthProvider>
+      <DashboardInner />
+    </AuthProvider>
   );
 }

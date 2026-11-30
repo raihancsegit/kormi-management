@@ -175,5 +175,42 @@ export const api = {
   // 6. Field Tasks
   getFieldTasks: (): Promise<FieldTaskReport[]> => {
     return safeFetch('/field-tasks', () => dbStore.fieldTasks);
+  },
+
+  // 7. Auth
+  login: async (identifier: string): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data?.user || null;
+      }
+    } catch (e) {
+      // fallback
+    }
+    return null;
+  },
+
+  register: async (cadreData: any): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cadreData),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data?.user || null;
+      }
+    } catch (e) {
+      // fallback
+    }
+    return null;
   }
 };

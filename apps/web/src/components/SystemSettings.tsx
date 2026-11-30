@@ -204,6 +204,59 @@ export const SystemSettings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Supabase Cloud Database Configuration Card */}
+      <div className="glass-card p-6 rounded-2xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-800 gap-2">
+          <div className="flex items-center gap-2.5">
+            <Database className="w-5 h-5 text-emerald-400" />
+            <div>
+              <h3 className="text-sm font-extrabold text-white">
+                Supabase ক্লাউড ডাটাবেজ ও সিঙ্ক স্ট্যাটাস
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                PostgreSQL রিয়েল-টাইম ক্লাউড ডাটাবেজ কানেকশন
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full font-mono font-bold w-fit">
+            POSTGRESQL + RLS READY
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-4 bg-obsidian-950 rounded-xl border border-slate-800 space-y-1">
+            <span className="text-slate-400 text-[11px] block">কানেকশন মোড</span>
+            <div className="font-bold text-white flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>হাইব্রিড (Cloud + Local Fallback)</span>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              Supabase কনফিগার থাকলে ক্লাউডে সিঙ্ক হয়, অফলাইনে লোকাল স্টোরে চলে।
+            </p>
+          </div>
+
+          <div className="p-4 bg-obsidian-950 rounded-xl border border-slate-800 space-y-1">
+            <span className="text-slate-400 text-[11px] block">স্কিমা ও টেবিল তৈরি স্ক্রিপ্ট</span>
+            <div className="font-bold text-emerald-400 font-mono text-[11px]">
+              supabase-schema.sql
+            </div>
+            <p className="text-[10px] text-slate-500">
+              প্রজেক্ট রুটে টেবিল, আরএলএস এবং সিড ডাটা স্ক্রিপ্ট প্রস্তুত আছে।
+            </p>
+          </div>
+
+          <div className="p-4 bg-obsidian-950 rounded-xl border border-slate-800 space-y-1">
+            <span className="text-slate-400 text-[11px] block">পরিবেশ ভেরিয়েবল (.env.local)</span>
+            <div className="font-bold text-cyan-400 font-mono text-[11px]">
+              NEXT_PUBLIC_SUPABASE_URL
+            </div>
+            <p className="text-[10px] text-slate-500">
+              apps/web/.env.local ফাইলে Supabase URL ও Anon Key যুক্ত করুন।
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
