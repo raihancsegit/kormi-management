@@ -1,0 +1,343 @@
+import {
+  CadreUser,
+  SocialPost,
+  AdverseDossier,
+  FieldTaskReport,
+  DashboardKPIs
+} from '@kormi/shared-types';
+
+export const INITIAL_KPIS: DashboardKPIs = {
+  total_cadres: 384250,
+  cadre_growth_pct: 12.4,
+  active_today_programs: 1420,
+  pending_dossiers: 12,
+  critical_red_alerts: 3,
+  booth_readiness_pct: 98.4,
+  total_booths: 42000,
+  online_cadres_count: 34190
+};
+
+export const SEED_USERS: CadreUser[] = [
+  {
+    id: 'user-001',
+    full_name: 'মির্জা ফখরুল ইসলাম',
+    phone: '01711000001',
+    nid_number: '19752692500001',
+    avatar_url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+    blood_group: 'B+',
+    role: 'HIGH_COMMAND_CENTRAL',
+    designation_bn: 'মহাসচিব ও কেন্দ্রীয় কোঅর্ডিনেটর',
+    unit_id: 'div-dhaka',
+    unit_name_bn: 'কেন্দ্রীয় হাই-কমান্ড • ঢাকা',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 980,
+    qr_code_token: 'QR-KS-00001-CENTRAL',
+    joined_at: '2020-01-15'
+  },
+  {
+    id: 'user-002',
+    full_name: 'সালাহউদ্দিন আহমেদ',
+    phone: '01811000002',
+    nid_number: '19782692500002',
+    avatar_url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+    blood_group: 'O+',
+    role: 'LEADER_DIVISION',
+    designation_bn: 'বিভাগীয় সাংগঠনিক সম্পাদক',
+    unit_id: 'div-chattogram',
+    unit_name_bn: 'চট্টগ্রাম বিভাগীয় কার্যালয়',
+    division_name_bn: 'চট্টগ্রাম',
+    district_name_bn: 'চট্টগ্রাম',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 875,
+    qr_code_token: 'QR-KS-00002-CTG-DIV',
+    joined_at: '2021-03-10'
+  },
+  {
+    id: 'user-003',
+    full_name: 'তানভীর হাসান সৈকত',
+    phone: '01712000003',
+    nid_number: '19922692500003',
+    avatar_url: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
+    blood_group: 'A+',
+    role: 'LEADER_DISTRICT',
+    designation_bn: 'জেলা সভাপতি ও মনিটরিং প্রধান',
+    unit_id: 'dist-bogura',
+    unit_name_bn: 'বগুড়া জেলা কমিটি',
+    division_name_bn: 'রাজশাহী',
+    district_name_bn: 'বগুড়া',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 790,
+    qr_code_token: 'QR-KS-00003-BOG-DIST',
+    joined_at: '2022-05-20'
+  },
+  {
+    id: 'user-004',
+    full_name: 'মাহমুদুল হক শাকিল',
+    phone: '01911000004',
+    nid_number: '19952692500004',
+    avatar_url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150',
+    blood_group: 'AB+',
+    role: 'LEADER_UPAZILA',
+    designation_bn: 'উপজেলা সাধারণ সম্পাদক',
+    unit_id: 'upz-savar',
+    unit_name_bn: 'সাভার উপজেলা কমান্ড',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'সাভার',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 620,
+    qr_code_token: 'QR-KS-00004-SAVAR-UPZ',
+    joined_at: '2023-02-14'
+  },
+  {
+    id: 'user-005',
+    full_name: 'রাশেদ চৌধুরী জীবন',
+    phone: '01511000005',
+    nid_number: '19982692500005',
+    avatar_url: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150',
+    blood_group: 'B+',
+    role: 'LEADER_UNION',
+    designation_bn: 'ইউনিয়ন সভাপতি',
+    unit_id: 'uni-savar-union',
+    unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন ইউনিট',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'সাভার',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 490,
+    qr_code_token: 'QR-KS-00005-TETUL-UNI',
+    joined_at: '2023-08-01'
+  },
+  {
+    id: 'user-006',
+    full_name: 'আব্দুর রহমান নোমান',
+    phone: '01611000006',
+    nid_number: '20012692500006',
+    avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    blood_group: 'O+',
+    role: 'CADRE_VILLAGE',
+    designation_bn: 'তৃণমূল মাঠ কর্মী ও বুথ সহায়ক',
+    unit_id: 'uni-mirpur-10',
+    unit_name_bn: '১৪ নং মিরপুর ওয়ার্ড ইউনিট',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'মিরপুর',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 340,
+    qr_code_token: 'QR-KS-00006-MIRPUR-CADRE',
+    joined_at: '2024-01-10'
+  }
+];
+
+export const SEED_POSTS: SocialPost[] = [
+  {
+    id: 'post-101',
+    author_id: 'user-004',
+    author_name: 'মাহমুদুল হক শাকিল',
+    author_role: 'উপজেলা সাধারণ সম্পাদক',
+    author_avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150',
+    author_unit_bn: 'সাভার উপজেলা • ঢাকা',
+    caption: 'আজ সাভার বাজার বাসস্ট্যান্ড চত্বরে আমাদের নবগঠিত তৃণমূল বুথ কমিটির প্রস্তুতিমূলক সভা ও লিফলেট বিতরণ কর্মসূচি সম্পন্ন হয়েছে। প্রায় ৪৫০+ কর্মী স্বতঃস্ফূর্তভাবে অংশ নিয়ে গণতন্ত্র পুনরুদ্ধারের শপথ নিয়েছেন! ✊🇧🇩',
+    media_urls: [
+      'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=800',
+      'https://images.unsplash.com/photo-1511578314322-379afb476865?w=800'
+    ],
+    scope: 'NATIONAL_FEATURED',
+    latitude: 23.8447,
+    longitude: 90.2605,
+    location_name: 'সাভার বাজার বাসস্ট্যান্ড',
+    likes_count: 1284,
+    salutes_count: 852,
+    comments_count: 142,
+    shares_count: 67,
+    user_reaction: 'SALUTE',
+    is_approved: true,
+    created_at: '২০২৬-১১-২৯ ১০:৩০ মিনিট'
+  },
+  {
+    id: 'post-102',
+    author_id: 'user-003',
+    author_name: 'তানভীর হাসান সৈকত',
+    author_role: 'জেলা সভাপতি ও মনিটরিং প্রধান',
+    author_avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
+    author_unit_bn: 'বগুড়া সদর • রাজশাহী',
+    caption: 'বগুড়া সদর ও শিবগঞ্জ উপজেলার ৫০টি ভোটকেন্দ্রের পাতা প্রমুখ ও বুথ কমিটির সমন্বয় সভা অনুষ্ঠিত। প্রতি বুথে ১০ সদস্যের প্রতিরক্ষা স্কোয়াড প্রস্তুত। কোনো ধরণের ভোটাধিকার হরণের অপচেষ্টা বরদাস্ত করা হবে না!',
+    media_urls: [
+      'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800'
+    ],
+    scope: 'DISTRICT',
+    latitude: 24.8465,
+    longitude: 89.3777,
+    location_name: 'বগুড়া জেলা কার্যালয় মিলনায়তন',
+    likes_count: 890,
+    salutes_count: 630,
+    comments_count: 88,
+    shares_count: 41,
+    user_reaction: 'LIKE',
+    is_approved: true,
+    created_at: '২০২৬-১১-২৯ ১৫:৪৫ মিনিট'
+  },
+  {
+    id: 'post-103',
+    author_id: 'user-005',
+    author_name: 'রাশেদ চৌধুরী জীবন',
+    author_role: 'ইউনিয়ন সভাপতি',
+    author_avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150',
+    author_unit_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+    caption: 'তেঁতুলঝোড়া ইউনিয়নের ৩ ও ৪ নং ওয়ার্ডে ভোটার ডোর-টু-ডোর ভেরিফিকেশন ও গণসংযোগ। সাধারণ ভোটাররা স্বতঃস্ফূর্তভাবে আমাদের শুভেচ্ছা জানাচ্ছেন এবং পরিবর্তনের পক্ষে রায় দেওয়ার জন্য প্রস্তুত হচ্ছেন।',
+    media_urls: [
+      'https://images.unsplash.com/photo-1577962917302-cd874c4e31d2?w=800'
+    ],
+    scope: 'UNION',
+    latitude: 23.8115,
+    longitude: 90.2854,
+    location_name: 'তেঁতুলঝোড়া ৩নং ওয়ার্ড',
+    likes_count: 412,
+    salutes_count: 310,
+    comments_count: 35,
+    shares_count: 18,
+    user_reaction: null,
+    is_approved: true,
+    created_at: '২০২৬-১১-৩০ ০৯:১৫ মিনিট'
+  }
+];
+
+export const SEED_DOSSIERS: AdverseDossier[] = [
+  {
+    id: 'dos-891',
+    case_number: '#CASE-891',
+    unit_id: 'dist-bogura',
+    unit_name_bn: 'শিবগঞ্জ উপজেলা • বগুড়া',
+    accused_person_name: 'মোঃ আজহারুল ইসলাম মিন্টু',
+    accused_person_role: 'সহ-সাংগঠনিক সম্পাদক (উপজেলা শাখা)',
+    incident_type: 'বিপক্ষ দলের সাথে গোপন আঁতাত ও অর্থ লেনদেন',
+    incident_location: 'শিবগঞ্জ ডাকবাংলো মোড়, রেস্তোরাঁ ভিআইপি রুম',
+    incident_date: '2026-11-26',
+    description: 'গত ২৬ নভেম্বর রাত ৯টা ১৫ মিনিটে অভিযুক্ত ব্যক্তি স্থানীয় বিপক্ষ দলের পৌর আহ্বায়কের সাথে দেড় ঘণ্টাব্যাপী রুদ্ধদ্বার বৈঠক করেন। নির্ভরযোগ্য তথ্যানুযায়ী আসন্ন উপজেলা কর্মসূচির গোপন পরিকল্পনা ও বুথ এজেন্টদের খসড়া তালিকা তাদের কাছে হস্তান্তর করা হয়েছে।',
+    evidence_urls: [
+      'https://assets.kormishakti.internal/evidence/dos-891/audio_meeting_record.mp3',
+      'https://assets.kormishakti.internal/evidence/dos-891/restaurant_cctv_photo.jpg',
+      'https://assets.kormishakti.internal/evidence/dos-891/bkash_transaction_slip.png'
+    ],
+    evidence_types: ['audio', 'image', 'document'],
+    witness_info: '২ জন স্থানীয় ওয়ার্ড সদস্য ও রেস্তোরাঁ সার্ভিস স্টাফ (নাম সুরক্ষার স্বার্থে এনক্রিপ্টেড)',
+    severity: 'CRITICAL_EMERGENCY',
+    is_anonymous: true,
+    reporter_hash: 'HASH-SHA256-WHISTLE-994A1F',
+    status: 'UNDER_INVESTIGATION',
+    internal_notes: 'জেলা সভাপতি ও বিভাগীয় টিমকে নিরপেক্ষ অডিট পরিচালনার নির্দেশ দেওয়া হয়েছে। প্রাথমিক অডিও ক্লিপ সত্য বলে ফরেনসিক নিশ্চিত করেছে।',
+    created_at: '2026-11-27 08:30:00'
+  },
+  {
+    id: 'dos-894',
+    case_number: '#CASE-894',
+    unit_id: 'dist-chattogram',
+    unit_name_bn: 'হাটহাজারী উপজেলা • চট্টগ্রাম',
+    accused_person_name: 'কামাল উদ্দিন চৌধুরী রনি',
+    accused_person_role: 'সদস্য, যুব সমন্বয় সেল',
+    incident_type: 'দলীয় নেতাকর্মীদের বিরুদ্ধে বিভ্রান্তিকর সোশ্যাল অপপ্রচার',
+    incident_location: 'চট্টগ্রাম প্রেস ক্লাব সংলগ্ন',
+    incident_date: '2026-11-28',
+    description: 'ভুয়া ফেসবুক আইডি ব্যবহার করে দলীয় নীতি ও জেলা নেতৃত্বের বিরুদ্ধে আপত্তিকর পোস্ট ছড়ানো। সাইবার ফরেনসিক ল্যাবের আইপি ট্র্যাকিংয়ে অভিযুক্তের ব্যবহৃত ফোনের আইএমইআই শনাক্ত হয়েছে।',
+    evidence_urls: [
+      'https://assets.kormishakti.internal/evidence/dos-894/ip_tracking_report.pdf',
+      'https://assets.kormishakti.internal/evidence/dos-894/facebook_chat_leaks.png'
+    ],
+    evidence_types: ['document', 'image'],
+    witness_info: 'সাইবার সেল সমন্বয়কারী টিম',
+    severity: 'HIGH',
+    is_anonymous: false,
+    reporter_id: 'user-002',
+    status: 'SHOW_CAUSE_ISSUED',
+    internal_notes: '৭২ ঘণ্টার শোকজ নোটিশ জারি করা হয়েছে। জবাব সন্তোষজনক না হলে স্থায়ী বহিষ্কার কার্যকর হবে।',
+    created_at: '2026-11-28 14:10:00'
+  },
+  {
+    id: 'dos-902',
+    case_number: '#CASE-902',
+    unit_id: 'dist-faridpur',
+    unit_name_bn: 'ফরিদপুর সদর • ফরিদপুর',
+    accused_person_name: 'সোহরাব হোসেন সজল',
+    accused_person_role: 'ওয়ার্ড সহ-সভাপতি',
+    incident_type: 'দলীয় শৃঙ্খলাভঙ্গ ও চাঁদা দাবির অভিযোগ',
+    incident_location: 'ফরিদপুর বাজার রোড',
+    incident_date: '2026-11-29',
+    description: 'স্থানীয় ব্যবসায়ীদের কাছে দলীয় নাম ভাঙিয়ে চাঁদা দাবি এবং বাধা দিলে বিশৃঙ্খলা তৈরির হুমকি প্রদান।',
+    evidence_urls: [
+      'https://assets.kormishakti.internal/evidence/dos-902/extortion_audio_tape.mp3'
+    ],
+    evidence_types: ['audio'],
+    witness_info: 'বাজার বণিক সমিতি সাধারণ সম্পাদক',
+    severity: 'MEDIUM',
+    is_anonymous: true,
+    reporter_hash: 'HASH-SHA256-WHISTLE-772B4C',
+    status: 'NEW',
+    internal_notes: 'নতুন অভিযোগ। জেলা শৃঙ্খলা সেলকে নোটিফিকেশন পাঠানো হয়েছে।',
+    created_at: '2026-11-29 19:20:00'
+  },
+  {
+    id: 'dos-880',
+    case_number: '#CASE-880',
+    unit_id: 'dist-dhaka',
+    unit_name_bn: 'সাভার উপজেলা • ঢাকা',
+    accused_person_name: 'মিজানুর রহমান তোতা',
+    accused_person_role: 'সাবেক ইউনিয়ন সাংগঠনিক সম্পাদক',
+    incident_type: 'বিপক্ষের অর্থায়নে সমান্তরাল বিদ্রোহী প্যানেল গঠন',
+    incident_location: 'সাভার হেমায়েতপুর',
+    incident_date: '2026-11-20',
+    description: 'কেন্দ্রীয় সিদ্ধান্তের বিরুদ্ধে গিয়ে গোপনে স্বতন্ত্র বিদ্রোহী প্রার্থী দাঁড় করানো এবং দলীয় কর্মীদের চাপ প্রয়োগ করা। তদন্তে সত্যতা প্রমাণিত হওয়ায় স্থায়ী বহিষ্কার অনুমোদন করা হয়েছে।',
+    evidence_urls: [
+      'https://assets.kormishakti.internal/evidence/dos-880/rebel_meeting_video.mp4',
+      'https://assets.kormishakti.internal/evidence/dos-880/affidavit_copy.pdf'
+    ],
+    evidence_types: ['video', 'document'],
+    witness_info: 'উপজেলা তদন্ত ট্রাইব্যুনাল',
+    severity: 'CRITICAL_EMERGENCY',
+    is_anonymous: false,
+    reporter_id: 'user-004',
+    status: 'ACTION_TAKEN',
+    internal_notes: 'হাই-কমান্ড অনুমোদিত। দল থেকে আজীবন বহিষ্কার ও ডিজিটাল আইডি বাতিল।',
+    created_at: '2026-11-20 11:00:00'
+  }
+];
+
+export const SEED_FIELD_TASKS: FieldTaskReport[] = [
+  {
+    id: 'task-501',
+    task_type: 'MEETING_UTTHAN',
+    cadre_id: 'user-005',
+    cadre_name: 'রাশেদ চৌধুরী জীবন',
+    unit_id: 'uni-savar-union',
+    unit_name_bn: 'তেঁতুলঝোড়া ৩নং ওয়ার্ড',
+    attendees_count: 140,
+    notes: 'উঠান বৈঠক সফলভাবে সম্পন্ন হয়েছে। মহিলাদের অংশগ্রহণ ছিল চোখে পড়ার মতো।',
+    photo_url: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=600',
+    latitude: 23.8115,
+    longitude: 90.2854,
+    timestamp: '2026-11-30 08:30',
+    verified_status: 'VERIFIED'
+  },
+  {
+    id: 'task-502',
+    task_type: 'DOOR_TO_DOOR',
+    cadre_id: 'user-006',
+    cadre_name: 'আব্দুর রহমান নোমান',
+    unit_id: 'uni-mirpur-10',
+    unit_name_bn: '১৪ নং মিরপুর ওয়ার্ড',
+    attendees_count: 85,
+    notes: 'মিরপুর এলাকায় পাতা প্রমুখ ভোটারদের সাথে সরাসরি মতবিনিময় এবং ভোটার আইডি তালিকা আপডেট।',
+    photo_url: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=600',
+    latitude: 23.8067,
+    longitude: 90.3687,
+    timestamp: '2026-11-30 09:45',
+    verified_status: 'VERIFIED'
+  }
+];

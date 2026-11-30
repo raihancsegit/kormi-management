@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "কর্মী শক্তি ওএস",
+    "slug": "kormi-management",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080d1a",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#080d1a"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kormishakti.app"
+    },
+    "android": {
+      "package": "com.kormishakti.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#080d1a"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

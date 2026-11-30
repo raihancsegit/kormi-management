@@ -1,0 +1,339 @@
+'use client';
+
+import React from 'react';
+import {
+  Users,
+  Activity,
+  ShieldAlert,
+  Vote,
+  TrendingUp,
+  AlertTriangle,
+  ArrowUpRight,
+  MapPin,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+} from 'lucide-react';
+import { DashboardKPIs, GeoUnit, AdverseDossier, FieldTaskReport } from '@kormi/shared-types';
+
+interface OverviewCockpitProps {
+  kpis: DashboardKPIs;
+  divisions: GeoUnit[];
+  recentDossiers: AdverseDossier[];
+  fieldTasks: FieldTaskReport[];
+  onNavigateToDossier: (dossierId: string) => void;
+  onNavigateToCadres: () => void;
+}
+
+export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
+  kpis,
+  divisions,
+  recentDossiers,
+  fieldTasks,
+  onNavigateToDossier,
+  onNavigateToCadres,
+}) => {
+  return (
+    <div className="space-y-6">
+      {/* Red Alert Banner if critical cases exist */}
+      {kpis.critical_red_alerts > 0 && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/80 via-slate-900 to-slate-900 border border-rose-500/40 flex items-center justify-between shadow-xl shadow-rose-950/20">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+              <AlertTriangle className="w-5 h-5 animate-bounce" />
+            </div>
+            <div>
+              <div className="text-sm font-extrabold text-white flex items-center gap-2">
+                <span>জরুরি ভিজিলেন্স সতর্কতা: {kpis.critical_red_alerts}টি ক্রিটিক্যাল অন্তর্ঘাত রিপোর্ট কেন্দ্রীয় কমান্ডে জমা হয়েছে!</span>
+                <span className="text-[10px] bg-rose-500 text-white px-2 py-0.5 rounded-full uppercase tracking-wider font-bold">
+                  Action Required
+                </span>
+              </div>
+              <p className="text-xs text-rose-200/80 mt-0.5">
+                বগুড়া ও চট্টগ্রাম অঞ্চলে বিপক্ষের সাথে আঁতাত এবং গোপনে বিদ্রোহী প্রার্থী দাঁড় করানোর সুস্পষ্ট প্রমাণাদি অন্তর্ভুক্ত।
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigateToDossier('dos-891')}
+            className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/30 shrink-0"
+          >
+            কেস ফাইল ইনস্পেক্ট করুন
+          </button>
+        </div>
+      )}
+
+      {/* 4 Global KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Cadres */}
+        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400">মোট নিবন্ধিত কর্মী</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-black text-white font-mono">
+              {kpis.total_cadres.toLocaleString()} জন
+            </span>
+            <span className="text-xs font-bold text-emerald-400 flex items-center gap-0.5 bg-emerald-500/10 px-2 py-0.5 rounded-full">
+              <TrendingUp className="w-3 h-3" />
+              +{kpis.cadre_growth_pct}%
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">
+            ৬৪ জেলা ও ৪৯৫ উপজেলায় সক্রিয় তৃণমূল নেটওয়ার্ক
+          </p>
+        </div>
+
+        {/* Card 2: Today Programs */}
+        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400">আজকের ফিল্ড কর্মসূচি</span>
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+              <Activity className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-black text-white font-mono">
+              {kpis.active_today_programs.toLocaleString()}টি
+            </span>
+            <span className="text-xs font-bold text-cyan-400 flex items-center gap-0.5 bg-cyan-500/10 px-2 py-0.5 rounded-full">
+              <CheckCircle2 className="w-3 h-3" />
+              জিপিএস ভেরিফাইড
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">
+            উঠান বৈঠক, মিছিল, লিফলেট ও ডোর-টু-ডোর
+          </p>
+        </div>
+
+        {/* Card 3: Pending Dossiers */}
+        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400">বিপক্ষের অন্তর্ঘাত ডসিয়ার</span>
+            <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+              <ShieldAlert className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-black text-white font-mono">
+              {kpis.pending_dossiers}টি পেন্ডিং
+            </span>
+            <span className="text-xs font-bold text-rose-400 flex items-center gap-0.5 bg-rose-500/10 px-2 py-0.5 rounded-full">
+              {kpis.critical_red_alerts}টি রেড অ্যালার্ট
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">
+            ফরেনসিক অডিও, চ্যাট স্ক্রিনশট ও প্রমাণ সংযুক্ত
+          </p>
+        </div>
+
+        {/* Card 4: Booth Readiness */}
+        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400">নির্বাচনী বুথ টিম প্রস্তুতি</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <Vote className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-black text-white font-mono">
+              {kpis.booth_readiness_pct}%
+            </span>
+            <span className="text-xs font-bold text-amber-400 flex items-center gap-0.5 bg-amber-500/10 px-2 py-0.5 rounded-full">
+              {kpis.total_booths.toLocaleString()} কেন্দ্র
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">
+            প্রতিটি কেন্দ্রে পাতা প্রমুখ ও বুথ কমান্ডার নিয়োজিত
+          </p>
+        </div>
+      </div>
+
+      {/* Main Grid: Division Performance Matrix & Recent Dossiers Feed */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left 2 Cols: 8 Divisions Live Performance */}
+        <div className="lg:col-span-2 glass-card p-6 rounded-2xl space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <span>বিভাগভিত্তিক সাংগঠনিক সক্রিয়তা ও কর্মী ঘনত্ব</span>
+                <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">৮টি বিভাগ</span>
+              </h2>
+              <p className="text-xs text-slate-400">
+                লাইভ জিপিএস ফিল্ড ডেটা ও মেম্বারশিপ এনগেজমেন্ট ইনডেক্স
+              </p>
+            </div>
+            <button
+              onClick={onNavigateToCadres}
+              className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors"
+            >
+              <span>বিস্তারিত ডিরেক্টরি</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2">
+            {divisions.map((div) => {
+              const maxCadres = 90000;
+              const pct = Math.min(100, Math.round(((div.cadre_count || 0) / maxCadres) * 100));
+              const isHigh = div.activity_level === 'high';
+              const isMedium = div.activity_level === 'medium';
+              return (
+                <div
+                  key={div.id}
+                  className="p-3.5 rounded-xl bg-obsidian-950/90 border border-slate-800/80 hover:border-slate-700 transition-all space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isHigh ? 'bg-emerald-400' : isMedium ? 'bg-amber-400' : 'bg-rose-400'
+                        }`}
+                      />
+                      <span className="text-xs font-bold text-white">
+                        {div.bn_name} বিভাগ ({div.name})
+                      </span>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-slate-300">
+                      {(div.cadre_count || 0).toLocaleString()} জন
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full bg-slate-800/80 h-2 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        isHigh ? 'bg-emerald-500' : isMedium ? 'bg-amber-500' : 'bg-rose-500'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>
+                      স্ট্যাটাস: <strong className={isHigh ? 'text-emerald-400' : isMedium ? 'text-amber-400' : 'text-rose-400'}>
+                        {isHigh ? '🟢 অত্যন্ত সক্রিয়' : isMedium ? '🟡 সন্তোষজনক' : '🔴 অতিরিক্ত নজর প্রয়োজন'}
+                      </strong>
+                    </span>
+                    <span className="font-mono text-slate-500">{pct}% স্কোর</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right 1 Col: Recent Whistleblower Dossiers */}
+        <div className="glass-card p-6 rounded-2xl space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-rose-400" />
+              <span>সাম্প্রতিক ডসিয়ার ফিড</span>
+            </h2>
+            <span className="text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-bold">
+              গোপন সেল
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {recentDossiers.map((dos) => {
+              const isCrit = dos.severity === 'CRITICAL_EMERGENCY';
+              return (
+                <div
+                  key={dos.id}
+                  onClick={() => onNavigateToDossier(dos.id)}
+                  className="p-3.5 rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-rose-500/40 cursor-pointer transition-all space-y-2 group"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-rose-400 group-hover:text-rose-300">
+                      {dos.case_number}
+                    </span>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        isCrit ? 'bg-rose-500/20 text-rose-400' : 'bg-amber-500/20 text-amber-400'
+                      }`}
+                    >
+                      {isCrit ? 'রেড অ্যালার্ট' : 'তদন্তাধীন'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-100 line-clamp-1">
+                      {dos.accused_person_name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
+                      {dos.incident_type}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800/60">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-slate-400" />
+                      {dos.unit_name_bn}
+                    </span>
+                    <span className="flex items-center gap-1 text-emerald-400 font-semibold group-hover:underline">
+                      ইনস্পেক্ট <ExternalLink className="w-3 h-3" />
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Field Activity Live Stream Preview */}
+      <div className="glass-card p-6 rounded-2xl space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-cyan-400" />
+              <span>মাঠের লাইভ কর্মসূচি ও জিপিএস ক্যামেরা স্ট্রিম</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              তৃণমূল কর্মীদের পাঠানো লাইভ উঠান বৈঠক, গণসংযোগ ও ফটো প্রুফ
+            </p>
+          </div>
+          <span className="text-xs font-bold text-cyan-400 font-mono">
+            রিয়েল-টাইম সিঙ্ক
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {fieldTasks.map((task) => (
+            <div
+              key={task.id}
+              className="flex items-center gap-4 p-3.5 rounded-xl bg-obsidian-950/80 border border-slate-800/80"
+            >
+              <img
+                src={task.photo_url}
+                alt={task.notes}
+                className="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-700"
+              />
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 px-2 py-0.5 rounded-full">
+                    {task.task_type === 'MEETING_UTTHAN' ? 'উঠান বৈঠক' : 'ডোর-টু-ডোর'}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {task.timestamp}
+                  </span>
+                </div>
+                <h4 className="text-xs font-bold text-slate-200 truncate">
+                  {task.notes}
+                </h4>
+                <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                  <span className="truncate">কর্মী: <strong className="text-slate-300">{task.cadre_name}</strong></span>
+                  <span>উপস্থিতি: <strong className="text-emerald-400">{task.attendees_count} জন</strong></span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

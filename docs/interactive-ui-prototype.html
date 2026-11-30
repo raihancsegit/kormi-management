@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>কর্মী শক্তি ওএস - ইন্টারেক্টিভ UI/UX প্রোটোটাইপ</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Anek Bangla', -apple-system, sans-serif;
+      user-select: none;
+    }
+    .font-bangla {
+      font-family: 'Anek Bangla', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .active-nav-glow {
+      box-shadow: inset 0 0 15px rgba(16, 185, 129, 0.2);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-bangla">
+
+  <!-- Top Global Master Switcher: Web Dashboard vs Mobile App Mode -->
+  <header class="sticky top-0 z-50 bg-slate-900/95 border-b border-slate-800 px-6 py-3 flex items-center justify-between backdrop-blur-xl">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center font-black text-white text-sm shadow-lg shadow-emerald-600/30">
+        ক
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold text-white tracking-tight flex items-center gap-2">
+          <span>কর্মী শক্তি ওএস</span>
+          <span class="text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">v3.0 UI/UX প্রোটোটাইপ</span>
+        </h1>
+        <p class="text-[11px] text-slate-400">দেশব্যাপী তৃণমূল-টু-কেন্দ্রীয় কমান্ড ইকোসিস্টেম</p>
+      </div>
+    </div>
+
+    <!-- Mode Toggle: Web vs Mobile -->
+    <div class="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+      <button onclick="switchViewMode('web')" id="btnViewWeb" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-white shadow-md transition-all">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+        <span>১. সেন্ট্রাল ওয়েব ড্যাশবোর্ড</span>
+      </button>
+      <button onclick="switchViewMode('mobile')" id="btnViewMobile" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition-all">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" x2="12.01" y1="18" y2="18"/></svg>
+        <span>২. মোবাইল অ্যাপ (স্মার্টফোন)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================= -->
+  <!-- 💻 VIEW 1: CENTRAL WEB COMMAND DASHBOARD (DESKTOP) -->
+  <!-- ========================================================================= -->
+  <main id="webCommandView" class="flex-1 flex overflow-hidden">
+    
+    <!-- Left Command Sidebar -->
+    <aside class="w-64 bg-slate-900/80 border-r border-slate-800 flex flex-col justify-between p-4 shrink-0">
+      <div class="space-y-6">
+        <!-- Hierarchy Level Badge -->
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800/80">
+          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">বর্তমান অ্যাডমিন লেভেল</span>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-bold text-slate-100">কেন্দ্রীয় হাই-কমান্ড • ঢাকা</span>
+          </div>
+        </div>
+
+        <!-- Sidebar Navigation Menu -->
+        <nav class="space-y-1">
+          <button onclick="switchWebTab('overview')" id="navWebOverview" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 transition-all text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            <span>সারসংক্ষেপ ড্যাশবোর্ড</span>
+          </button>
+
+          <button onclick="switchWebTab('cadres')" id="navWebCadres" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>কর্মী ও ইউজার ডিরেক্টরি</span>
+          </button>
+
+          <button onclick="switchWebTab('dossiers')" id="navWebDossiers" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all text-left">
+            <div class="flex items-center gap-3">
+              <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              <span>শৃঙ্খলাভঙ্গ ও অন্তর্ঘাত ডসিয়ার</span>
+            </div>
+            <span class="text-[10px] bg-rose-500/20 text-rose-400 px-1.5 py-0.5 rounded-full font-mono font-bold">১২</span>
+          </button>
+
+          <button onclick="switchWebTab('gismap')" id="navWebGismap" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all text-left">
+            <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+            <span>জিআইএস লাইভ মানচিত্র</span>
+          </button>
+
+          <button onclick="switchWebTab('settings')" id="navWebSettings" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-all text-left">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>সিস্টেম সেটিংস ও পলিসি</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- User Footprint -->
+      <div class="p-3 bg-slate-950/60 rounded-2xl border border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-xs text-emerald-400">
+            সে
+          </div>
+          <div>
+            <span class="text-xs font-bold block text-slate-200">মহাসচিব (অ্যাডমিন)</span>
+            <span class="text-[10px] text-slate-500 font-mono">ID: HC-001</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <section class="flex-1 overflow-y-auto no-scrollbar p-6 bg-slate-950">
+      
+      <!-- TAB 1: OVERVIEW DASHBOARD -->
+      <div id="tabContentOverview" class="space-y-6">
+        <!-- 4 KPI Stat Cards -->
+        <div class="grid grid-cols-4 gap-4">
+          <div class="p-4 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl">
+            <span class="text-xs text-slate-400 font-semibold block mb-1">মোট রেজিস্টার্ড কর্মী</span>
+            <div class="flex items-baseline justify-between">
+              <span class="text-2xl font-black text-white font-mono">৩,৮৪,২৫০</span>
+              <span class="text-[11px] font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-lg">+১২.৪%</span>
+            </div>
+            <span class="text-[10px] text-slate-500 block mt-2">৬৪ জেলায় সম্পূর্ণ কভারেজ</span>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl">
+            <span class="text-xs text-slate-400 font-semibold block mb-1">আজকের মাঠের কর্মসূচি</span>
+            <div class="flex items-baseline justify-between">
+              <span class="text-2xl font-black text-white font-mono">১,৪২০</span>
+              <span class="text-[11px] font-bold text-cyan-400 bg-cyan-500/15 px-2 py-0.5 rounded-lg">জিপিএস ভেরিফাইড</span>
+            </div>
+            <span class="text-[10px] text-slate-500 block mt-2">উঠান বৈঠক ও লিফলেট বিতরণ</span>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-slate-900/80 border border-rose-500/30 shadow-xl bg-gradient-to-br from-slate-900 to-rose-950/20">
+            <span class="text-xs text-rose-300 font-semibold block mb-1">বিপক্ষের অন্তর্ঘাত ডসিয়ার</span>
+            <div class="flex items-baseline justify-between">
+              <span class="text-2xl font-black text-white font-mono">১২</span>
+              <span class="text-[11px] font-bold text-rose-400 bg-rose-500/20 px-2 py-0.5 rounded-lg">৩টি রেড অ্যালার্ট</span>
+            </div>
+            <span class="text-[10px] text-rose-400/80 block mt-2">কেন্দ্রীয় তদন্ত সেলে জমা</span>
+          </div>
+
+          <div class="p-4 rounded-3xl bg-slate-900/80 border border-slate-800 shadow-xl">
+            <span class="text-xs text-slate-400 font-semibold block mb-1">সক্রিয় নির্বাচনী বুথ টিম</span>
+            <div class="flex items-baseline justify-between">
+              <span class="text-2xl font-black text-white font-mono">৯৮.৪%</span>
+              <span class="text-[11px] font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-lg">পাতা প্রমুখ রেডি</span>
+            </div>
+            <span class="text-[10px] text-slate-500 block mt-2">৪২,০০০ ভোটকেন্দ্রে সমন্বয়</span>
+          </div>
+        </div>
+
+        <!-- Middle Section: GIS Map Preview & Recent Dossiers -->
+        <div class="grid grid-cols-3 gap-6">
+          <!-- Left 2 Cols: Live GIS Analytics Map -->
+          <div class="col-span-2 p-5 rounded-3xl bg-slate-900/80 border border-slate-800">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-sm font-extrabold text-white">বাংলাদেশ রিয়েল-টাইম সাংগঠনিক হিটম্যাপ</h3>
+                <p class="text-xs text-slate-400">বিভাগ ও জেলাভিত্তিক কর্মীদের দৈনন্দিন সক্রিয়তার ঘনত্ব</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="flex items-center gap-1 text-emerald-400 font-bold"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> শক্ত অবস্থান (৮০%+)</span>
+                <span class="flex items-center gap-1 text-amber-400 font-bold"><span class="w-2 h-2 rounded-full bg-amber-400"></span> মাঝারি</span>
+                <span class="flex items-center gap-1 text-rose-400 font-bold"><span class="w-2 h-2 rounded-full bg-rose-400"></span> দুর্বল / বিপক্ষ সক্রিয়</span>
+              </div>
+            </div>
+
+            <!-- Stylized Mock Vector Map Container -->
+            <div class="w-full h-80 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center relative overflow-hidden">
+              <div class="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-40"></div>
+              
+              <!-- Mock Division Pins on Map -->
+              <div class="relative z-10 flex flex-col items-center gap-6">
+                <div class="flex gap-8">
+                  <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-center shadow-lg shadow-emerald-500/10 cursor-pointer hover:scale-105 transition-transform">
+                    <span class="text-xs font-black text-emerald-400 block">রংপুর বিভাগ</span>
+                    <span class="text-[10px] text-slate-400">৯২% সক্রিয় • ৩৮,৪০০ কর্মী</span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-center shadow-lg shadow-emerald-500/10 cursor-pointer hover:scale-105 transition-transform">
+                    <span class="text-xs font-black text-emerald-400 block">রাজশাহী বিভাগ</span>
+                    <span class="text-[10px] text-slate-400">৮৮% সক্রিয় • ৫২,১০০ কর্মী</span>
+                  </div>
+                </div>
+
+                <div class="p-4 rounded-3xl bg-emerald-500/20 border-2 border-emerald-400 text-center shadow-2xl shadow-emerald-500/30 cursor-pointer hover:scale-105 transition-transform">
+                  <span class="text-sm font-black text-white block">ঢাকা মেট্রো ও বিভাগ (কেন্দ্রীয় হাব)</span>
+                  <span class="text-xs text-emerald-300 font-bold">৯৬% সক্রিয় • ১,১৫,০০০ কর্মী</span>
+                </div>
+
+                <div class="flex gap-8">
+                  <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-center cursor-pointer hover:scale-105 transition-transform">
+                    <span class="text-xs font-black text-amber-400 block">খুলনা বিভাগ</span>
+                    <span class="text-[10px] text-slate-400">৭৪% সক্রিয় • ৩৯,২০০ কর্মী</span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-center cursor-pointer hover:scale-105 transition-transform">
+                    <span class="text-xs font-black text-emerald-400 block">চট্টগ্রাম বিভাগ</span>
+                    <span class="text-[10px] text-slate-400">৯১% সক্রিয় • ৮৬,৪০০ কর্মী</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 1 Col: Urgent Vigilance Dossiers Feed -->
+          <div class="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                  <span>জরুরি শৃঙ্খলাভঙ্গ ডসিয়ার</span>
+                </h3>
+                <span class="text-xs text-rose-400 font-bold cursor-pointer">সব কেস →</span>
+              </div>
+
+              <div class="space-y-3">
+                <!-- Case 1 -->
+                <div class="p-3 rounded-2xl bg-slate-950 border border-rose-500/40">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] font-mono text-rose-400 font-bold">#CASE-1042</span>
+                    <span class="text-[9px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-bold">রেড অ্যালার্ট</span>
+                  </div>
+                  <h4 class="text-xs font-bold text-slate-100">বিপক্ষ দলের প্রার্থীর সাথে গোপন বৈঠকের অভিযোগ</h4>
+                  <p class="text-[10px] text-slate-400 mt-0.5">অভিযুক্ত: সিরাজুল ইসলাম (উপজেলা সহ-সভাপতি) • মিরপুর উপজেলা</p>
+                  <div class="mt-2 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/80 pt-1.5">
+                    <span>প্রমাণ: অডিও ক্লিপ + ২ ফটো</span>
+                    <span class="text-emerald-400 font-bold cursor-pointer">তদন্ত বোর্ড খুলুন</span>
+                  </div>
+                </div>
+
+                <!-- Case 2 -->
+                <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-[10px] font-mono text-amber-400 font-bold">#CASE-1039</span>
+                    <span class="text-[9px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">তদন্তাধীন</span>
+                  </div>
+                  <h4 class="text-xs font-bold text-slate-100">নির্বাচনী প্রচারণায় ইচ্ছাকৃত নিষ্ক্রিয়তা</h4>
+                  <p class="text-[10px] text-slate-400 mt-0.5">অভিযুক্ত: ইউনিয়ন আহ্বায়ক কমিটি • চাটমোহর</p>
+                  <div class="mt-2 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/80 pt-1.5">
+                    <span>প্রমাণ: স্থানীয় কর্মীদের সাক্ষ্য</span>
+                    <span class="text-emerald-400 font-bold cursor-pointer">রিভিউ করুন</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="switchWebTab('dossiers')" class="mt-4 w-full py-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all">
+              ভিজিলেন্স ট্রাইব্যুনাল কানবান বোর্ডে যান →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CADRE DIRECTORY -->
+      <div id="tabContentCadres" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-black text-white">দেশব্যাপী কর্মী ও মেম্বার ডিরেক্টরি</h2>
+            <p class="text-xs text-slate-400">সকল বিভাগ, জেলা, উপজেলা ও ইউনিয়ন কমিটির মেম্বার ম্যানেজমেন্ট</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" placeholder="নাম, ফোন বা NID দিয়ে খুঁজুন..." class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 w-64 focus:outline-none focus:border-emerald-500">
+            <button class="px-3 py-1.5 rounded-xl bg-emerald-500 text-white font-bold text-xs">+ নতুন কর্মী এনরোল</button>
+          </div>
+        </div>
+
+        <!-- Cadre Table -->
+        <div class="rounded-3xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950/80 text-slate-400 border-b border-slate-800 font-bold">
+              <tr>
+                <th class="p-3.5">নাম ও ছবি</th>
+                <th class="p-3.5">মোবাইল নম্বর</th>
+                <th class="p-3.5">সাংগঠনিক পদবী</th>
+                <th class="p-3.5">এলাকা (জেলা > উপজেলা > ইউনিয়ন)</th>
+                <th class="p-3.5">অ্যাক্টিভিটি স্কোর</th>
+                <th class="p-3.5">স্ট্যাটাস</th>
+                <th class="p-3.5 text-right">অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800 text-slate-200">
+              <tr>
+                <td class="p-3.5 flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">আ</div>
+                  <div>
+                    <span class="font-bold text-white block">আরিফুল ইসলাম</span>
+                    <span class="text-[10px] text-slate-500 font-mono">NID: 1992847291</span>
+                  </div>
+                </td>
+                <td class="p-3.5 font-mono">01711-234567</td>
+                <td class="p-3.5 font-bold text-emerald-400">ইউনিয়ন সাধারণ সম্পাদক</td>
+                <td class="p-3.5 text-slate-400">ঢাকা > মিরপুর > মিরপুর ইউনিয়ন</td>
+                <td class="p-3.5 font-mono font-bold text-emerald-400">৩২০ পয়েন্ট</td>
+                <td class="p-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">সক্রিয়</span></td>
+                <td class="p-3.5 text-right font-bold text-slate-400 hover:text-white cursor-pointer">প্রোফাইল • এডিট</td>
+              </tr>
+              <tr>
+                <td class="p-3.5 flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold">ত</div>
+                  <div>
+                    <span class="font-bold text-white block">তারেক রহমান</span>
+                    <span class="text-[10px] text-slate-500 font-mono">NID: 1988371928</span>
+                  </div>
+                </td>
+                <td class="p-3.5 font-mono">01822-987654</td>
+                <td class="p-3.5 font-bold text-teal-400">পাতা প্রমুখ (বুথ টিম)</td>
+                <td class="p-3.5 text-slate-400">চট্টগ্রাম > সীতাকুণ্ড > বাড়বকুণ্ড</td>
+                <td class="p-3.5 font-mono font-bold text-emerald-400">২৮০ পয়েন্ট</td>
+                <td class="p-3.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">সক্রিয়</span></td>
+                <td class="p-3.5 text-right font-bold text-slate-400 hover:text-white cursor-pointer">প্রোফাইল • এডিট</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: VIGILANCE KANBAN BOARD -->
+      <div id="tabContentDossiers" class="hidden space-y-4">
+        <div>
+          <h2 class="text-lg font-black text-rose-400 flex items-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>শৃঙ্খলাভঙ্গ ও অন্তর্ঘাত ভিজিলেন্স ট্রাইব্যুনাল বোর্ড</span>
+          </h2>
+          <p class="text-xs text-slate-400">তৃণমূল থেকে জমা পড়া গোপন হুইসেলব্লোয়ার ডসিয়ার পর্যালোচনা ও বিচারিক ট্র্যাকিং</p>
+        </div>
+
+        <!-- 4-Column Kanban Board -->
+        <div class="grid grid-cols-4 gap-4 h-[520px]">
+          <!-- Col 1: New Submissions -->
+          <div class="p-3 rounded-3xl bg-slate-900/60 border border-slate-800 flex flex-col">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+              <span class="text-xs font-bold text-slate-300">১. নতুন জমা (New)</span>
+              <span class="text-[10px] bg-slate-800 px-2 py-0.5 rounded-full font-mono font-bold">৫</span>
+            </div>
+            <div class="space-y-2.5 overflow-y-auto no-scrollbar flex-1">
+              <div class="p-3 rounded-2xl bg-slate-950 border border-rose-500/30 cursor-pointer hover:border-rose-400 transition-colors">
+                <span class="text-[9px] font-mono text-rose-400 font-bold block">#CASE-1044</span>
+                <h5 class="text-xs font-bold text-slate-100">মিটিংয়ের তথ্য প্রতিপক্ষকে ফাঁস</h5>
+                <span class="text-[10px] text-slate-400 block mt-1">অভিযুক্ত: সিরাজুল (ওয়ার্ড সেক্রেটারি)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Under Investigation -->
+          <div class="p-3 rounded-3xl bg-slate-900/60 border border-slate-800 flex flex-col">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+              <span class="text-xs font-bold text-amber-400">২. তদন্তাধীন (Investigating)</span>
+              <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full font-mono font-bold">৪</span>
+            </div>
+            <div class="space-y-2.5 overflow-y-auto no-scrollbar flex-1">
+              <div class="p-3 rounded-2xl bg-slate-950 border border-amber-500/30 cursor-pointer hover:border-amber-400 transition-colors">
+                <span class="text-[9px] font-mono text-amber-400 font-bold block">#CASE-1042</span>
+                <h5 class="text-xs font-bold text-slate-100">বিপক্ষের সাথে গোপন আঁতাত</h5>
+                <span class="text-[10px] text-slate-400 block mt-1">জেলা তদন্ত দল মাঠে রয়েছে</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 3: Show Cause Issued -->
+          <div class="p-3 rounded-3xl bg-slate-900/60 border border-slate-800 flex flex-col">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+              <span class="text-xs font-bold text-indigo-400">৩. শোকজ নোটিশ জারি</span>
+              <span class="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full font-mono font-bold">২</span>
+            </div>
+            <div class="space-y-2.5 overflow-y-auto no-scrollbar flex-1">
+              <div class="p-3 rounded-2xl bg-slate-950 border border-indigo-500/30 cursor-pointer hover:border-indigo-400 transition-colors">
+                <span class="text-[9px] font-mono text-indigo-400 font-bold block">#CASE-1038</span>
+                <h5 class="text-xs font-bold text-slate-100">দলীয় শৃঙ্খলাভঙ্গ</h5>
+                <span class="text-[10px] text-slate-400 block mt-1">৭২ ঘণ্টার মধ্যে জবাব তলব</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 4: Action Taken / Expelled -->
+          <div class="p-3 rounded-3xl bg-slate-900/60 border border-slate-800 flex flex-col">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+              <span class="text-xs font-bold text-emerald-400">৪. চূড়ান্ত বহিষ্কার / অ্যাকশন</span>
+              <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono font-bold">১</span>
+            </div>
+            <div class="space-y-2.5 overflow-y-auto no-scrollbar flex-1">
+              <div class="p-3 rounded-2xl bg-slate-950 border border-emerald-500/30">
+                <span class="text-[9px] font-mono text-emerald-400 font-bold block">#CASE-1031</span>
+                <h5 class="text-xs font-bold text-slate-100">স্থায়ীভাবে দল থেকে বহিষ্কৃত</h5>
+                <span class="text-[10px] text-slate-400 block mt-1">ডিজিটাল স্মার্ট কার্ড বাতিলকৃত</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: GIS MAP & ANALYTICS -->
+      <div id="tabContentGismap" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">জিআইএস ইন্টারেক্টিভ মানচিত্র ও নির্বাচনী বুথ মনিটরিং</h2>
+        <div class="w-full h-[550px] rounded-3xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500 font-mono text-xs">
+          [Interactive PostGIS Map: 300 Parliamentary Constituencies & 42,000 Polling Centers Layer]
+        </div>
+      </div>
+
+      <!-- TAB 5: SYSTEM SETTINGS -->
+      <div id="tabContentSettings" class="hidden space-y-4">
+        <h2 class="text-lg font-black text-white">সিস্টেম পলিসি, রোলস ও সিকিউরিটি সেটিংস</h2>
+        <div class="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 max-w-2xl space-y-4 text-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <span class="font-bold text-white block">হুইসেলব্লোয়ার বাইপাস প্রোটোকল</span>
+              <span class="text-[11px] text-slate-400">অভিযোগ সরাসরি উপজেলা ও জেলাকে বাইপাস করে কেন্দ্রে আসবে কিনা</span>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+          </div>
+
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <span class="font-bold text-white block">স্ক্রিনশট অ্যান্টি-লিক ওয়াটারমার্ক</span>
+              <span class="text-[11px] text-slate-400">সকল নেতার স্ক্রিনে হালকা ওয়াটারমার্কে নাম ও ফোন নম্বর প্রদর্শন</span>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-bold text-white block">পাবলিক পোস্ট মডারেশন ফিল্টার</span>
+              <span class="text-[11px] text-slate-400">নাগরিক পোর্টালে পোস্ট যাওয়ার আগে জেলা প্রেস উইংয়ের অনুমোদন লাগবে</span>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- 📱 VIEW 2: MOBILE APP EMULATOR (SMARTPHONE UI) -->
+  <!-- ========================================================================= -->
+  <main id="mobileAppView" class="hidden flex-1 flex flex-col items-center justify-center p-6 bg-slate-950">
+    
+    <!-- Mobile Screen Tabs inside Phone Simulator -->
+    <div class="w-full max-w-[390px] mb-3 flex items-center justify-between bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800 text-[11px] font-bold">
+      <span class="text-slate-400">স্ক্রিন সুইচ:</span>
+      <div class="flex gap-1">
+        <button onclick="switchMobileScreen('feed')" id="mTabFeed" class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white font-bold">১. সোশ্যাল ফিড</button>
+        <button onclick="switchMobileScreen('report')" id="mTabReport" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white">২. কাজের রিপোর্ট</button>
+        <button onclick="switchMobileScreen('dossier')" id="mTabDossier" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white">৩. অন্তর্ঘাত ডসিয়ার</button>
+      </div>
+    </div>
+
+    <!-- iPhone 16 Pro Frame -->
+    <div class="relative w-full max-w-[380px] h-[720px] bg-slate-950 rounded-[48px] p-2.5 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9),0_0_0_8px_#1e293b] border-4 border-slate-800 overflow-hidden flex flex-col">
+      
+      <!-- Phone Screen Container -->
+      <div class="relative w-full h-full bg-[#080d1a] rounded-[38px] overflow-hidden flex flex-col text-slate-100">
+        
+        <!-- Status Bar & Dynamic Island -->
+        <div class="pt-2 px-5 pb-1 flex items-center justify-between text-[11px] font-semibold text-slate-300 z-30">
+          <span class="font-mono">০৯:৪১</span>
+          <div class="w-20 h-5 bg-black rounded-full flex items-center justify-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          </div>
+          <span class="text-[10px] text-emerald-400">অনলাইন</span>
+        </div>
+
+        <!-- App Mobile Top Nav -->
+        <div class="px-4 py-2 border-b border-slate-800/80 flex items-center justify-between z-20">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center font-black text-xs text-white">
+              ক
+            </div>
+            <div>
+              <span class="text-xs font-black text-white block">কর্মী শক্তি ওএস</span>
+              <span class="text-[9px] text-emerald-400">মিরপুর ইউনিয়ন শাখা</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button class="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-rose-400" title="জরুরি এসওএস">
+              🚨
+            </button>
+            <div class="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-300">
+              আ
+            </div>
+          </div>
+        </div>
+
+        <!-- MOBILE SCREEN 1: CADRE SOCIAL FEED -->
+        <div id="mScreenFeed" class="flex-1 overflow-y-auto no-scrollbar px-3 pt-2 pb-16 space-y-3">
+          <!-- Feed Scope Chips -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-bold shrink-0">আমার ইউনিয়ন</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-900 text-slate-300 border border-slate-800 shrink-0">উপজেলা</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-900 text-slate-300 border border-slate-800 shrink-0">সমগ্র জেলা</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-900 text-slate-300 border border-slate-800 shrink-0">জাতীয় সেরা</span>
+          </div>
+
+          <!-- Social Post 1 -->
+          <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-md space-y-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                আ
+              </div>
+              <div>
+                <span class="text-xs font-bold text-white block">আরিফুল ইসলাম (ইউনিয়ন সেক্রেটারি)</span>
+                <span class="text-[10px] text-slate-400">১৫ মিনিট আগে • মিরপুর ইউনিয়ন</span>
+              </div>
+            </div>
+            
+            <p class="text-xs text-slate-200 leading-relaxed">
+              আজ বিকালে ৩নং ওয়ার্ডে ভোটারদের সাথে অত্যন্ত সফল উঠান বৈঠক অনুষ্ঠিত হয়েছে। প্রায় ১২৫ জন সাধারণ মানুষ উপস্থিত ছিলেন। ✊
+            </p>
+
+            <!-- Mock Post Images -->
+            <div class="grid grid-cols-2 gap-1.5 rounded-xl overflow-hidden h-32">
+              <div class="bg-slate-800 flex items-center justify-center text-slate-500 text-[10px]">
+                [বৈঠকের ফটো ১]
+              </div>
+              <div class="bg-slate-800 flex items-center justify-center text-slate-500 text-[10px]">
+                [জনসংযোগ ফটো ২]
+              </div>
+            </div>
+
+            <!-- Reaction Buttons Bar -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs text-slate-400">
+              <button onclick="toggleLike(this)" class="flex items-center gap-1 hover:text-emerald-400 transition-colors">
+                <span>✊</span> <span class="like-count font-bold">৮৪</span> স্যালুট
+              </button>
+              <button class="flex items-center gap-1 hover:text-cyan-400 transition-colors">
+                <span>💬</span> <span class="font-bold">১২</span> কমেন্ট
+              </button>
+              <button class="flex items-center gap-1 hover:text-emerald-400 text-emerald-500/90">
+                <span>📲</span> শেয়ার
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MOBILE SCREEN 2: LIVE FIELD REPORT WITH GPS -->
+        <div id="mScreenReport" class="hidden flex-1 overflow-y-auto no-scrollbar px-3 pt-2 pb-16 space-y-3">
+          <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+            <h3 class="text-xs font-black text-emerald-400">মাঠের কাজের লাইভ ক্যামেরা রিপোর্ট</h3>
+            
+            <!-- Camera Viewfinder Mock -->
+            <div class="w-full h-36 rounded-xl bg-slate-950 border border-slate-800 flex flex-col items-center justify-center relative overflow-hidden">
+              <span class="text-2xl mb-1">📸</span>
+              <span class="text-[10px] text-slate-400">লাইভ ক্যামেরা অন করুন</span>
+              <div class="absolute bottom-1 left-2 right-2 bg-black/70 px-2 py-0.5 rounded text-[8px] text-emerald-400 font-mono">
+                GPS: 23.8103° N, 90.4125° E • সময়: দুপুর ০২:৩০
+              </div>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <label class="text-[10px] text-slate-400 block">কর্মসূচির ধরন:</label>
+              <select class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white">
+                <option>উঠান বৈঠক / ঘরোয়া সভা</option>
+                <option>লিফলেট বিতরণ ও প্রচারণা</option>
+                <option>জনসংযোগ ও পথসভা</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <label class="text-[10px] text-slate-400 block">উপস্থিতির সংখ্যা:</label>
+              <input type="number" value="125" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white font-mono">
+            </div>
+
+            <button class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow-lg shadow-emerald-500/30">
+              জিপিএস ভেরিফাইড রিপোর্ট সাবমিট করুন →
+            </button>
+          </div>
+        </div>
+
+        <!-- MOBILE SCREEN 3: SECRET VIGILANCE DOSSIER SUBMISSION -->
+        <div id="mScreenDossier" class="hidden flex-1 overflow-y-auto no-scrollbar px-3 pt-2 pb-16 space-y-3">
+          <div class="p-3 rounded-2xl bg-gradient-to-br from-slate-900 to-rose-950/30 border border-rose-500/40 space-y-2.5">
+            <div class="flex items-center gap-1.5 text-rose-400 text-xs font-bold">
+              <span>🛡️</span>
+              <span>অতি-গোপনীয় শৃঙ্খলাভঙ্গ ডসিয়ার</span>
+            </div>
+            <p class="text-[10px] text-slate-400">দলের বিরুদ্ধে কে গোপনে কাজ করছে বা আঁতাত করছে তা প্রমাণসহ জেলা ও কেন্দ্রীয় কমান্ডে প্রেরণ করুন।</p>
+
+            <div class="space-y-1.5 text-xs">
+              <label class="text-[10px] text-slate-400 block">অভিযুক্ত ব্যক্তির নাম ও পদবী:</label>
+              <input type="text" placeholder="উদা: সিরাজুল ইসলাম (সহ-সভাপতি)" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-white placeholder-slate-600">
+            </div>
+
+            <div class="space-y-1.5 text-xs">
+              <label class="text-[10px] text-slate-400 block">প্রমাণের সংযুক্তি (অডিও/ভিডিও/চ্যাট স্ক্রিনশট):</label>
+              <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                <div class="p-2 rounded-xl bg-slate-950 border border-slate-800 text-rose-400 cursor-pointer">
+                  🎙️ অডিও ক্লিপ
+                </div>
+                <div class="p-2 rounded-xl bg-slate-950 border border-slate-800 text-cyan-400 cursor-pointer">
+                  🖼️ স্ক্রিনশট
+                </div>
+                <div class="p-2 rounded-xl bg-slate-950 border border-slate-800 text-emerald-400 cursor-pointer">
+                  🎥 ভিডিও ফাইল
+                </div>
+              </div>
+            </div>
+
+            <button class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-lg shadow-rose-600/30">
+              নিরাপদে জেলা কমান্ডে প্রেরণ করুন 🔒
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Bottom Nav -->
+        <div class="absolute bottom-0 left-0 right-0 h-14 bg-slate-950/95 border-t border-slate-800 flex items-center justify-around px-2 text-[10px] text-slate-400 z-30">
+          <button onclick="switchMobileScreen('feed')" class="flex flex-col items-center text-emerald-400 font-bold">
+            <span>📰</span>
+            <span>ফিড</span>
+          </button>
+          <button onclick="switchMobileScreen('report')" class="flex flex-col items-center hover:text-white">
+            <span>📝</span>
+            <span>রিপোর্ট</span>
+          </button>
+          <button onclick="switchMobileScreen('dossier')" class="flex flex-col items-center hover:text-rose-400 text-rose-400/80">
+            <span>🚨</span>
+            <span>ভিজিলেন্স</span>
+          </button>
+          <button class="flex flex-col items-center hover:text-white">
+            <span>👤</span>
+            <span>আইডি</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Master View Switcher: Web vs Mobile
+    function switchViewMode(mode) {
+      const webView = document.getElementById('webCommandView');
+      const mobileView = document.getElementById('mobileAppView');
+      const btnWeb = document.getElementById('btnViewWeb');
+      const btnMobile = document.getElementById('btnViewMobile');
+
+      if (mode === 'web') {
+        webView.classList.remove('hidden');
+        mobileView.classList.add('hidden');
+        btnWeb.classList.add('bg-emerald-500', 'text-white', 'shadow-md');
+        btnWeb.classList.remove('text-slate-400');
+        btnMobile.classList.remove('bg-emerald-500', 'text-white', 'shadow-md');
+        btnMobile.classList.add('text-slate-400');
+      } else {
+        webView.classList.add('hidden');
+        mobileView.classList.remove('hidden');
+        btnMobile.classList.add('bg-emerald-500', 'text-white', 'shadow-md');
+        btnMobile.classList.remove('text-slate-400');
+        btnWeb.classList.remove('bg-emerald-500', 'text-white', 'shadow-md');
+        btnWeb.classList.add('text-slate-400');
+      }
+    }
+
+    // Web Tab Switcher
+    function switchWebTab(tab) {
+      ['overview', 'cadres', 'dossiers', 'gismap', 'settings'].forEach(t => {
+        const content = document.getElementById('tabContent' + t.charAt(0).toUpperCase() + t.slice(1));
+        const nav = document.getElementById('navWeb' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (content) content.classList.add('hidden');
+        if (nav) {
+          nav.classList.remove('bg-emerald-500/15', 'text-emerald-400', 'border', 'border-emerald-500/30');
+          nav.classList.add('text-slate-400');
+        }
+      });
+
+      const activeContent = document.getElementById('tabContent' + tab.charAt(0).toUpperCase() + tab.slice(1));
+      const activeNav = document.getElementById('navWeb' + tab.charAt(0).toUpperCase() + tab.slice(1));
+      if (activeContent) activeContent.classList.remove('hidden');
+      if (activeNav) {
+        activeNav.classList.add('bg-emerald-500/15', 'text-emerald-400', 'border', 'border-emerald-500/30');
+        activeNav.classList.remove('text-slate-400');
+      }
+    }
+
+    // Mobile Screen Switcher
+    function switchMobileScreen(scr) {
+      ['feed', 'report', 'dossier'].forEach(s => {
+        const mScreen = document.getElementById('mScreen' + s.charAt(0).toUpperCase() + s.slice(1));
+        const mTab = document.getElementById('mTab' + s.charAt(0).toUpperCase() + s.slice(1));
+        if (mScreen) mScreen.classList.add('hidden');
+        if (mTab) {
+          mTab.classList.remove('bg-emerald-500', 'text-white', 'font-bold');
+          mTab.classList.add('text-slate-400');
+        }
+      });
+
+      const targetScreen = document.getElementById('mScreen' + scr.charAt(0).toUpperCase() + scr.slice(1));
+      const targetTab = document.getElementById('mTab' + scr.charAt(0).toUpperCase() + scr.slice(1));
+      if (targetScreen) targetScreen.classList.remove('hidden');
+      if (targetTab) {
+        targetTab.classList.add('bg-emerald-500', 'text-white', 'font-bold');
+        targetTab.classList.remove('text-slate-400');
+      }
+    }
+
+    // Interactive Social Like Counter
+    function toggleLike(btn) {
+      const countSpan = btn.querySelector('.like-count');
+      let count = parseInt(countSpan.innerText);
+      if (btn.classList.contains('text-emerald-400')) {
+        btn.classList.remove('text-emerald-400');
+        countSpan.innerText = count - 1;
+      } else {
+        btn.classList.add('text-emerald-400');
+        countSpan.innerText = count + 1;
+      }
+    }
+  </script>
+</body>
+</html>
+

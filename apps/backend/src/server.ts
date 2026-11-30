@@ -1,0 +1,302 @@
+import * as http from 'http';
+import { dbStore } from '@kormi/database';
+import { ReactionType, AdverseDossier } from '@kormi/shared-types';
+
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
+
+interface JsonResponse {
+  success: boolean;
+  data?: any;
+  message?: string;
+  error?: string;
+}
+
+function sendJson(res: http.ServerResponse, statusCode: number, data: JsonResponse) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+  });
+  res.end(JSON.stringify(data));
+}
+
+function parseJsonBody(req: http.IncomingMessage): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => {
+      body += chunk.toString();
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (e) {
+        reject(new Error('Invalid JSON'));
+      }
+    });
+    req.on('error', err => reject(err));
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = urlObj.pathname;
+  const method = req.method || 'GET';
+
+  // Handle CORS preflight
+  if (method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    });
+    res.end();
+    return;
+  }
+
+  try {
+    // 1. Health
+    if (pathname === '/api/health' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          status: 'online',
+          service: 'KormiShakti Core API Gateway',
+          version: '3.0.0',
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+
+    // 2. Executive Overview KPIs
+    if (pathname === '/api/analytics/kpis' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getKPIs()
+      });
+    }
+
+    // 3. Geographic Divisions
+    if (pathname === '/api/geo/divisions' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getDivisions()
+      });
+    }
+
+    // 4. Geographic Districts
+    if (pathname === '/api/geo/districts' && method === 'GET') {
+      const divisionId = urlObj.searchParams.get('divisionId');
+      if (divisionId) {
+        return sendJson(res, 200, {
+          success: true,
+          data: dbStore.getDistrictsByDivision(divisionId)
+        });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.districts
+      });
+    }
+
+    // 5. Geographic Upazilas
+    if (pathname === '/api/geo/upazilas' && method === 'GET') {
+      const districtId = urlObj.searchParams.get('districtId');
+      if (districtId) {
+        return sendJson(res, 200, {
+          success: true,
+          data: dbStore.getUpazilasByDistrict(districtId)
+        });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.upazilas
+      });
+    }
+
+    // 6. Cadres List & Search
+    if (pathname === '/api/cadres' && method === 'GET') {
+      const role = urlObj.searchParams.get('role') || undefined;
+      const query = urlObj.searchParams.get('query') || undefined;
+      const unitId = urlObj.searchParams.get('unitId') || undefined;
+      const cadres = dbStore.getUsers({ role, query, unitId });
+      return sendJson(res, 200, {
+        success: true,
+        data: cadres
+      });
+    }
+
+    // 7. Cadre Single
+    if (pathname.startsWith('/api/cadres/') && method === 'GET') {
+      const id = pathname.replace('/api/cadres/', '');
+      const cadre = dbStore.getUserById(id);
+      if (!cadre) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, { success: true, data: cadre });
+    }
+
+    // 8. Cadre Status Update / Expel / Promote
+    if (pathname.startsWith('/api/cadres/') && (method === 'PATCH' || method === 'PUT')) {
+      const id = pathname.replace('/api/cadres/', '');
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateUserStatus(id, body);
+      if (!updated) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        message: 'কর্মীর স্ট্যাটাস সফলভাবে আপডেট করা হয়েছে।',
+        data: updated
+      });
+    }
+
+    // 9. Social Feed Posts
+    if (pathname === '/api/posts' && method === 'GET') {
+      const scope = urlObj.searchParams.get('scope') || undefined;
+      const posts = dbStore.getPosts(scope);
+      return sendJson(res, 200, {
+        success: true,
+        data: posts
+      });
+    }
+
+    // 10. Create Social Post
+    if (pathname === '/api/posts' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.caption) {
+        return sendJson(res, 400, { success: false, error: 'পোস্টের বিবরণ আবশ্যক।' });
+      }
+      const newPost = dbStore.createPost({
+        author_id: body.author_id || 'user-006',
+        author_name: body.author_name || 'আব্দুর রহমান নোমান',
+        author_role: body.author_role || 'তৃণমূল মাঠ কর্মী',
+        author_avatar: body.author_avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+        author_unit_bn: body.author_unit_bn || '১৪ নং মিরপুর ওয়ার্ড ইউনিট',
+        caption: body.caption,
+        media_urls: body.media_urls || [],
+        scope: body.scope || 'UNION',
+        latitude: body.latitude,
+        longitude: body.longitude,
+        location_name: body.location_name || 'মিরপুর, ঢাকা'
+      });
+      return sendJson(res, 201, {
+        success: true,
+        message: 'সোশ্যাল পোস্ট সফলভাবে প্রকাশিত হয়েছে।',
+        data: newPost
+      });
+    }
+
+    // 11. React to Social Post
+    if (pathname.startsWith('/api/posts/') && pathname.endsWith('/react') && method === 'POST') {
+      const postId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const reaction: ReactionType = body.reaction || 'SALUTE';
+      const updatedPost = dbStore.reactToPost(postId, reaction);
+      if (!updatedPost) {
+        return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: updatedPost
+      });
+    }
+
+    // 12. Adverse Dossiers
+    if (pathname === '/api/dossiers' && method === 'GET') {
+      const status = urlObj.searchParams.get('status') || undefined;
+      const dossiers = dbStore.getDossiers(status);
+      return sendJson(res, 200, {
+        success: true,
+        data: dossiers
+      });
+    }
+
+    // 13. Create Adverse Dossier (Whistleblower & Adversary Report)
+    if (pathname === '/api/dossiers' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.accused_person_name || !body.description) {
+        return sendJson(res, 400, { success: false, error: 'অভিযুক্তের নাম ও ঘটনার বিবরণ আবশ্যক।' });
+      }
+      const newDossier = dbStore.createDossier({
+        unit_id: body.unit_id || 'dist-dhaka',
+        unit_name_bn: body.unit_name_bn || 'কেন্দ্রীয় মনিটরিং সেল',
+        accused_person_name: body.accused_person_name,
+        accused_person_role: body.accused_person_role || 'অজ্ঞাত',
+        incident_type: body.incident_type || 'শৃঙ্খলাভঙ্গ',
+        incident_location: body.incident_location || 'অজ্ঞাত স্থান',
+        incident_date: body.incident_date || new Date().toISOString().split('T')[0],
+        description: body.description,
+        evidence_urls: body.evidence_urls || [],
+        evidence_types: body.evidence_types || ['image'],
+        witness_info: body.witness_info || '',
+        severity: body.severity || 'HIGH',
+        is_anonymous: body.is_anonymous ?? true,
+        reporter_hash: body.is_anonymous ? `HASH-SHA256-${Date.now().toString(16).toUpperCase()}` : undefined,
+        reporter_id: body.is_anonymous ? undefined : body.reporter_id,
+        internal_notes: 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
+      });
+      return sendJson(res, 201, {
+        success: true,
+        message: 'গোপন ডসিয়ার সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
+        data: newDossier
+      });
+    }
+
+    // 14. Update Dossier Status (Kanban status drag & drop)
+    if (pathname.startsWith('/api/dossiers/') && pathname.endsWith('/status') && (method === 'PATCH' || method === 'POST')) {
+      const dossierId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const status: AdverseDossier['status'] = body.status;
+      const updated = dbStore.updateDossierStatus(dossierId, status, body.internal_notes);
+      if (!updated) {
+        return sendJson(res, 404, { success: false, error: 'ডসিয়ার কেস পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        message: `কেস #${updated.case_number} এর স্ট্যাটাস '${status}' এ পরিবর্তিত হয়েছে।`,
+        data: updated
+      });
+    }
+
+    // 15. Field Task Reports
+    if (pathname === '/api/field-tasks' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.fieldTasks
+      });
+    }
+
+    // 16. Auth Mock (OTP Request & Verify)
+    if (pathname === '/api/auth/otp' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const phone = body.phone || '01711000001';
+      return sendJson(res, 200, {
+        success: true,
+        message: '৬-সংখ্যার গোপন ওটিপি কোড পাঠানো হয়েছে (পরীক্ষামূলক ওটিপি: ১২৩৪৫৬)',
+        data: {
+          phone,
+          otp: '123456',
+          expires_in: 300
+        }
+      });
+    }
+
+    // Fallthrough 404
+    return sendJson(res, 404, {
+      success: false,
+      error: `রুট পাওয়া যায়নি: ${method} ${pathname}`
+    });
+
+  } catch (err: any) {
+    console.error('API Error:', err);
+    return sendJson(res, 500, {
+      success: false,
+      error: err.message || 'Internal Server Error'
+    });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`[KormiShakti Backend API] Running on http://localhost:${PORT}`);
+});
