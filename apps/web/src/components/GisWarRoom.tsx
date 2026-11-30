@@ -14,7 +14,13 @@ import {
   Send,
   Sparkles,
   Users,
-  Compass
+  Compass,
+  X,
+  FileText,
+  Phone,
+  UserCheck,
+  Plus,
+  Shield
 } from 'lucide-react';
 import { GeoUnit } from '@kormi/shared-types';
 
@@ -134,6 +140,53 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
   const [hoveredDivision, setHoveredDivision] = useState<string | null>(null);
   const [mapMode, setMapMode] = useState<'svg' | 'grid'>('svg');
   const [broadcastSent, setBroadcastSent] = useState(false);
+  const [showBoothModal, setShowBoothModal] = useState(false);
+  const [centersList, setCentersList] = useState([
+    {
+      id: 'c-1',
+      name: 'মিরপুর আদর্শ উচ্চ বিদ্যালয় কেন্দ্র (০১)',
+      location: 'মিরপুর-১০, ঢাকা',
+      boothsCount: 8,
+      totalVoters: 2450,
+      votedCount: 1580,
+      agentName: 'মো. রফিকুল ইসলাম',
+      agentPhone: '01711223344',
+      status: 'SAFE_ACTIVE'
+    },
+    {
+      id: 'c-2',
+      name: 'পাইকপাড়া সরকারি প্রাথমিক বিদ্যালয় (০২)',
+      location: 'পাইকপাড়া, মিরপুর',
+      boothsCount: 6,
+      totalVoters: 1820,
+      votedCount: 1110,
+      agentName: 'কামরুল হাসান পাটোয়ারী',
+      agentPhone: '01811556677',
+      status: 'SAFE_ACTIVE'
+    },
+    {
+      id: 'c-3',
+      name: 'কল্যাণপুর গার্লস স্কুল ও কলেজ (০৩)',
+      location: 'কল্যাণপুর বাসস্ট্যান্ড সংলগ্ন',
+      boothsCount: 10,
+      totalVoters: 3200,
+      votedCount: 2150,
+      agentName: 'নাজমুল হুদা জীবন',
+      agentPhone: '01911889900',
+      status: 'HIGH_RISK'
+    },
+    {
+      id: 'c-4',
+      name: 'সেনপাড়া পর্বতা মডেল একাডেমি (০৪)',
+      location: 'সেনপাড়া, মিরপুর',
+      boothsCount: 12,
+      totalVoters: 3800,
+      votedCount: 2640,
+      agentName: 'আরিফুর রহমান চৌধুরী',
+      agentPhone: '01611334455',
+      status: 'SAFE_ACTIVE'
+    }
+  ]);
 
   const divisionDistricts = districts.filter(
     (d) => !d.parent_id || d.parent_id === selectedDivisionId
@@ -419,6 +472,15 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
             </div>
           </div>
 
+          {/* Action: Open Booth Roster Modal */}
+          <button
+            onClick={() => setShowBoothModal(true)}
+            className="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-cyan-600/30 flex items-center justify-center gap-2"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>ভোটকেন্দ্র ও বুথ কমিটি কমান্ড রোস্টার ({centersList.length}টি কেন্দ্র)</span>
+          </button>
+
           {/* Emergency Alert Dispatch Form */}
           <div className="pt-2">
             <div className="p-4 rounded-xl bg-gradient-to-br from-rose-950/40 via-obsidian-950 to-slate-900 border border-rose-500/30 text-rose-300 space-y-2.5">
@@ -448,6 +510,147 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
           </div>
         </div>
       </div>
+
+      {/* Booth Roster Modal */}
+      {showBoothModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl bg-obsidian-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <Users className="w-5 h-5 text-cyan-400" />
+                <div>
+                  <h3 className="font-bold text-white text-sm">
+                    {selectedDistrict.bn_name} জেলা — ভোটকেন্দ্র ও বুথ কমিটি কমান্ড রোস্টার
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    প্রতিটি কেন্দ্রের বুথ এজেন্ট, উপস্থিতি স্ট্যাটাস ও লাইভ ভোট কাস্টিং মনিটর
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowBoothModal(false)}
+                className="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-xs"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Polling Centers Cards List */}
+            <div className="space-y-3 overflow-y-auto pr-1 no-scrollbar flex-1">
+              {centersList.map((center) => {
+                const turnoutPct = Math.round((center.votedCount / center.totalVoters) * 100);
+                const isRisk = center.status === 'HIGH_RISK';
+
+                return (
+                  <div
+                    key={center.id}
+                    className={`p-4 rounded-2xl border transition-all ${
+                      isRisk
+                        ? 'bg-rose-950/20 border-rose-500/40 text-rose-200'
+                        : 'bg-obsidian-950 border-slate-800 text-slate-200'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white text-xs">{center.name}</span>
+                          <span
+                            className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                              isRisk
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                            }`}
+                          >
+                            {isRisk ? '⚠️ ঝুঁকি চিহ্নিত' : '✓ নিরাপদ ও সক্রিয়'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{center.location}</p>
+                      </div>
+
+                      <div className="flex items-center gap-3 text-xs font-mono">
+                        <span className="text-slate-400">
+                          বুথ: <strong className="text-white">{center.boothsCount}টি</strong>
+                        </span>
+                        <span className="text-slate-400">
+                          ভোট কাস্ট: <strong className="text-cyan-400">{center.votedCount.toLocaleString()}</strong> / {center.totalVoters.toLocaleString()} ({turnoutPct}%)
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 text-xs">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1.5 text-slate-300">
+                          <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-slate-400 text-[11px]">দায়িত্বপ্রাপ্ত এজেন্ট:</span>
+                          <span className="font-bold text-white">{center.agentName}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-300 font-mono text-[11px]">
+                          <Phone className="w-3 h-3 text-slate-500" />
+                          <span>{center.agentPhone}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setCentersList((prev) =>
+                              prev.map((c) =>
+                                c.id === center.id
+                                  ? {
+                                      ...c,
+                                      status: c.status === 'HIGH_RISK' ? 'SAFE_ACTIVE' : 'HIGH_RISK'
+                                    }
+                                  : c
+                              )
+                            );
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+                            isRisk
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                          }`}
+                        >
+                          {isRisk ? 'ঝুঁকি মুক্ত মার্ক করুন' : 'ঝুঁকি ফ্ল্যাগ করুন'}
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setCentersList((prev) =>
+                              prev.map((c) =>
+                                c.id === center.id
+                                  ? {
+                                      ...c,
+                                      votedCount: Math.min(c.totalVoters, c.votedCount + 10)
+                                    }
+                                  : c
+                              )
+                            );
+                          }}
+                          className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-[11px] font-bold shadow-sm transition-all"
+                        >
+                          +১০ ভোট কাউন্ট
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-slate-800 flex justify-between items-center text-xs shrink-0 mt-3">
+              <span className="text-slate-400 font-mono text-[11px]">
+                মোট বুথ: {centersList.reduce((acc, c) => acc + c.boothsCount, 0)}টি • মোট ভোটার: {centersList.reduce((acc, c) => acc + c.totalVoters, 0).toLocaleString()} জন
+              </span>
+              <button
+                onClick={() => setShowBoothModal(false)}
+                className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition-all text-xs"
+              >
+                বন্ধ করুন
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
