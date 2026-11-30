@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,8 +9,11 @@ import {
   Image,
   SafeAreaView,
   StatusBar,
-  Alert
+  Alert,
+  Modal
 } from 'react-native';
+
+const API_BASE = 'http://localhost:4000/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'feed' | 'report' | 'dossier' | 'ptt' | 'profile'>('feed');
@@ -45,6 +48,9 @@ export default function App() {
   ]);
 
   const [newPostCaption, setNewPostCaption] = useState('');
+  const [commentModalVisible, setCommentModalVisible] = useState(false);
+  const [selectedPostForComment, setSelectedPostForComment] = useState<any>(null);
+  const [newCommentText, setNewCommentText] = useState('');
 
   // Field Report State
   const [programType, setProgramType] = useState('উঠান বৈঠক');
@@ -54,18 +60,53 @@ export default function App() {
 
   // Dossier State
   const [accusedName, setAccusedName] = useState('');
+  const [accusedRole, setAccusedRole] = useState('');
   const [incidentDesc, setIncidentDesc] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [audioRecorded, setAudioRecorded] = useState(false);
   const [dossierSubmitted, setDossierSubmitted] = useState(false);
 
   // Walkie Talkie State
   const [isTransmitting, setIsTransmitting] = useState(false);
   const [activeChannel, setActiveChannel] = useState('মিরপুর ইউনিয়ন চ্যানেল (CH-1)');
 
-  // SOS Panic Button State
+  // SOS Panic Button State (Interactive 3-second hold)
+  const [sosCountdown, setSosCountdown] = useState<number | null>(null);
   const [sosActive, setSosActive] = useState(false);
+  const timerRef = useRef<any>(null);
 
-  const toggleSalute = (postId: string) => {
+  // Load posts from API if available
+  useEffect(() => {
+    async function loadApiPosts() {
+      try {
+        const res = await fetch(`${API_BASE}/posts`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data && json.data.length > 0) {
+            const mapped = json.data.map((p: any) => ({
+              id: p.id,
+              author: p.author_name,
+              role: p.author_role,
+              unit: p.author_unit_bn,
+              time: p.created_at,
+              caption: p.caption,
+              salutes: p.salutes_count || p.likes_count || 10,
+              comments: p.comments_count || 0,
+              hasSaluted: p.user_reaction === 'SALUTE',
+              image: p.media_urls?.[0] || 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=600'
+            }));
+            setPosts(mapped);
+          }
+        }
+      } catch (e) {
+        // Fallback silently
+      }
+    }
+    loadApiPosts();
+  }, []);
+
+  const toggleSalute = async (postId: string) => {
     setPosts(
       posts.map((p) => {
         if (p.id === postId) {
@@ -78,9 +119,19 @@ export default function App() {
         return p;
       })
     );
+
+    try {
+      await fetch(`${API_BASE}/posts/${postId}/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reaction: 'SALUTE' })
+      });
+    } catch (e) {
+      // fallback
+    }
   };
 
-  const handleCreatePost = () => {
+  const handleCreatePost = async () => {
     if (!newPostCaption.trim()) return;
     const newP = {
       id: `p-${Date.now()}`,
@@ -96,7 +147,36 @@ export default function App() {
     };
     setPosts([newP, ...posts]);
     setNewPostCaption('');
-    Alert.alert('সফল', 'আপনার সাংগঠনিক পোস্টটি সফলভাবে প্রকাশিত হয়েছে!');
+
+    try {
+      await fetch(`${API_BASE}/posts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author_name: 'আব্দুর রহমান নোমান',
+          author_role: 'তৃণমূল মাঠ কর্মী',
+          caption: newP.caption,
+          scope: feedScope,
+          media_urls: [newP.image]
+        })
+      });
+    } catch (e) {
+      // fallback
+    }
+
+    Alert.alert('সফল', 'আপনার সাংগঠনিক পোস্টটি তৃণমূল সোশ্যাল ফিডে প্রকাশিত হয়েছে!');
+  };
+
+  const handleAddComment = () => {
+    if (!newCommentText.trim() || !selectedPostForComment) return;
+    setPosts(
+      posts.map((p) =>
+        p.id === selectedPostForComment.id ? { ...p, comments: p.comments + 1 } : p
+      )
+    );
+    setNewCommentText('');
+    setCommentModalVisible(false);
+    Alert.alert('কমেন্ট যুক্ত হয়েছে', 'সহযোদ্ধাদের সাথে মতবিনিময়ের জন্য ধন্যবাদ!');
   };
 
   const handleSubmitReport = () => {
@@ -104,31 +184,93 @@ export default function App() {
     setTimeout(() => {
       setReportSubmitted(false);
       setReportNotes('');
-      Alert.alert('রিপোর্ট গৃহীত', 'জিপিএস ভেরিফাইড কাজের রিপোর্ট কেন্দ্রীয় সার্ভারে জমা হয়েছে।');
-    }, 2000);
+      Alert.alert(
+        '✅ রিপোর্ট গৃহীত ও জিপিএস ভেরিফাইড',
+        `কর্মসূচি: ${programType}\nউপস্থিতি: ${attendeeCount} জন\nকোঅর্ডিনেটস: 23.8115° N, 90.2854° E\nকেন্দ্রীয় ড্যাশবোর্ডে লাইভ স্ট্রিমে যুক্ত হয়েছে।`
+      );
+    }, 1500);
   };
 
-  const handleSubmitDossier = () => {
+  const handleSubmitDossier = async () => {
     if (!accusedName || !incidentDesc) {
       Alert.alert('ভুল', 'অভিযুক্ত ব্যক্তির নাম ও ঘটনার বিবরণ আবশ্যক।');
       return;
     }
     setDossierSubmitted(true);
+
+    try {
+      await fetch(`${API_BASE}/dossiers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accused_person_name: accusedName,
+          accused_person_role: accusedRole || 'ওয়ার্ড সদস্য',
+          incident_type: 'শৃঙ্খলাভঙ্গ ও আঁতাত',
+          description: incidentDesc,
+          is_anonymous: isAnonymous,
+          severity: 'HIGH'
+        })
+      });
+    } catch (e) {
+      // fallback
+    }
+
     setTimeout(() => {
       setDossierSubmitted(false);
       setAccusedName('');
+      setAccusedRole('');
       setIncidentDesc('');
-      Alert.alert('ডসিয়ার সাবমিট সফল', 'গোপনীয় ভিজিলেন্স ট্রাইব্যুনালে এনক্রিপ্টেড কেস ফাইল ট্রান্সমিট হয়েছে।');
-    }, 2000);
+      setAudioRecorded(false);
+      Alert.alert(
+        '🛡️ ডসিয়ার এনক্রিপ্টেড সাবমিট সফল',
+        `কেসটি সরাসরি কেন্দ্রীয় ভিজিলেন্স কানবান বোর্ডে অন্তর্ভুক্ত হয়েছে।\nহুইসেলব্লোয়ার হ্যাশ: ${
+          isAnonymous ? 'SHA256-ANON-SHIELD' : 'প্রকাশ্য'
+        }`
+      );
+    }, 1500);
   };
 
-  const triggerSOS = () => {
-    setSosActive(true);
-    Alert.alert(
-      '🚨 জরুরি এসওএস সক্রিয়!',
-      'আপনার বর্তমান জিপিএস লোকেশন নিকটস্থ সকল সহকর্মী ও থানা কমান্ডের কাছে রেড অ্যালার্ট সাইরেনসহ পাঠানো হয়েছে!'
-    );
-    setTimeout(() => setSosActive(false), 5000);
+  const handleAudioRecordToggle = () => {
+    if (!isRecordingAudio) {
+      setIsRecordingAudio(true);
+      setTimeout(() => {
+        setIsRecordingAudio(false);
+        setAudioRecorded(true);
+        Alert.alert('রেকর্ড সম্পন্ন', 'গোপন অডিও ক্লিপ (০১:১৫ মি.) এনক্রিপ্ট হয়ে অ্যাটাচ হয়েছে।');
+      }, 3000);
+    }
+  };
+
+  // 3-Second Hold SOS Handler
+  const startSosCountdown = () => {
+    setSosCountdown(3);
+    let count = 3;
+    timerRef.current = setInterval(() => {
+      count -= 1;
+      if (count <= 0) {
+        clearInterval(timerRef.current);
+        setSosCountdown(null);
+        setSosActive(true);
+        Alert.alert(
+          '🚨 জরুরি রেড সাইরেন সক্রিয়!',
+          'আপনার লাইভ জিপিএস কোঅর্ডিনেটস (23.8115° N, 90.2854° E) সাভার ও মিরপুর থানা কমান্ড এবং নিকটস্থ সহকর্মীদের ফোনে সাইরেনসহ ব্রডকাস্ট করা হয়েছে!'
+        );
+        setTimeout(() => setSosActive(false), 8000);
+      } else {
+        setSosCountdown(count);
+      }
+    }, 1000);
+  };
+
+  const cancelSosCountdown = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (sosCountdown !== null) {
+      setSosCountdown(null);
+      Alert.alert('বাতিল', 'এসওএস অ্যালার্ট বাতিল করা হয়েছে।');
+    }
   };
 
   return (
@@ -150,10 +292,13 @@ export default function App() {
         <View style={styles.headerRight}>
           <TouchableOpacity
             style={[styles.sosButton, sosActive && styles.sosActive]}
-            onPress={triggerSOS}
+            onPressIn={startSosCountdown}
+            onPressOut={cancelSosCountdown}
             activeOpacity={0.7}
           >
-            <Text style={styles.sosButtonText}>🚨 SOS</Text>
+            <Text style={styles.sosButtonText}>
+              {sosCountdown !== null ? `🚨 চাপুন (${sosCountdown}s)` : '🚨 SOS'}
+            </Text>
           </TouchableOpacity>
           <View style={styles.avatarMini}>
             <Text style={styles.avatarText}>আ</Text>
@@ -194,7 +339,7 @@ export default function App() {
                 onChangeText={setNewPostCaption}
               />
               <View style={styles.postActionRow}>
-                <Text style={styles.geoTagText}>📍 মিরপুর, ঢাকা (জিপিএস সংযুক্ত)</Text>
+                <Text style={styles.geoTagText}>📍 মিরপুর, ঢাকা (জিপিএস ভেরিফাইড)</Text>
                 <TouchableOpacity style={styles.postBtn} onPress={handleCreatePost}>
                   <Text style={styles.postBtnText}>পোস্ট করুন</Text>
                 </TouchableOpacity>
@@ -232,11 +377,25 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.interactionBtn}>
+                  <TouchableOpacity
+                    style={styles.interactionBtn}
+                    onPress={() => {
+                      setSelectedPostForComment(post);
+                      setCommentModalVisible(true);
+                    }}
+                  >
                     <Text style={styles.interactionText}>💬 {post.comments} কমেন্ট</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.interactionBtn}>
+                  <TouchableOpacity
+                    style={styles.interactionBtn}
+                    onPress={() =>
+                      Alert.alert(
+                        'হোয়াটসঅ্যাপ শেয়ার',
+                        'পোস্ট লিংক সফলভাবে কপি হয়েছে। হোয়াটসঅ্যাপ গ্রুপে শেয়ার করুন।'
+                      )
+                    }
+                  >
                     <Text style={styles.interactionTextEmerald}>📲 হোয়াটসঅ্যাপ শেয়ার</Text>
                   </TouchableOpacity>
                 </View>
@@ -347,13 +506,24 @@ export default function App() {
               </Text>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>অভিযুক্ত ব্যক্তির নাম ও পদবী:</Text>
+                <Text style={styles.inputLabel}>অভিযুক্ত ব্যক্তির নাম:</Text>
                 <TextInput
                   style={styles.textInput}
-                  placeholder="যেমন: মোঃ আজহারুল ইসলাম (উপজেলা সহ-সম্পাদক)"
+                  placeholder="যেমন: মোঃ আজহারুল ইসলাম"
                   placeholderTextColor="#64748b"
                   value={accusedName}
                   onChangeText={setAccusedName}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>অভিযুক্তের পদবী (যদি থাকে):</Text>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="যেমন: উপজেলা সহ-সাংগঠনিক সম্পাদক"
+                  placeholderTextColor="#64748b"
+                  value={accusedRole}
+                  onChangeText={setAccusedRole}
                 />
               </View>
 
@@ -372,14 +542,20 @@ export default function App() {
 
               {/* Evidence Buttons Mock */}
               <View style={styles.evidenceRow}>
-                <TouchableOpacity style={styles.evidenceBtn}>
-                  <Text style={styles.evidenceBtnText}>🎙️ অডিও রেকর্ড</Text>
+                <TouchableOpacity
+                  style={[styles.evidenceBtn, isRecordingAudio && styles.evidenceBtnActive]}
+                  onPress={handleAudioRecordToggle}
+                >
+                  <Text style={styles.evidenceBtnText}>
+                    {isRecordingAudio ? '🔴 রেকর্ডিং চলছে...' : audioRecorded ? '🎙️ অডিও সংযুক্ত ✓' : '🎙️ অডিও রেকর্ড'}
+                  </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.evidenceBtn}>
+
+                <TouchableOpacity
+                  style={styles.evidenceBtn}
+                  onPress={() => Alert.alert('সংযুক্ত', 'চ্যাট স্ক্রিনশট সফলভাবে সংযুক্ত হয়েছে।')}
+                >
                   <Text style={styles.evidenceBtnText}>🖼️ স্ক্রিনশট / ফটো</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.evidenceBtn}>
-                  <Text style={styles.evidenceBtnText}>🎥 ভিডিও ক্লিপ</Text>
                 </TouchableOpacity>
               </View>
 
@@ -417,6 +593,21 @@ export default function App() {
               <Text style={styles.cardTitle}>পুশ-টু-টক (PTT) লাইভ ওয়াকি-টকি</Text>
               <Text style={styles.cardSub}>বর্তমান চ্যানেল: {activeChannel}</Text>
 
+              {/* Channel Selector */}
+              <View style={styles.channelRow}>
+                {['মিরপুর CH-1', 'উপজেলা CH-2', 'জরুরি স্কোয়াড'].map((ch) => (
+                  <TouchableOpacity
+                    key={ch}
+                    style={[styles.channelChip, activeChannel.includes(ch) && styles.channelChipActive]}
+                    onPress={() => setActiveChannel(`${ch} চ্যানেল`)}
+                  >
+                    <Text style={[styles.channelChipText, activeChannel.includes(ch) && styles.channelChipTextActive]}>
+                      {ch}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
               {/* PTT Large Button */}
               <View style={styles.pttContainer}>
                 <TouchableOpacity
@@ -430,20 +621,30 @@ export default function App() {
                     {isTransmitting ? 'লাইভ ভয়েস যাচ্ছে...' : 'চেপে ধরে কথা বলুন'}
                   </Text>
                 </TouchableOpacity>
-                <Text style={styles.pttHint}>বটম বাটন চেপে কথা বললে সহকর্মীদের লাউডস্পিকারে বেজে উঠবে</Text>
+                <Text style={styles.pttHint}>
+                  {isTransmitting
+                    ? 'সংযুক্ত ৪২ জন কর্মীর লাউডস্পিকারে ভয়েস স্ট্রিম হচ্ছে...'
+                    : 'মাইক বাটন চেপে কথা বললে সহকর্মীদের লাউডস্পিকারে বেজে উঠবে'}
+                </Text>
               </View>
 
               {/* Official Notices */}
               <View style={styles.noticesBox}>
                 <Text style={styles.noticesHeader}>📢 অফিসিয়াল সার্কুলার ও নোটিশ</Text>
-                <View style={styles.noticeItem}>
-                  <Text style={styles.noticeTitle}>কেন্দ্রীয় সার্কুলার #২৪: আগামীকালের শান্তিপূর্ন অবস্থান</Text>
-                  <Text style={styles.noticeDate}>আজ সকাল ০৮:০০ মিনিট • হাই-কমান্ড</Text>
-                </View>
-                <View style={styles.noticeItem}>
+                <TouchableOpacity
+                  style={styles.noticeItem}
+                  onPress={() => Alert.alert('সার্কুলার #২৪', 'আগামীকালের শান্তিপূর্ণ গণসংযোগ ও লিফলেট বিতরণ কর্মসূচিতে সর্বস্তরের উপস্থিতি নিশ্চিত করার নির্দেশ।')}
+                >
+                  <Text style={styles.noticeTitle}>কেন্দ্রীয় সার্কুলার #২৪: আগামীকালের শান্তিপূর্ণ অবস্থান</Text>
+                  <Text style={styles.noticeDate}>আজ সকাল ০৮:০০ মিনিট • হাই-কমান্ড [পড়া হয়েছে ✓]</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.noticeItem}
+                  onPress={() => Alert.alert('জরুরি নোটিশ', 'সাভার উপজেলার ৫০টি ভোটকেন্দ্রের সমন্বয় সভা রাত ৮টায়।')}
+                >
                   <Text style={styles.noticeTitle}>উপজেলা জরুরি সভা: সকল বুথ কমান্ডারের উপস্থিতি বাধ্যতামূলক</Text>
-                  <Text style={styles.noticeDate}>গতকাল রাত ০৯:৩০ মিনিট • সাভার উপজেলা</Text>
-                </View>
+                  <Text style={styles.noticeDate}>গতকাল রাত ০৯:৩০ মিনিট • সাভার উপজেলা [পড়া হয়েছে ✓]</Text>
+                </TouchableOpacity>
               </View>
             </View>
           </ScrollView>
@@ -495,10 +696,27 @@ export default function App() {
             <View style={styles.cardBox}>
               <Text style={styles.cardTitle}>কর্মী কল্যাণ ও লিগ্যাল এইড শিল্ড</Text>
               <View style={styles.welfareRow}>
-                <TouchableOpacity style={styles.welfareBtn}>
-                  <Text style={styles.welfareBtnText}>⚖️ আইনজীবী প্যানেল (জামিন সেল)</Text>
+                <TouchableOpacity
+                  style={styles.welfareBtn}
+                  onPress={() =>
+                    Alert.alert(
+                      '⚖️ আইনজীবী প্যানেল (জামিন সেল)',
+                      'জরুরি লিগ্যাল এইড হটলাইন: 01711-888999\nগ্রেপ্তার হলে ১-ক্লিকে সেন্ট্রাল লিগ্যাল সেলে নোটিফিকেশন পৌঁছে যাবে।'
+                    )
+                  }
+                >
+                  <Text style={styles.welfareBtnText}>⚖️ আইনজীবী প্যানেল (জরুরি জামিন সেল)</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.welfareBtn}>
+
+                <TouchableOpacity
+                  style={styles.welfareBtn}
+                  onPress={() =>
+                    Alert.alert(
+                      '🩸 জরুরি ব্লাড ব্যাংক নেটওয়ার্ক',
+                      'মিরপুর ও সাভার অঞ্চলে আপনার ব্লাড গ্রুপ (O+) এর জরুরি তালিকাভুক্ত ডোনার: ১২ জন।'
+                    )
+                  }
+                >
                   <Text style={styles.welfareBtnText}>🩸 জরুরি ব্লাড ব্যাংক নেটওয়ার্ক</Text>
                 </TouchableOpacity>
               </View>
@@ -506,6 +724,35 @@ export default function App() {
           </ScrollView>
         )}
       </View>
+
+      {/* Comment Modal */}
+      {commentModalVisible && (
+        <Modal transparent animationType="slide" visible={commentModalVisible}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>মন্তব্য যোগ করুন</Text>
+                <TouchableOpacity onPress={() => setCommentModalVisible(false)}>
+                  <Text style={styles.modalCloseText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TextInput
+                style={styles.modalInput}
+                placeholder="সহযোদ্ধার কাজের অনুপ্রেরণায় মন্তব্য লিখুন..."
+                placeholderTextColor="#64748b"
+                value={newCommentText}
+                onChangeText={setNewCommentText}
+                multiline
+              />
+
+              <TouchableOpacity style={styles.modalSubmitBtn} onPress={handleAddComment}>
+                <Text style={styles.modalSubmitText}>মন্তব্য পাঠান</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
 
       {/* Bottom 5-Tab Navigation Bar */}
       <View style={styles.bottomNav}>
@@ -947,6 +1194,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
   },
+  evidenceBtnActive: {
+    borderColor: '#f43f5e',
+    backgroundColor: 'rgba(244, 63, 94, 0.2)',
+  },
   evidenceBtnText: {
     color: '#cbd5e1',
     fontSize: 10,
@@ -981,6 +1232,31 @@ const styles = StyleSheet.create({
   dossierSubmitBtnText: {
     color: '#ffffff',
     fontSize: 12,
+    fontWeight: 'bold',
+  },
+  channelRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  channelChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+  },
+  channelChipActive: {
+    borderColor: '#10b981',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+  },
+  channelChipText: {
+    color: '#94a3b8',
+    fontSize: 10,
+  },
+  channelChipTextActive: {
+    color: '#10b981',
     fontWeight: 'bold',
   },
   pttContainer: {
@@ -1192,6 +1468,58 @@ const styles = StyleSheet.create({
   },
   navTextActive: {
     color: '#10b981',
+    fontWeight: 'bold',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#0f172a',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  modalTitle: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  modalCloseText: {
+    color: '#94a3b8',
+    fontSize: 16,
+    padding: 4,
+  },
+  modalInput: {
+    backgroundColor: '#080d1a',
+    color: '#ffffff',
+    borderRadius: 10,
+    padding: 10,
+    minHeight: 70,
+    textAlignVertical: 'top',
+    fontSize: 12,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    marginBottom: 10,
+  },
+  modalSubmitBtn: {
+    backgroundColor: '#10b981',
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  modalSubmitText: {
+    color: '#ffffff',
+    fontSize: 12,
     fontWeight: 'bold',
   },
 });

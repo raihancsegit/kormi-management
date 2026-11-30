@@ -10,7 +10,11 @@ import {
   ShieldAlert,
   Radio,
   CheckCircle,
-  Eye
+  Eye,
+  Send,
+  Sparkles,
+  Users,
+  Compass
 } from 'lucide-react';
 import { GeoUnit } from '@kormi/shared-types';
 
@@ -19,18 +23,128 @@ interface GisWarRoomProps {
   divisions: GeoUnit[];
 }
 
-export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) => {
-  const [selectedDivisionId, setSelectedDivisionId] = useState<string>('div-dhaka');
-  const [selectedDistrict, setSelectedDistrict] = useState<GeoUnit>(districts[0] || {
-    id: 'dist-dhaka',
+interface DivisionSvgCoord {
+  id: string;
+  name: string;
+  bn_name: string;
+  cx: number;
+  cy: number;
+  path: string;
+  color: string;
+  readiness: number;
+  status: 'fortified' | 'competitive' | 'risk';
+}
+
+const BANGLADESH_DIVISIONS: DivisionSvgCoord[] = [
+  {
+    id: 'div-rangpur',
+    name: 'Rangpur',
+    bn_name: 'রংপুর',
+    cx: 140,
+    cy: 80,
+    path: 'M 110,30 L 160,25 L 180,60 L 170,120 L 120,130 L 95,90 Z',
+    color: '#10b981',
+    readiness: 94,
+    status: 'fortified'
+  },
+  {
+    id: 'div-rajshahi',
+    name: 'Rajshahi',
+    bn_name: 'রাজশাহী',
+    cx: 130,
+    cy: 180,
+    path: 'M 95,120 L 170,130 L 190,190 L 160,230 L 100,210 L 80,160 Z',
+    color: '#10b981',
+    readiness: 96,
+    status: 'fortified'
+  },
+  {
+    id: 'div-mymensingh',
+    name: 'Mymensingh',
+    bn_name: 'ময়মনসিংহ',
+    cx: 230,
+    cy: 130,
+    path: 'M 180,100 L 260,95 L 280,140 L 240,170 L 190,160 Z',
+    color: '#f59e0b',
+    readiness: 88,
+    status: 'competitive'
+  },
+  {
+    id: 'div-sylhet',
+    name: 'Sylhet',
+    bn_name: 'সিলেট',
+    cx: 320,
+    cy: 140,
+    path: 'M 270,105 L 350,110 L 375,160 L 320,195 L 270,170 Z',
+    color: '#10b981',
+    readiness: 97,
+    status: 'fortified'
+  },
+  {
+    id: 'div-dhaka',
     name: 'Dhaka',
     bn_name: 'ঢাকা',
-    level: 'DISTRICT',
-    cadre_count: 34500,
-    activity_level: 'high'
-  });
+    cx: 215,
+    cy: 220,
+    path: 'M 180,170 L 250,175 L 265,230 L 240,280 L 175,260 L 170,205 Z',
+    color: '#10b981',
+    readiness: 98,
+    status: 'fortified'
+  },
+  {
+    id: 'div-khulna',
+    name: 'Khulna',
+    bn_name: 'খুলনা',
+    cx: 145,
+    cy: 290,
+    path: 'M 120,225 L 175,240 L 195,300 L 180,370 L 120,360 L 105,280 Z',
+    color: '#f59e0b',
+    readiness: 86,
+    status: 'competitive'
+  },
+  {
+    id: 'div-barishal',
+    name: 'Barishal',
+    bn_name: 'বরিশাল',
+    cx: 225,
+    cy: 330,
+    path: 'M 195,285 L 250,290 L 260,350 L 220,380 L 190,340 Z',
+    color: '#f43f5e',
+    readiness: 74,
+    status: 'risk'
+  },
+  {
+    id: 'div-chattogram',
+    name: 'Chattogram',
+    bn_name: 'চট্টগ্রাম',
+    cx: 320,
+    cy: 290,
+    path: 'M 265,220 L 330,200 L 370,250 L 380,360 L 340,430 L 290,350 L 260,270 Z',
+    color: '#10b981',
+    readiness: 95,
+    status: 'fortified'
+  }
+];
 
-  const divisionDistricts = districts.filter(d => !d.parent_id || d.parent_id === selectedDivisionId);
+export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) => {
+  const [selectedDivisionId, setSelectedDivisionId] = useState<string>('div-dhaka');
+  const [selectedDistrict, setSelectedDistrict] = useState<GeoUnit>(
+    districts.find((d) => d.id === 'dist-dhaka') || districts[0]
+  );
+  const [hoveredDivision, setHoveredDivision] = useState<string | null>(null);
+  const [mapMode, setMapMode] = useState<'svg' | 'grid'>('svg');
+  const [broadcastSent, setBroadcastSent] = useState(false);
+
+  const divisionDistricts = districts.filter(
+    (d) => !d.parent_id || d.parent_id === selectedDivisionId
+  );
+
+  const currentDivData = BANGLADESH_DIVISIONS.find((d) => d.id === selectedDivisionId) || BANGLADESH_DIVISIONS[4];
+
+  const handleSendBroadcast = () => {
+    setBroadcastSent(true);
+    setTimeout(() => setBroadcastSent(false), 4000);
+  };
 
   return (
     <div className="space-y-6">
@@ -38,25 +152,47 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
       <div className="glass-card p-5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-cyan-400" />
+            <Compass className="w-5 h-5 text-cyan-400" />
             <h2 className="text-base font-extrabold text-white">
               জিআইএস ওয়ার-রুম ও দেশব্যাপী নির্বাচনী বুথ কন্ট্রোল
             </h2>
             <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full font-bold">
-              ৩০০ সংসদীয় আসন
+              ৩০০ আসন • ৪২,০০০ ভোটকেন্দ্র
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
-            ৬৪ জেলা ও ৪২,০০০ ভোটকেন্দ্রের পাতা প্রমুখ, বুথ কমান্ডার ও লাইভ ভোটার উপস্থিতি টেলিমেট্রি
+            ইন্টারেক্টিভ ভৌগোলিক মানচিত্র, বুথ কমান্ডার অবস্থান ও লাইভ ভোটার উপস্থিতি টেলিমেট্রি
           </p>
         </div>
 
-        {/* Division Selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400 font-medium">বিভাগ নির্বাচন:</span>
+        {/* View Mode Toggle & Division Selector */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center bg-obsidian-950 p-1 rounded-xl border border-slate-800 text-xs">
+            <button
+              onClick={() => setMapMode('svg')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                mapMode === 'svg' ? 'bg-cyan-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              🗺️ ভেক্টর মানচিত্র
+            </button>
+            <button
+              onClick={() => setMapMode('grid')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                mapMode === 'grid' ? 'bg-cyan-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              📊 গ্রিড মেট্রিক্স
+            </button>
+          </div>
+
           <select
             value={selectedDivisionId}
-            onChange={(e) => setSelectedDivisionId(e.target.value)}
+            onChange={(e) => {
+              setSelectedDivisionId(e.target.value);
+              const firstDist = districts.find((d) => d.parent_id === e.target.value);
+              if (firstDist) setSelectedDistrict(firstDist);
+            }}
             className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-cyan-500"
           >
             {divisions.map((div) => (
@@ -68,18 +204,24 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
         </div>
       </div>
 
-      {/* Main Grid: Interactive District Heatmap Matrix & Booth Inspector Card */}
+      {/* Main Grid: Interactive Map or Grid + Detailed Booth Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* District Matrix (Left 2 cols) */}
+        {/* Left 2 Cols: Interactive Vector Map or Grid */}
         <div className="lg:col-span-2 glass-card p-6 rounded-2xl space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-              <Layers className="w-4 h-4 text-cyan-400" />
-              <span>জেলার সাংগঠনিক দুর্গ ও ভোটকেন্দ্রের নিরাপত্তা হিটম্যাপ</span>
-            </h3>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+                <Layers className="w-4 h-4 text-cyan-400" />
+                <span>বাংলাদেশের ৮টি বিভাগ ও ৬৪ জেলার লাইভ ডিফেন্স ম্যাপ</span>
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                যেকোনো বিভাগে ক্লিক করে বিস্তারিত বুথ তথ্য ও জেলা কমান্ড দেখুন
+              </p>
+            </div>
+
             <div className="flex items-center gap-3 text-[10px] font-bold">
               <span className="flex items-center gap-1 text-emerald-400">
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span> শক্ত ঘাঁটি (৯৮%+)
+                <span className="w-2 h-2 rounded-full bg-emerald-400"></span> শক্ত ঘাঁটি (৯৫%+)
               </span>
               <span className="flex items-center gap-1 text-amber-400">
                 <span className="w-2 h-2 rounded-full bg-amber-400"></span> হাড্ডাহাড্ডি
@@ -90,39 +232,150 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
-            {divisionDistricts.map((dist) => {
-              const isSelected = selectedDistrict.id === dist.id;
-              const isHigh = dist.activity_level === 'high';
-              const isMedium = dist.activity_level === 'medium';
-              return (
-                <div
-                  key={dist.id}
-                  onClick={() => setSelectedDistrict(dist)}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
-                    isSelected
-                      ? 'bg-cyan-500/15 border-cyan-400 shadow-md shadow-cyan-500/10'
-                      : 'bg-obsidian-950/80 border-slate-800 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white truncate">{dist.bn_name}</span>
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        isHigh ? 'bg-emerald-400' : isMedium ? 'bg-amber-400' : 'bg-rose-400 animate-pulse'
-                      }`}
-                    />
-                  </div>
-                  <div className="text-[11px] text-slate-400 font-mono">
-                    {(dist.cadre_count || 3500).toLocaleString()} কর্মী
-                  </div>
-                  <div className="text-[10px] text-cyan-400 font-semibold flex items-center justify-between pt-1 border-t border-slate-800/80">
-                    <span>বুথ প্রস্তুতি:</span>
-                    <span>{isHigh ? '৯৮%' : isMedium ? '৮২%' : '৬৪%'}</span>
-                  </div>
+          {mapMode === 'svg' ? (
+            /* Interactive SVG Map of Bangladesh */
+            <div className="relative w-full h-[450px] bg-obsidian-950/90 rounded-2xl border border-slate-800/80 flex items-center justify-center overflow-hidden p-2">
+              {/* Background Grid Lines */}
+              <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b08_1px,transparent_1px),linear-gradient(to_bottom,#1e293b08_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+
+              <svg
+                viewBox="50 10 360 440"
+                className="w-full h-full max-h-[430px]"
+                style={{ filter: 'drop-shadow(0 0 20px rgba(6,182,212,0.1))' }}
+              >
+                {/* Render Divisions Polygons */}
+                {BANGLADESH_DIVISIONS.map((div) => {
+                  const isSelected = selectedDivisionId === div.id;
+                  const isHovered = hoveredDivision === div.id;
+                  return (
+                    <g key={div.id}>
+                      <path
+                        d={div.path}
+                        fill={
+                          isSelected
+                            ? 'rgba(6, 182, 212, 0.4)'
+                            : isHovered
+                            ? 'rgba(16, 185, 129, 0.3)'
+                            : 'rgba(15, 23, 42, 0.85)'
+                        }
+                        stroke={isSelected ? '#06b6d4' : isHovered ? '#10b981' : '#334155'}
+                        strokeWidth={isSelected ? '2.5' : '1.5'}
+                        className="cursor-pointer transition-all duration-300"
+                        onMouseEnter={() => setHoveredDivision(div.id)}
+                        onMouseLeave={() => setHoveredDivision(null)}
+                        onClick={() => {
+                          setSelectedDivisionId(div.id);
+                          const firstDist = districts.find((d) => d.parent_id === div.id);
+                          if (firstDist) setSelectedDistrict(firstDist);
+                        }}
+                      />
+                      {/* Division Name & Readiness Pin */}
+                      <circle
+                        cx={div.cx}
+                        cy={div.cy}
+                        r={isSelected ? 6 : 4}
+                        fill={div.color}
+                        className={div.status === 'risk' ? 'animate-pulse' : ''}
+                      />
+                      <text
+                        x={div.cx}
+                        y={div.cy - 10}
+                        textAnchor="middle"
+                        fill="#ffffff"
+                        fontSize="11"
+                        fontWeight="bold"
+                        className="pointer-events-none font-sans select-none"
+                      >
+                        {div.bn_name}
+                      </text>
+                      <text
+                        x={div.cx}
+                        y={div.cy + 16}
+                        textAnchor="middle"
+                        fill={isSelected ? '#06b6d4' : '#94a3b8'}
+                        fontSize="9"
+                        fontWeight="bold"
+                        className="pointer-events-none font-mono select-none"
+                      >
+                        {div.readiness}% রেডি
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {/* Hover / Current Overlay Tooltip */}
+              <div className="absolute top-4 left-4 bg-slate-900/90 border border-slate-700/80 px-3 py-2 rounded-xl text-xs backdrop-blur-md">
+                <span className="text-slate-400 block text-[10px]">নির্বাচিত বিভাগ:</span>
+                <span className="font-extrabold text-white text-sm">
+                  {currentDivData.bn_name} বিভাগ ({currentDivData.name})
+                </span>
+                <div className="text-[11px] text-cyan-400 font-mono mt-0.5">
+                  সাংগঠনিক প্রস্তুতি: <strong>{currentDivData.readiness}%</strong>
                 </div>
-              );
-            })}
+              </div>
+            </div>
+          ) : (
+            /* Grid View of Districts */
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-2">
+              {divisionDistricts.map((dist) => {
+                const isSelected = selectedDistrict.id === dist.id;
+                const isHigh = dist.activity_level === 'high';
+                const isMedium = dist.activity_level === 'medium';
+                return (
+                  <div
+                    key={dist.id}
+                    onClick={() => setSelectedDistrict(dist)}
+                    className={`p-3.5 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                      isSelected
+                        ? 'bg-cyan-500/15 border-cyan-400 shadow-md shadow-cyan-500/10'
+                        : 'bg-obsidian-950/80 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-white truncate">{dist.bn_name}</span>
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isHigh ? 'bg-emerald-400' : isMedium ? 'bg-amber-400' : 'bg-rose-400 animate-pulse'
+                        }`}
+                      />
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      {(dist.cadre_count || 3500).toLocaleString()} কর্মী
+                    </div>
+                    <div className="text-[10px] text-cyan-400 font-semibold flex items-center justify-between pt-1 border-t border-slate-800/80">
+                      <span>বুথ প্রস্তুতি:</span>
+                      <span>{isHigh ? '৯৮%' : isMedium ? '৮২%' : '৬৪%'}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Districts quick selector pills */}
+          <div className="pt-2">
+            <span className="text-[11px] font-bold text-slate-400 block mb-2">
+              {currentDivData.bn_name} বিভাগের জেলাসমূহ:
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {divisionDistricts.map((dist) => {
+                const isSel = selectedDistrict.id === dist.id;
+                return (
+                  <button
+                    key={dist.id}
+                    onClick={() => setSelectedDistrict(dist)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      isSel
+                        ? 'bg-cyan-500 text-slate-950 shadow-md font-extrabold'
+                        : 'bg-obsidian-950 border border-slate-800 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    {dist.bn_name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -131,20 +384,22 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                সিলেক্টেড জেলা কমান্ড
+                সিলেক্টেড জেলা কমান্ড সেন্টার
               </span>
-              <h3 className="text-base font-black text-white">{selectedDistrict.bn_name} জেলা</h3>
+              <h3 className="text-lg font-black text-white">{selectedDistrict.bn_name} জেলা</h3>
             </div>
-            <span className="text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full">
-              CODE: {selectedDistrict.code || '88'}
+            <span className="text-xs font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full">
+              CODE: {selectedDistrict.code || '26'}
             </span>
           </div>
 
           {/* Quick Metrics */}
           <div className="space-y-3">
             <div className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-400">মোট ভোটার সংখ্যা:</span>
-              <span className="text-xs font-mono font-bold text-white">১২,৪০,৫০০ জন</span>
+              <span className="text-xs text-slate-400">নিবন্ধিত সক্রিয় কর্মী:</span>
+              <span className="text-xs font-mono font-bold text-emerald-400">
+                {(selectedDistrict.cadre_count || 34500).toLocaleString()} জন
+              </span>
             </div>
             <div className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 flex items-center justify-between">
               <span className="text-xs text-slate-400">নির্ধারিত ভোটকেন্দ্র:</span>
@@ -152,27 +407,43 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
             </div>
             <div className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 flex items-center justify-between">
               <span className="text-xs text-slate-400">বুথ কমান্ডার নিয়োজিত:</span>
-              <span className="text-xs font-mono font-bold text-emerald-400">৫১০টি (৯৮%)</span>
+              <span className="text-xs font-mono font-bold text-emerald-400">৫১০টি (৯৮.১%)</span>
             </div>
             <div className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 flex items-center justify-between">
               <span className="text-xs text-slate-400">পাতা প্রমুখ রেজিস্টার্ড:</span>
               <span className="text-xs font-mono font-bold text-amber-400">৮,৪৫০ জন</span>
             </div>
+            <div className="p-3 bg-obsidian-950 rounded-xl border border-slate-800 flex items-center justify-between">
+              <span className="text-xs text-slate-400">লাইভ ভোটার টার্নআউট প্রজেকশন:</span>
+              <span className="text-xs font-mono font-bold text-white">৭১.৪%</span>
+            </div>
           </div>
 
-          {/* Emergency Alert Dispatch */}
+          {/* Emergency Alert Dispatch Form */}
           <div className="pt-2">
-            <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold">
+            <div className="p-4 rounded-xl bg-gradient-to-br from-rose-950/40 via-obsidian-950 to-slate-900 border border-rose-500/30 text-rose-300 space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-white">
                 <Radio className="w-4 h-4 text-rose-400 animate-pulse" />
-                <span>লাইভ জরুরি এলার্ট ব্রডকাস্ট</span>
+                <span>জেলাজুড়ে লাইভ জরুরি নির্দেশ ও পুশ অ্যালার্ট</span>
               </div>
-              <p className="text-[11px] text-rose-200/80">
-                এই জেলার সকল বুথ কমান্ডার ও পাতা প্রমুখদের মোবাইলে ১-ক্লিকে নির্বাচনী পুশ নোটিফিকেশন প্রেরণ করুন।
+              <p className="text-[11px] text-rose-200/80 leading-relaxed">
+                {selectedDistrict.bn_name} জেলার সকল বুথ কমান্ডার ও পাতা প্রমুখদের মোবাইলে ১-ক্লিকে নির্বাচনী পুশ নোটিফিকেশন ও এসএমএস নির্দেশ জারি করুন।
               </p>
-              <button className="w-full py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition-all shadow-md">
-                জেলাজুড়ে নির্দেশ জারি করুন
-              </button>
+
+              {broadcastSent ? (
+                <div className="p-2.5 bg-emerald-500/20 border border-emerald-500/40 rounded-lg text-emerald-300 text-xs font-bold flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-400" />
+                  <span>জরুরি নির্দেশ {selectedDistrict.bn_name} জেলার ৫১০ জন বুথ কমান্ডারের ফোনে পাঠানো হয়েছে!</span>
+                </div>
+              ) : (
+                <button
+                  onClick={handleSendBroadcast}
+                  className="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/30 flex items-center justify-center gap-2"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{selectedDistrict.bn_name} জেলায় নির্দেশ জারি করুন</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -16,7 +16,10 @@ import {
   CreditCard,
   MapPin,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  UserPlus,
+  Download,
+  Share2
 } from 'lucide-react';
 import { CadreUser, GeoUnit, UserRole } from '@kormi/shared-types';
 
@@ -24,18 +27,32 @@ interface CadreDirectoryProps {
   cadres: CadreUser[];
   divisions: GeoUnit[];
   onUpdateStatus: (id: string, updates: Partial<CadreUser>) => void;
+  onAddCadre?: (newCadre: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => void;
 }
 
 export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   cadres,
   divisions,
   onUpdateStatus,
+  onAddCadre,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
+  const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
+  const [showNewCadreModal, setShowNewCadreModal] = useState(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+
+  // New Cadre Form State
+  const [newFullName, setNewFullName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newNid, setNewNid] = useState('');
+  const [newRole, setNewRole] = useState<UserRole>('CADRE_VILLAGE');
+  const [newDesignation, setNewDesignation] = useState('তৃণমূল মাঠ কর্মী');
+  const [newDivision, setNewDivision] = useState('ঢাকা');
+  const [newUnit, setNewUnit] = useState('মিরপুর ওয়ার্ড ইউনিট');
+  const [newBloodGroup, setNewBloodGroup] = useState('O+');
 
   // Filtered List
   const filteredCadres = cadres.filter((c) => {
@@ -82,6 +99,40 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     setTimeout(() => setActionSuccessMsg(null), 4000);
   };
 
+  const handlePrintCard = () => {
+    window.print();
+  };
+
+  const handleCreateNewCadreSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFullName || !newPhone) return;
+
+    if (onAddCadre) {
+      onAddCadre({
+        full_name: newFullName,
+        phone: newPhone,
+        nid_number: newNid || '19952692500000',
+        role: newRole,
+        designation_bn: newDesignation,
+        division_name_bn: newDivision,
+        unit_id: 'unit-custom',
+        unit_name_bn: newUnit,
+        blood_group: newBloodGroup,
+        is_verified: true,
+        is_active: true,
+        loyalty_points: 100,
+        avatar_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
+      });
+    }
+
+    setActionSuccessMsg(`নতুন কর্মী ${newFullName} সফলভাবে নিবন্ধিত হয়েছেন এবং ডিজিটাল স্মার্ট আইডি ইস্যু করা হয়েছে!`);
+    setShowNewCadreModal(false);
+    setNewFullName('');
+    setNewPhone('');
+    setNewNid('');
+    setTimeout(() => setActionSuccessMsg(null), 4000);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner & Alert Feedback */}
@@ -97,10 +148,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         </div>
       )}
 
-      {/* Filter and Search Bar */}
+      {/* Filter, Search and Action Buttons Bar */}
       <div className="glass-card p-5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Search Input */}
-        <div className="relative w-full md:w-96">
+        <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -112,7 +163,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           {/* Division Filter */}
           <select
             value={selectedDivision}
@@ -142,9 +193,23 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
           </select>
 
-          <span className="text-xs text-slate-400 font-mono pl-2">
-            ফলাফল: <strong className="text-white">{filteredCadres.length} জন</strong>
-          </span>
+          {/* Action: Batch PVC Print */}
+          <button
+            onClick={() => setShowBatchPrintModal(true)}
+            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
+          >
+            <Printer className="w-3.5 h-3.5 text-cyan-400" />
+            <span>ব্যাচ পিভিসি প্রিন্ট</span>
+          </button>
+
+          {/* Action: New Cadre */}
+          <button
+            onClick={() => setShowNewCadreModal(true)}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>নতুন কর্মী নিবন্ধন</span>
+          </button>
         </div>
       </div>
 
@@ -287,7 +352,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             </div>
 
             {/* Realistic Smart PVC Card Preview */}
-            <div className="relative rounded-2xl overflow-hidden p-6 bg-gradient-to-br from-slate-900 via-obsidian-950 to-slate-900 border-2 border-emerald-500/50 shadow-2xl text-white">
+            <div
+              id="printableSmartCard"
+              className="relative rounded-2xl overflow-hidden p-6 bg-gradient-to-br from-slate-900 via-obsidian-950 to-slate-900 border-2 border-emerald-500/50 shadow-2xl text-white"
+            >
               {/* Security Watermark Background */}
               <div className="absolute inset-0 opacity-5 flex items-center justify-center font-black text-6xl pointer-events-none uppercase">
                 KORMISHAKTI
@@ -304,7 +372,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                       কর্মী শক্তি কেন্দ্রীয় পরিষদ
                     </div>
                     <div className="text-[9px] text-emerald-400">
-                      বাংলাদেশ গণতান্ত্রিক মুক্তি ফ্রন্ট
+                      গণতান্ত্রিক মুক্তি কমান্ড
                     </div>
                   </div>
                 </div>
@@ -353,18 +421,28 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             </div>
 
             {/* Actions Inside Modal */}
-            <div className="flex items-center justify-between gap-3 pt-2">
-              <button
-                onClick={() => handlePromote(activeCadreForModal)}
-                className="flex-1 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
-              >
-                <Award className="w-3.5 h-3.5" />
-                <span>পদোন্নতি ও পয়েন্ট</span>
-              </button>
+            <div className="flex flex-col gap-2 pt-2">
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  onClick={() => handlePromote(activeCadreForModal)}
+                  className="flex-1 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>পদোন্নতি ও পয়েন্ট</span>
+                </button>
+
+                <button
+                  onClick={handlePrintCard}
+                  className="flex-1 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-600/30"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>প্রিন্ট / PDF ডাউনলোড</span>
+                </button>
+              </div>
 
               <button
                 onClick={() => handleToggleBlock(activeCadreForModal)}
-                className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`w-full py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                   activeCadreForModal.is_active
                     ? 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/30 text-rose-300'
                     : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
@@ -373,16 +451,215 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 {activeCadreForModal.is_active ? (
                   <>
                     <UserX className="w-3.5 h-3.5" />
-                    <span>স্থায়ী বহিষ্কার</span>
+                    <span>স্থায়ী বহিষ্কার ও স্মার্ট আইডি বাতিল</span>
                   </>
                 ) : (
                   <>
                     <UserCheck className="w-3.5 h-3.5" />
-                    <span>মেম্বারশিপ চালু</span>
+                    <span>মেম্বারশিপ ও আইডি সক্রিয় করুন</span>
                   </>
                 )}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Batch PVC Card Print Modal */}
+      {showBatchPrintModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-2xl rounded-3xl p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Printer className="w-5 h-5 text-cyan-400" />
+                <h3 className="text-base font-extrabold text-white">
+                  উপজেলা / ইউনিয়ন ভিত্তিক ব্যাচ পিভিসি কার্ড প্রিন্ট শিট
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowBatchPrintModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-300">
+              মোট প্রস্তুতকৃত কার্ড: <strong>{filteredCadres.length}টি</strong>। প্রিন্ট অপশন থেকে লেআউট 'A4' এবং ব্যাকগ্রাউন্ড গ্রাফিক্স অন রেখে প্রিন্ট দিন।
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {filteredCadres.slice(0, 4).map((c) => (
+                <div
+                  key={c.id}
+                  className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex items-center gap-3 text-xs"
+                >
+                  <img
+                    src={c.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
+                    alt={c.full_name}
+                    className="w-12 h-12 rounded-lg object-cover border border-emerald-500/50"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h5 className="font-extrabold text-white truncate">{c.full_name}</h5>
+                    <p className="text-[10px] text-emerald-400 truncate">{c.designation_bn}</p>
+                    <p className="text-[9px] text-slate-400 font-mono truncate">{c.qr_code_token}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+              <button
+                onClick={() => setShowBatchPrintModal(false)}
+                className="px-4 py-2 bg-slate-800 text-slate-300 text-xs font-bold rounded-xl"
+              >
+                বন্ধ করুন
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-md shadow-cyan-600/30"
+              >
+                <Printer className="w-4 h-4" />
+                <span>সবগুলো পিভিসি কার্ড প্রিন্ট করুন</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* New Cadre Registration Modal */}
+      {showNewCadreModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-extrabold text-white">
+                  নতুন কর্মী মেম্বারশিপ নিবন্ধন
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowNewCadreModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewCadreSubmit} className="space-y-3.5 text-xs">
+              <div>
+                <label className="text-slate-300 font-bold block mb-1">কর্মীর পূর্ণ নাম:</label>
+                <input
+                  type="text"
+                  placeholder="যেমন: শফিকুল ইসলাম"
+                  value={newFullName}
+                  onChange={(e) => setNewFullName(e.target.value)}
+                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">মোবাইল নম্বর:</label>
+                  <input
+                    type="tel"
+                    placeholder="017xxxxxxxx"
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">ভোটার আইডি / NID:</label>
+                  <input
+                    type="text"
+                    placeholder="1995xxxxxxxxx"
+                    value={newNid}
+                    onChange={(e) => setNewNid(e.target.value)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">সাংগঠনিক স্তর:</label>
+                  <select
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value as UserRole)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="CADRE_VILLAGE">গ্রাম / বুথ কর্মী (L1)</option>
+                    <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব (L2)</option>
+                    <option value="LEADER_UPAZILA">উপজেলা নেতৃত্ব (L3)</option>
+                    <option value="LEADER_DISTRICT">জেলা নেতৃত্ব (L4)</option>
+                    <option value="LEADER_DIVISION">বিভাগীয় সেল (L5)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">রক্তের গ্রুপ:</label>
+                  <select
+                    value={newBloodGroup}
+                    onChange={(e) => setNewBloodGroup(e.target.value)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                  >
+                    <option value="A+">A+ (পজিটিভ)</option>
+                    <option value="A-">A- (নেগেটিভ)</option>
+                    <option value="B+">B+ (পজিটিভ)</option>
+                    <option value="B-">B- (নেগেটিভ)</option>
+                    <option value="O+">O+ (পজিটিভ)</option>
+                    <option value="O-">O- (নেগেটিভ)</option>
+                    <option value="AB+">AB+ (পজিটিভ)</option>
+                    <option value="AB-">AB- (নেগেটিভ)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">বিভাগ:</label>
+                  <select
+                    value={newDivision}
+                    onChange={(e) => setNewDivision(e.target.value)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                  >
+                    {divisions.map((d) => (
+                      <option key={d.id} value={d.bn_name}>
+                        {d.bn_name} বিভাগ
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-300 font-bold block mb-1">পদবী ও ইউনিট:</label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: সাংগঠনিক সম্পাদক, ওয়ার্ড ৩"
+                    value={newDesignation}
+                    onChange={(e) => setNewDesignation(e.target.value)}
+                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowNewCadreModal(false)}
+                  className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md shadow-emerald-600/30"
+                >
+                  নিবন্ধন ও স্মার্ট আইডি ইস্যু করুন
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
