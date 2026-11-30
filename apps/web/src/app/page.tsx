@@ -17,6 +17,9 @@ import { SocialFeed } from '@/components/SocialFeed';
 import { GisWarRoom } from '@/components/GisWarRoom';
 import { WalkieTalkieBroadcast } from '@/components/WalkieTalkieBroadcast';
 import { PublicMediaShield } from '@/components/PublicMediaShield';
+import { ElectionNightTally } from '@/components/ElectionNightTally';
+import { VoterSlipDesk } from '@/components/VoterSlipDesk';
+import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { SystemSettings } from '@/components/SystemSettings';
 import { supabaseInsertCadre } from '@/lib/supabase';
 import { Shield } from 'lucide-react';
@@ -221,6 +224,18 @@ function DashboardInner() {
           )}
 
           {activeTab === 'media' && <PublicMediaShield />}
+
+          {activeTab === 'tally' && (
+            <ElectionNightTally currentUser={user} />
+          )}
+
+          {activeTab === 'voters' && (
+            <VoterSlipDesk currentUser={user} />
+          )}
+
+          {activeTab === 'legal' && (
+            <LegalDefenseCell currentUser={user} />
+          )}
 
           {activeTab === 'settings' && <SystemSettings />}
         </main>

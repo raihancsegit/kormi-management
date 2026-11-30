@@ -11,7 +11,10 @@ import {
   Lock,
   ChevronRight,
   MessageSquare,
-  Radio
+  Radio,
+  Vote,
+  FileText,
+  Scale
 } from 'lucide-react';
 import { CadreUser } from '@kormi/shared-types';
 
@@ -23,6 +26,9 @@ export type WebTabType =
   | 'gismap'
   | 'radio'
   | 'media'
+  | 'tally'
+  | 'voters'
+  | 'legal'
   | 'settings';
 
 interface SidebarProps {
@@ -42,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     id: WebTabType;
     label: string;
     icon: React.ComponentType<any>;
-    badge?: number;
+    badge?: number | string;
     color?: string;
   }[] = [
     { id: 'overview', label: '১. সারসংক্ষেপ ককপিট', icon: LayoutDashboard },
@@ -57,8 +63,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'feed', label: '৪. মাঠ সোশ্যাল বুলেটিন', icon: MessageSquare, color: 'text-emerald-400' },
     { id: 'gismap', label: '৫. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
     { id: 'radio', label: '৬. ওয়াকি-টকি ও ব্রডকাস্টার', icon: Radio, color: 'text-amber-400' },
-    { id: 'media', label: '৭. পাবলিক মিডিয়া শিল্ড', icon: Megaphone },
-    { id: 'settings', label: '৮. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
+    { id: 'media', label: '৭. মিডিয়া ও ডিপফেক শিল্ড', icon: Megaphone, color: 'text-teal-400' },
+    {
+      id: 'tally',
+      label: '৮. ফলাফল ও E-10 ট্যালি',
+      icon: Vote,
+      color: 'text-emerald-400',
+      badge: 'লাইভ'
+    },
+    { id: 'voters', label: '৯. ভোটার স্লিপ ও ক্যাম্প', icon: FileText, color: 'text-cyan-400' },
+    {
+      id: 'legal',
+      label: '১০. আইন সহায়তা ও বন্দি সেল',
+      icon: Scale,
+      color: 'text-rose-400'
+    },
+    { id: 'settings', label: '১১. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
   ];
 
   const getClearanceLevel = () => {
@@ -80,7 +100,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside className="w-64 bg-obsidian-900/90 border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0 backdrop-blur-md">
-      <div className="space-y-5">
+      <div className="space-y-4">
         {/* Tier Identity Badge */}
         <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-slate-800/80 shadow-inner">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
@@ -99,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="space-y-1">
+        <nav className="space-y-1 overflow-y-auto max-h-[calc(100vh-220px)] pr-1 no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -107,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                   isActive
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
@@ -121,8 +141,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   />
                   <span>{item.label}</span>
                 </div>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span className="text-[10px] bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-full font-mono font-bold">
+                {item.badge !== undefined && (
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                      item.id === 'tally'
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    }`}
+                  >
                     {item.badge}
                   </span>
                 )}
