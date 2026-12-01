@@ -62,58 +62,58 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'cadres', label: '২. কর্মী ও স্মার্ট আইডি', icon: Users },
     {
       id: 'dossiers',
-      label: '৩. অভিযোগ, মামলা ও অন্তর্ঘাত',
+      label: '৩. অভিযোগ ও মামলা',
       icon: ShieldAlert,
       badge: pendingDossierCount,
       color: 'text-rose-400'
     },
     {
       id: 'teamcomms',
-      label: '৪. টিম মেসেঞ্জার ও ভয়েস কল',
+      label: '৪. টিম চ্যাট ও কল',
       icon: PhoneCall,
       badge: 'কল',
       color: 'text-emerald-400'
     },
-    { id: 'feed', label: '৫. মাঠ সোশ্যাল বুলেটিন', icon: MessageSquare, color: 'text-emerald-400' },
-    { id: 'gismap', label: '৬. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
-    { id: 'radio', label: '৭. ওয়াকি-টকি ও ব্রডকাস্টার', icon: Radio, color: 'text-amber-400' },
-    { id: 'media', label: '৮. মিডিয়া ও ডিপফেক শিল্ড', icon: Megaphone, color: 'text-teal-400' },
+    { id: 'feed', label: '৫. মাঠ সোশ্যাল ফিড', icon: MessageSquare, color: 'text-emerald-400' },
+    { id: 'gismap', label: '৬. জিআইএস ওয়ার-রুম', icon: MapPin, color: 'text-cyan-400' },
+    { id: 'radio', label: '৭. ওয়াকি-টকি রেডিও', icon: Radio, color: 'text-amber-400' },
+    { id: 'media', label: '৮. মিডিয়া ও ডিপফেক', icon: Megaphone, color: 'text-teal-400' },
     {
       id: 'tally',
-      label: '৯. ফলাফল ও E-10 ট্যালি',
+      label: '৯. ফলাফল ও ট্যালি',
       icon: Vote,
       color: 'text-emerald-400',
       badge: 'লাইভ'
     },
-    { id: 'voters', label: '১০. ভোটার স্লিপ ও ক্যাম্প', icon: FileText, color: 'text-cyan-400' },
+    { id: 'voters', label: '১০. ভোটার স্লিপ', icon: FileText, color: 'text-cyan-400' },
     {
       id: 'legal',
-      label: '১১. আইন সহায়তা ও বন্দি সেল',
+      label: '১১. আইন ও বন্দি সেল',
       icon: Scale,
       color: 'text-rose-400'
     },
     {
       id: 'partyops',
-      label: '১২. ফান্ড, রক্ত, QR ও জরিপ',
+      label: '১২. ফান্ড, রক্ত ও QR',
       icon: Sparkles,
-      badge: 'কন্ট্রোল',
+      badge: 'অপস',
       color: 'text-teal-400'
     },
     {
       id: 'alhub',
-      label: '১৩. মিশন, গুজব ও ১১ উইং হাব',
+      label: '১৩. মিশন, গুজব ও উইং',
       icon: Megaphone,
       badge: 'নতুন',
       color: 'text-amber-400'
     },
     {
       id: 'permissions',
-      label: '১৪. রোল ও অ্যাপ পারমিশন',
+      label: '১৪. রোল ও পারমিশন',
       icon: Sliders,
       badge: 'অ্যাপ',
       color: 'text-purple-400'
     },
-    { id: 'settings', label: '১৫. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
+    { id: 'settings', label: '১৫. সেটিংস ও ক্লাউড', icon: Settings }
   ];
 
   const getClearanceLevel = () => {
@@ -162,24 +162,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                   isActive
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Icon
-                    className={`w-4 h-4 ${
+                    className={`w-4 h-4 shrink-0 ${
                       isActive ? 'text-emerald-400' : item.color || 'text-slate-400'
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <span className="whitespace-nowrap truncate">{item.label}</span>
                 </div>
                 {item.badge !== undefined && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                      item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions' || item.id === 'partyops'
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0 ${
+                      item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions' || item.id === 'partyops' || item.id === 'alhub'
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                     }`}

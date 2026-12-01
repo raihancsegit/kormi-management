@@ -187,13 +187,13 @@ export const AwamiLeagueHub: React.FC<AwamiLeagueHubProps> = ({ currentUser, cad
             <button
               key={t.id}
               onClick={() => setSubTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-2 rounded-xl flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/40'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-4 h-4 shrink-0" />
               <span>{t.label}</span>
             </button>
           );

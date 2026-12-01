@@ -505,14 +505,19 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Mode Switcher */}
+      {/* Mode Switcher — Single-Line Crisp Labels */}
       <View style={styles.modeTabs}>
         <TouchableOpacity
           style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
           onPress={() => setMode('login')}
         >
-          <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-            লগইন (Google / FB / ফোন)
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}
+          >
+            লগইন (Google / ফোন)
           </Text>
         </TouchableOpacity>
         {appConfig.allow_self_registration && (
@@ -520,7 +525,12 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             style={[styles.modeTab, mode === 'register' && styles.modeTabActive]}
             onPress={() => setMode('register')}
           >
-            <Text style={[styles.modeTabText, mode === 'register' && styles.modeTabTextActive]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[styles.modeTabText, mode === 'register' && styles.modeTabTextActive]}
+            >
               নতুন কর্মী নিবন্ধন
             </Text>
           </TouchableOpacity>

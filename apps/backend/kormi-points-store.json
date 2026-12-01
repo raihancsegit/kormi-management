@@ -1,0 +1,121 @@
+[
+  {
+    "id": "pts-1796131853986-748",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "QUIZ_LEARNING",
+    "points": 30,
+    "title_bn": "সাংগঠনিক প্রশিক্ষণ কুইজ উত্তীর্ণ",
+    "description_bn": "প্রশিক্ষণ কুইজ উত্তীর্ণ: মুক্তিযুদ্ধের চেতনা ও জাতির পিতার ৭ই মার্চের ভাষণ",
+    "reference_id": "lrn-01",
+    "verified_by": "প্রশিক্ষণ একাডেমি",
+    "created_at": "০১/১২/২০২৬, ০৭:৩০ PM"
+  },
+  {
+    "id": "pts-1796131853967-497",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "FACT_CHECK_SHARE",
+    "points": 15,
+    "title_bn": "গুজব প্রতিরোধ ও সত্য প্রচার",
+    "description_bn": "গুজবের সঠিক জবাব শেয়ার: ভাইরাল ভিডিও: \"সাভার উপজেলায় আওয়ামী লীগের স্থানীয় কার্যালয় ন",
+    "reference_id": "fc-01",
+    "verified_by": "মিডিয়া শিল্ড",
+    "created_at": "০১/১২/২০২৬, ০৭:৩০ PM"
+  },
+  {
+    "id": "pts-1796131853947-349",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "DAILY_MISSION",
+    "points": 35,
+    "title_bn": "দৈনিক দলীয় মিশন সম্পন্ন",
+    "description_bn": "নিজ ওয়ার্ডের ১০টি পরিবারের সাথে গণসংযোগ ও খোঁজখবর",
+    "reference_id": "msn-01",
+    "verified_by": "মিশন সিস্টেম",
+    "created_at": "০১/১২/২০২৬, ০৭:৩০ PM"
+  },
+  {
+    "id": "pts-101",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "EVENT_CHECKIN",
+    "points": 60,
+    "title_bn": "QR + GPS মিটিং / মিছিলে উপস্থিতি",
+    "description_bn": "সাভার উপজেলা কেন্দ্র-প্রস্তুতি মহাসমাবেশে সময়মতো GPS চেক-ইন সম্পন্ন।",
+    "reference_id": "evt-01",
+    "verified_by": "GPS অটো-ভেরিফাইড",
+    "created_at": "আজ সকাল ১০:১৫"
+  },
+  {
+    "id": "pts-102",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "COMPLAINT_EVIDENCE",
+    "points": 40,
+    "title_bn": "প্রমাণসহ অভিযোগ ও সত্য উদঘাটন",
+    "description_bn": "ঝাউচর পশ্চিমপাড়ায় মিথ্যা মামলার এজাহার ও হামলার ছবিসহ প্রমাণ দাখিল।",
+    "reference_id": "dos-001",
+    "verified_by": "ভিজিল্যান্স সেল",
+    "created_at": "গতকাল রাত ০৮:৪০"
+  },
+  {
+    "id": "pts-103",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "action_type": "VOTER_SURVEY",
+    "points": 20,
+    "title_bn": "ডোর-টু-ডোর জনমত ও ভোটার জরিপ",
+    "description_bn": "তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে তরুণ ভোটার জরিপ জমা।",
+    "reference_id": "srv-01",
+    "verified_by": "সার্ভে সিস্টেম",
+    "created_at": "গতকাল বিকাল ০৪:২০"
+  },
+  {
+    "id": "pts-104",
+    "cadre_id": "user-005",
+    "cadre_name": "রাশেদ চৌধুরী জীবন",
+    "action_type": "FUND_CONTRIBUTION",
+    "points": 50,
+    "title_bn": "দলীয় তহবিল ও চাঁদা প্রদান",
+    "description_bn": "নভেম্বর মাসের ইউনিয়ন সাংগঠনিক চাঁদা (৳২,৫০০) ভেরিফাইড রশিদ।",
+    "reference_id": "fund-01",
+    "verified_by": "কেন্দ্রীয় অর্থ সম্পাদক",
+    "created_at": "২০২৬-১১-২৯"
+  },
+  {
+    "id": "pts-105",
+    "cadre_id": "user-005",
+    "cadre_name": "রাশেদ চৌধুরী জীবন",
+    "action_type": "BLOOD_SOS",
+    "points": 60,
+    "title_bn": "জরুরি রক্তদান ও আহত কর্মী সহায়তা",
+    "description_bn": "আহত ওয়ার্ড কর্মী আরিফুর রহমানের জন্য জরুরি O+ রক্তের ব্যবস্থা করা হয়েছে।",
+    "reference_id": "bld-01",
+    "verified_by": "মেডিকেল সেল",
+    "created_at": "আজ সকাল ০৯:১০"
+  },
+  {
+    "id": "pts-106",
+    "cadre_id": "user-004",
+    "cadre_name": "মাহমুদুল হক শাকিল",
+    "action_type": "FIELD_REPORT",
+    "points": 25,
+    "title_bn": "মাঠ রিপোর্ট / উঠান বৈঠক পোস্ট",
+    "description_bn": "সাভার উপজেলার ১২টি ইউনিয়নে মোটরসাইকেল জরুরি স্কোয়াড মহড়ার লাইভ রিপোর্ট।",
+    "reference_id": "post-02",
+    "verified_by": "মনিটরিং সেল",
+    "created_at": "গতকাল সন্ধ্যা ০৬:৩০"
+  },
+  {
+    "id": "pts-107",
+    "cadre_id": "user-003",
+    "cadre_name": "তানভীর হাসান সৈকত",
+    "action_type": "ADMIN_BONUS",
+    "points": 100,
+    "title_bn": "নেতৃত্বের বিশেষ সাংগঠনিক পুরস্কার",
+    "description_bn": "বগুড়া-৬ এর ১৪২টি ভোটকেন্দ্রে পোলিং এজেন্ট ডাটাবেস সম্পন্ন করার স্বীকৃতি।",
+    "verified_by": "মাহবুবউল আলম হানিফ",
+    "created_at": "২০২৬-১১-২৮"
+  }
+]

@@ -496,12 +496,12 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-obsidian-950 border-b border-slate-800/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="py-3.5 px-4">কর্মীর বিবরণ ও ছবি</th>
-                <th className="py-3.5 px-4">পদবী ও স্তর</th>
-                <th className="py-3.5 px-4">এলাকা ও ইউনিট</th>
-                <th className="py-3.5 px-4">অনুমোদনকারী (Audit Trail)</th>
-                <th className="py-3.5 px-4">পয়েন্ট ও স্ট্যাটাস</th>
-                <th className="py-3.5 px-4 text-right">স্মার্ট অ্যাকশন</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">কর্মীর বিবরণ ও ছবি</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">পদবী ও স্তর</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">এলাকা ও ইউনিট</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">অনুমোদনকারী (Audit Trail)</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">পয়েন্ট ও স্ট্যাটাস</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">স্মার্ট অ্যাকশন</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-xs">

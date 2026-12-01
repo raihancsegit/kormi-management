@@ -432,20 +432,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           {onActivateDisguise && (
             <TouchableOpacity
-              style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#451a03', borderColor: '#f59e0b66' }]}
+              style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#451a03', borderColor: '#f59e0b66', paddingHorizontal: 6 }]}
               onPress={onActivateDisguise}
             >
-              <Text style={[styles.editProfileBtnText, { color: '#fde68a' }]}>🧮 এখনই ক্যালকুলেটর লুকান</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
+                style={[styles.editProfileBtnText, { color: '#fde68a', fontSize: 11 }]}
+              >
+                🧮 ক্যালকুলেটর লুকান
+              </Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#4c0519', borderColor: '#f43f5e66' }]}
+            style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#4c0519', borderColor: '#f43f5e66', paddingHorizontal: 6 }]}
             onPress={async () => {
               await clearLocalPrivacyCache();
               Alert.alert('🧹 লোকাল ক্যাশ পরিষ্কার', 'ফোনের অস্থায়ী ডেটা মুছে ফেলা হয়েছে (সার্ভারে সব রেকর্ড নিরাপদ আছে)।');
             }}
           >
-            <Text style={[styles.editProfileBtnText, { color: '#fda4af' }]}>🧹 জরুরি ক্যাশ মুছুন</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              style={[styles.editProfileBtnText, { color: '#fda4af', fontSize: 11 }]}
+            >
+              🧹 জরুরি ক্যাশ মুছুন
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

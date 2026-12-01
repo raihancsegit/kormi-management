@@ -59,7 +59,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  // Restore saved session on initial mount
+  // Restore saved session on initial mount (and refresh stale seed names automatically!)
   useEffect(() => {
     refreshSupabaseConfig();
     try {
@@ -67,7 +67,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.id) {
-          setUser(parsed);
+          const freshSeed = dbStore.getUserById(parsed.id);
+          const merged =
+            freshSeed && (parsed.id === 'user-001' || parsed.id === 'user-002')
+              ? { ...parsed, ...freshSeed }
+              : parsed;
+          setUser(merged);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
         }
       }
     } catch (e) {

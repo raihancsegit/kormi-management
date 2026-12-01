@@ -393,9 +393,9 @@ export const AwamiPowerHubScreen: React.FC<AwamiPowerHubScreenProps> = ({
                 </View>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
                   {[
-                    { s: 'VOTED' as const, label: '✓ ভোট দিয়েছেন' },
-                    { s: 'NOT_YET' as const, label: '⏳ বাকি আছে' },
-                    { s: 'NEEDS_TRANSPORT' as const, label: '🚗 গাড়ি দরকার' },
+                    { s: 'VOTED' as const, label: '✓ দিয়েছে' },
+                    { s: 'NOT_YET' as const, label: '⏳ বাকি' },
+                    { s: 'NEEDS_TRANSPORT' as const, label: '🚗 গাড়ি' },
                   ].map((opt) => (
                     <TouchableOpacity
                       key={opt.s}
@@ -406,6 +406,9 @@ export const AwamiPowerHubScreen: React.FC<AwamiPowerHubScreenProps> = ({
                       ]}
                     >
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
                         style={[
                           styles.statusChipText,
                           fam.voted_status === opt.s && { color: '#03150e', fontWeight: '900' },

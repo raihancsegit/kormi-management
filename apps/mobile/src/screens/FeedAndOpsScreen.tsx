@@ -453,8 +453,9 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   }}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 26 }}>{tile.icon}</Text>
+                    <Text style={{ fontSize: 24 }}>{tile.icon}</Text>
                     <Text
+                      numberOfLines={1}
                       style={{
                         fontSize: 9,
                         fontWeight: '900',
@@ -470,8 +471,15 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                     </Text>
                   </View>
                   <View style={{ marginTop: 8 }}>
-                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{tile.title}</Text>
-                    <Text style={{ color: '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={{ color: '#fff', fontSize: 12.5, fontWeight: '900' }}
+                    >
+                      {tile.title}
+                    </Text>
+                    <Text numberOfLines={2} style={{ color: '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
                       {tile.desc}
                     </Text>
                   </View>

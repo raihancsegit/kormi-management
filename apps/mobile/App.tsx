@@ -510,7 +510,7 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Dynamic Role-Filtered Bottom Navigation Bar */}
+      {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels */}
       <View style={styles.bottomBar}>
         {allowedTabs.map((tab) => {
           const active = safeActiveTab === tab.id;
@@ -521,7 +521,12 @@ export default function App() {
               onPress={() => setActiveTab(tab.id)}
             >
               <Text style={styles.navIcon}>{tab.icon}</Text>
-              <Text style={[styles.navLabel, active && styles.navLabelActive]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={[styles.navLabel, active && styles.navLabelActive]}
+              >
                 {tab.label}
               </Text>
             </TouchableOpacity>

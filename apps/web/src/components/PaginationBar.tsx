@@ -60,14 +60,14 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="px-2.5 py-1.5 rounded-lg bg-obsidian-900 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold"
+          className="px-2.5 py-1.5 rounded-lg bg-obsidian-900 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold whitespace-nowrap"
         >
-          <ChevronLeft className="w-3.5 h-3.5" />
+          <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
           <span>পূর্ববর্তী</span>
         </button>
 
@@ -76,7 +76,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             key={p}
             type="button"
             onClick={() => onPageChange(p)}
-            className={`w-8 h-8 rounded-lg text-xs font-black transition-colors ${
+            className={`w-8 h-8 rounded-lg text-xs font-black transition-colors shrink-0 ${
               p === safePage
                 ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
                 : 'bg-obsidian-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
@@ -90,10 +90,10 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="px-2.5 py-1.5 rounded-lg bg-obsidian-900 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold"
+          className="px-2.5 py-1.5 rounded-lg bg-obsidian-900 border border-slate-800 text-slate-300 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 font-bold whitespace-nowrap"
         >
           <span>পরবর্তী</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
         </button>
       </div>
     </div>
