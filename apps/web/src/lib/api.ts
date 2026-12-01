@@ -21,7 +21,9 @@ import {
   DailyMissionItem,
   FactCheckItem,
   WelfareCaseItem,
-  BoothVoterFamily
+  BoothVoterFamily,
+  AppNotificationItem,
+  MessageConversationSummary
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -587,5 +589,90 @@ export const api = {
   },
 
   getBoothFamilies: (): Promise<BoothVoterFamily[]> =>
-    safeFetch('/booth-families', () => dbStore.getBoothFamilies())
+    safeFetch('/booth-families', () => dbStore.getBoothFamilies()),
+
+  // 13. Facebook-Style Notification Bell & Messenger Inbox
+  getNotifications: async (
+    userId: string
+  ): Promise<{ items: AppNotificationItem[]; unreadCount: number }> => {
+    try {
+      const res = await fetch(`${API_BASE}/notifications?userId=${encodeURIComponent(userId)}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const items: AppNotificationItem[] = Array.isArray(json.data) ? json.data : [];
+        const unreadCount =
+          typeof json.unread_count === 'number'
+            ? json.unread_count
+            : items.filter((n) => !n.is_read).length;
+        return { items, unreadCount };
+      }
+    } catch {
+      // fallback
+    }
+    const items = dbStore.getNotificationsForUser(userId);
+    return { items, unreadCount: items.filter((n) => !n.is_read).length };
+  },
+
+  markNotificationRead: async (id: string, userId: string): Promise<void> => {
+    try {
+      await fetch(`${API_BASE}/notifications/read`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ id, user_id: userId }),
+        signal: AbortSignal.timeout(3000)
+      });
+    } catch {
+      // ignore
+    }
+    dbStore.markNotificationRead(id, userId);
+  },
+
+  markAllNotificationsRead: async (userId: string): Promise<void> => {
+    try {
+      await fetch(`${API_BASE}/notifications/read-all`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ user_id: userId }),
+        signal: AbortSignal.timeout(3000)
+      });
+    } catch {
+      // ignore
+    }
+    dbStore.markAllNotificationsRead(userId);
+  },
+
+  getMessageInbox: async (
+    userId: string
+  ): Promise<{ conversations: MessageConversationSummary[]; total_unread: number }> => {
+    try {
+      const res = await fetch(`${API_BASE}/messages/inbox?userId=${encodeURIComponent(userId)}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) return json.data;
+      }
+    } catch {
+      // fallback
+    }
+    return dbStore.getMessageInboxForUser(userId);
+  },
+
+  markMessageThreadRead: async (userId: string, peerId: string): Promise<void> => {
+    try {
+      await fetch(`${API_BASE}/messages/read`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ user_id: userId, peer_id: peerId }),
+        signal: AbortSignal.timeout(3000)
+      });
+    } catch {
+      // ignore
+    }
+    dbStore.markThreadRead(userId, peerId);
+  }
 };

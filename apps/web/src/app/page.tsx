@@ -4,11 +4,20 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 import { dbStore } from '@kormi/database';
-import { AdverseDossier, CadreUser, CaseStatus, SocialPost } from '@kormi/shared-types';
+import {
+  AdverseDossier,
+  AppNotificationItem,
+  CadreUser,
+  CaseStatus,
+  MessageConversationSummary,
+  SocialPost,
+  TeamMessage
+} from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/Auth/AuthScreen';
 import { Header } from '@/components/Header';
+import { MiniChatPopup } from '@/components/MiniChatPopup';
 import { Sidebar, WebTabType } from '@/components/Sidebar';
 import { OverviewCockpit } from '@/components/OverviewCockpit';
 import { CadreDirectory } from '@/components/CadreDirectory';
@@ -46,6 +55,61 @@ function DashboardInner() {
   const [districts, setDistricts] = useState(dbStore.districts);
   const [fieldTasks, setFieldTasks] = useState(dbStore.fieldTasks);
   const [posts, setPosts] = useState<SocialPost[]>(dbStore.posts);
+
+  // Facebook-style Bell Notifications + Messenger Inbox + Mini-Chat Popup state
+  const [notifications, setNotifications] = useState<AppNotificationItem[]>([]);
+  const [unreadNotiCount, setUnreadNotiCount] = useState(0);
+  const [inboxConversations, setInboxConversations] = useState<MessageConversationSummary[]>([]);
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0);
+  const [teamMessages, setTeamMessages] = useState<TeamMessage[]>([]);
+  const [miniChatPeerId, setMiniChatPeerId] = useState<string | null>(null);
+  const [messengerTargetId, setMessengerTargetId] = useState<string | null>(null);
+  const [liveToast, setLiveToast] = useState<AppNotificationItem | null>(null);
+  const seenNotiIdsRef = React.useRef<Set<string>>(new Set());
+  const firstNotiLoadRef = React.useRef(true);
+
+  const loadNotificationsAndInbox = React.useCallback(async (uid: string) => {
+    try {
+      const [notiRes, inboxRes, allMsgs] = await Promise.all([
+        api.getNotifications(uid),
+        api.getMessageInbox(uid),
+        api.getTeamMessages()
+      ]);
+      setNotifications(notiRes.items);
+      setUnreadNotiCount(notiRes.unreadCount);
+      setInboxConversations(inboxRes.conversations);
+      setUnreadMsgCount(inboxRes.total_unread);
+      setTeamMessages(allMsgs);
+
+      // Show a Facebook-style live toast popup for brand-new unread notifications
+      if (firstNotiLoadRef.current) {
+        notiRes.items.forEach((n) => seenNotiIdsRef.current.add(n.id));
+        firstNotiLoadRef.current = false;
+      } else {
+        const brandNew = notiRes.items.find(
+          (n) => !n.is_read && !seenNotiIdsRef.current.has(n.id)
+        );
+        notiRes.items.forEach((n) => seenNotiIdsRef.current.add(n.id));
+        if (brandNew) {
+          setLiveToast(brandNew);
+          setTimeout(() => {
+            setLiveToast((prev) => (prev?.id === brandNew.id ? null : prev));
+          }, 5000);
+        }
+      }
+    } catch {
+      // ignore poll errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    firstNotiLoadRef.current = true;
+    seenNotiIdsRef.current = new Set();
+    loadNotificationsAndInbox(user.id);
+    const t = setInterval(() => loadNotificationsAndInbox(user.id), 5000);
+    return () => clearInterval(t);
+  }, [user?.id, loadNotificationsAndInbox]);
 
   // On mount, fetch live data from API
   useEffect(() => {
@@ -286,6 +350,69 @@ function DashboardInner() {
     setActiveTab('dossiers');
   };
 
+  // Facebook-style Bell Notification Click -> Mark Read + Smart Route or Open Mini-Chat
+  const handleNotificationClick = async (noti: AppNotificationItem) => {
+    if (!noti.is_read) {
+      setNotifications((prev) => prev.map((x) => (x.id === noti.id ? { ...x, is_read: true } : x)));
+      setUnreadNotiCount((c) => Math.max(0, c - 1));
+      await api.markNotificationRead(noti.id, user.id);
+    }
+    if (noti.category === 'MESSAGE' || noti.link_tab === 'comms') {
+      const peerId = noti.link_id || noti.sender_id || 'GROUP_ALL';
+      await handleOpenMiniChat(peerId);
+      return;
+    }
+    if (noti.link_tab === 'cadres' || noti.category === 'APPROVAL') {
+      setActiveTab('cadres');
+    } else if (noti.link_tab === 'dossiers' || noti.category === 'EMERGENCY') {
+      setActiveTab('dossiers');
+    } else if (noti.link_tab === 'social_feed' || noti.category === 'POST_REACTION') {
+      setActiveTab('feed');
+    } else if (noti.link_tab === 'party_ops') {
+      setActiveTab('partyops');
+    } else if (
+      noti.category === 'MISSION' ||
+      noti.category === 'FACT_CHECK' ||
+      noti.category === 'WELFARE'
+    ) {
+      setActiveTab('alhub');
+    } else {
+      setActiveTab('overview');
+    }
+  };
+
+  const handleMarkAllNotisRead = async () => {
+    setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+    setUnreadNotiCount(0);
+    await api.markAllNotificationsRead(user.id);
+  };
+
+  const handleOpenMiniChat = async (peerId: string) => {
+    setMiniChatPeerId(peerId);
+    await api.markMessageThreadRead(user.id, peerId);
+    await loadNotificationsAndInbox(user.id);
+  };
+
+  const handleSendMiniChatMessage = async (
+    text: string,
+    peerId: string,
+    peerName: string,
+    isBroadcast: boolean
+  ) => {
+    const created = await api.sendTeamMessage({
+      sender_id: user.id,
+      sender_name: user.full_name,
+      sender_role: user.designation_bn || user.role,
+      sender_avatar: user.avatar_url,
+      receiver_id: peerId,
+      receiver_name: peerName,
+      is_broadcast: isBroadcast,
+      text
+    });
+    setTeamMessages((prev) => [...prev, created]);
+    await loadNotificationsAndInbox(user.id);
+  };
+
   const pendingDossierCount = dossiers.filter(
     (d) => d.status === 'NEW' || d.status === 'UNDER_INVESTIGATION'
   ).length;
@@ -301,14 +428,26 @@ function DashboardInner() {
         ))}
       </div>
 
-      {/* Top Global Command Header */}
+      {/* Top Global Command Header — Facebook-Style Bell + Messenger */}
       <Header
         currentUser={user}
+        cadres={cadres}
         onlineCount={kpis.online_cadres_count}
         criticalAlerts={kpis.critical_red_alerts}
-        onRefresh={handleRefresh}
+        onRefresh={() => {
+          handleRefresh();
+          loadNotificationsAndInbox(user.id);
+        }}
         onLogout={logout}
         isSupabaseSynced={supabaseConfig.isConfigured}
+        notifications={notifications}
+        unreadNotificationCount={unreadNotiCount}
+        onNotificationClick={handleNotificationClick}
+        onMarkAllNotificationsRead={handleMarkAllNotisRead}
+        messageConversations={inboxConversations}
+        unreadMessageCount={unreadMsgCount}
+        onOpenChat={handleOpenMiniChat}
+        onOpenFullMessenger={() => setActiveTab('teamcomms')}
       />
 
       {/* Main Command Workspace */}
@@ -364,8 +503,10 @@ function DashboardInner() {
             <TeamCommandComms
               currentUser={user}
               cadres={cadres}
+              initialTargetId={messengerTargetId}
               onAddCadre={handleAddCadre}
               onAssignSupervisor={handleAssignSupervisor}
+              onMessagesRead={() => loadNotificationsAndInbox(user.id)}
             />
           )}
 
@@ -415,6 +556,63 @@ function DashboardInner() {
           {activeTab === 'settings' && <SystemSettings />}
         </main>
       </div>
+
+      {/* Facebook-Style Floating Mini-Chat Window (Bottom-Right) */}
+      {miniChatPeerId && (
+        <MiniChatPopup
+          currentUser={user}
+          peerId={miniChatPeerId}
+          peerUser={
+            miniChatPeerId === 'GROUP_ALL'
+              ? null
+              : cadres.find((c) => c.id === miniChatPeerId) || null
+          }
+          messages={teamMessages}
+          onSendMessage={handleSendMiniChatMessage}
+          onClose={() => setMiniChatPeerId(null)}
+          onExpandFullMessenger={(peerId) => {
+            setMiniChatPeerId(null);
+            setMessengerTargetId(peerId);
+            setActiveTab('teamcomms');
+          }}
+        />
+      )}
+
+      {/* Facebook-Style Live Notification Toast (Bottom-Left) */}
+      {liveToast && (
+        <div
+          onClick={() => {
+            const target = liveToast;
+            setLiveToast(null);
+            handleNotificationClick(target);
+          }}
+          className="fixed bottom-5 left-5 z-50 w-[330px] max-w-[90vw] bg-slate-900/95 border border-emerald-500/50 rounded-2xl p-3.5 shadow-2xl shadow-black/70 flex items-start gap-3 cursor-pointer hover:bg-slate-800/95 transition-all backdrop-blur-xl"
+        >
+          <div className="w-10 h-10 rounded-full bg-emerald-600/25 border border-emerald-500/40 flex items-center justify-center text-lg shrink-0">
+            {liveToast.category === 'MESSAGE' ? '💬' : '🔔'}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-black text-emerald-400 uppercase tracking-wide">
+              নতুন নোটিফিকেশন • এখনই
+            </div>
+            <div className="text-xs font-extrabold text-white mt-0.5 line-clamp-1">
+              {liveToast.title_bn}
+            </div>
+            <div className="text-[11px] text-slate-300 mt-0.5 line-clamp-2">
+              {liveToast.body_bn}
+            </div>
+          </div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setLiveToast(null);
+            }}
+            className="text-slate-400 hover:text-white text-xs font-bold px-1"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

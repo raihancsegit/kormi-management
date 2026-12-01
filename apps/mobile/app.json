@@ -3,7 +3,7 @@
                  "name":  "আওয়ামী লীগ কর্মী অ্যাপ",
                  "slug":  "kormi-management",
                  "scheme":  "kormishakti",
-                 "version":  "2.0.1",
+                 "version":  "2.1.0",
                  "orientation":  "portrait",
                  "icon":  "./assets/icon.png",
                  "userInterfaceStyle":  "dark",
@@ -19,7 +19,7 @@
                          },
                  "android":  {
                                  "package":  "com.kormishakti.app",
-                                 "versionCode":  8,
+                                 "versionCode":  9,
                                  "permissions":  [
                                                      "ACCESS_COARSE_LOCATION",
                                                      "ACCESS_FINE_LOCATION",

@@ -26,7 +26,8 @@ import {
   LearningModuleItem,
   WelfareCaseItem,
   BoothVoterFamily,
-  AppNotificationItem
+  AppNotificationItem,
+  MessageConversationSummary
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -419,13 +420,125 @@ export class KormiDatabaseStore {
   public addTeamMessage(msg: Omit<TeamMessage, 'id' | 'created_at'>): TeamMessage {
     const now = new Date();
     const timeStr = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    const sender = this.users.find((u) => u.id === msg.sender_id);
     const created: TeamMessage = {
       ...msg,
-      id: `msg-${Date.now()}`,
+      sender_avatar: msg.sender_avatar || sender?.avatar_url,
+      read_by_ids: Array.from(new Set([...(msg.read_by_ids || []), msg.sender_id])),
+      id: `msg-${Date.now()}-${Math.floor(Math.random() * 999)}`,
       created_at: timeStr
     };
     this.teamMessages.push(created);
     return created;
+  }
+
+  public markThreadRead(userId: string, peerId: string): number {
+    if (!userId) return 0;
+    let updated = 0;
+    for (const m of this.teamMessages) {
+      const matchesBroadcast = peerId === 'GROUP_ALL' && (m.is_broadcast || m.receiver_id === 'GROUP_ALL');
+      const matchesDirect =
+        peerId !== 'GROUP_ALL' &&
+        !m.is_broadcast &&
+        ((m.sender_id === peerId && m.receiver_id === userId) ||
+          (m.sender_id === userId && m.receiver_id === peerId));
+      if (matchesBroadcast || matchesDirect) {
+        if (!m.read_by_ids) m.read_by_ids = [m.sender_id];
+        if (!m.read_by_ids.includes(userId)) {
+          m.read_by_ids.push(userId);
+          m.read_count = Math.max(m.read_count || 1, m.read_by_ids.length);
+          updated++;
+        }
+      }
+    }
+    return updated;
+  }
+
+  // Single-pass O(U + M) Facebook-style Messenger Inbox builder (Zero N+1!)
+  public getMessageInboxForUser(userId: string): {
+    conversations: MessageConversationSummary[];
+    total_unread: number;
+  } {
+    const userMap = new Map<string, CadreUser>();
+    for (const u of this.users) userMap.set(u.id, u);
+
+    const threadMap = new Map<string, MessageConversationSummary>();
+    let totalUnread = 0;
+
+    for (const m of this.teamMessages) {
+      const isBroadcast = Boolean(m.is_broadcast || m.receiver_id === 'GROUP_ALL');
+      let threadId: string | null = null;
+      let peerId = '';
+      let peerName = '';
+      let peerRole = '';
+      let peerAvatar: string | undefined;
+
+      if (isBroadcast) {
+        threadId = 'GROUP_ALL';
+        peerId = 'GROUP_ALL';
+        peerName = 'দলীয় টিম ব্রডকাস্ট (সকল কর্মী)';
+        peerRole = 'অফিশিয়াল টিম চ্যানেল';
+      } else if (m.sender_id === userId) {
+        threadId = m.receiver_id;
+        peerId = m.receiver_id;
+        const peer = userMap.get(peerId);
+        peerName = peer?.full_name || m.receiver_name || 'নেতাকর্মী';
+        peerRole = peer?.designation_bn || '';
+        peerAvatar = peer?.avatar_url;
+      } else if (m.receiver_id === userId) {
+        threadId = m.sender_id;
+        peerId = m.sender_id;
+        const peer = userMap.get(peerId);
+        peerName = peer?.full_name || m.sender_name || 'নেতাকর্মী';
+        peerRole = peer?.designation_bn || m.sender_role || '';
+        peerAvatar = peer?.avatar_url || m.sender_avatar;
+      } else {
+        continue;
+      }
+
+      const isUnreadForMe =
+        m.sender_id !== userId && !(m.read_by_ids && m.read_by_ids.includes(userId));
+      if (isUnreadForMe) totalUnread++;
+
+      const preview =
+        m.text ||
+        (m.audio_data_url ? '🎙️ ভয়েস মেসেজ পাঠিয়েছেন' : m.image_data_url ? '📷 একটি ছবি পাঠিয়েছেন' : 'নতুন মেসেজ');
+
+      const existing = threadMap.get(threadId);
+      if (!existing) {
+        threadMap.set(threadId, {
+          thread_id: threadId,
+          is_broadcast: isBroadcast,
+          peer_id: peerId,
+          peer_name: peerName,
+          peer_role: peerRole,
+          peer_avatar: peerAvatar,
+          last_message_text: preview,
+          last_sender_id: m.sender_id,
+          last_sender_name: m.sender_name,
+          last_message_at: m.created_at,
+          unread_count: isUnreadForMe ? 1 : 0,
+          total_messages: 1
+        });
+      } else {
+        // Because teamMessages is chronological (push), later items are newer
+        existing.last_message_text = preview;
+        existing.last_sender_id = m.sender_id;
+        existing.last_sender_name = m.sender_name;
+        existing.last_message_at = m.created_at;
+        existing.total_messages += 1;
+        if (isUnreadForMe) existing.unread_count += 1;
+      }
+    }
+
+    // Order: unread conversations first, then most recently active (insertion reversed)
+    const list = Array.from(threadMap.values()).reverse();
+    list.sort((a, b) => {
+      if (b.unread_count !== a.unread_count) return b.unread_count - a.unread_count;
+      return 0;
+    });
+
+    return { conversations: list, total_unread: totalUnread };
   }
 
   public getCallLogs(): CallLogEntry[] {
@@ -764,25 +877,70 @@ export class KormiDatabaseStore {
 
   public getNotificationsForUser(userId?: string): AppNotificationItem[] {
     if (!userId) return this.notifications;
-    return this.notifications.filter((n) => n.target_user_id === 'ALL' || n.target_user_id === userId);
+    return this.notifications
+      .filter((n) => {
+        if (n.target_user_id === 'ALL') {
+          // Don't notify a user about their own broadcast message
+          if (n.sender_id && n.sender_id === userId && n.category === 'MESSAGE') return false;
+          return true;
+        }
+        return n.target_user_id === userId;
+      })
+      .map((n) => {
+        const readForThisUser =
+          n.target_user_id === 'ALL'
+            ? Boolean(n.read_by_ids && n.read_by_ids.includes(userId))
+            : Boolean(n.is_read || (n.read_by_ids && n.read_by_ids.includes(userId)));
+        return { ...n, is_read: readForThisUser };
+      });
   }
 
   public addNotification(
     data: Omit<AppNotificationItem, 'id' | 'is_read' | 'created_at'>
   ): AppNotificationItem {
+    const sender = data.sender_id ? this.users.find((u) => u.id === data.sender_id) : undefined;
     const item: AppNotificationItem = {
       ...data,
+      sender_avatar: data.sender_avatar || sender?.avatar_url,
       id: `noti-${Date.now()}-${Math.floor(Math.random() * 999)}`,
       is_read: false,
+      read_by_ids: [],
       created_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
     };
     this.notifications.unshift(item);
+    // Cap in-memory notification list at 250 items
+    if (this.notifications.length > 250) this.notifications.length = 250;
     return item;
   }
 
-  public markNotificationRead(id: string): void {
+  public markNotificationRead(id: string, userId?: string): void {
     const n = this.notifications.find((x) => x.id === id);
-    if (n) n.is_read = true;
+    if (!n) return;
+    if (userId) {
+      if (!n.read_by_ids) n.read_by_ids = [];
+      if (!n.read_by_ids.includes(userId)) n.read_by_ids.push(userId);
+    }
+    if (n.target_user_id !== 'ALL' || !userId) {
+      n.is_read = true;
+    }
+  }
+
+  public markAllNotificationsRead(userId: string): number {
+    if (!userId) return 0;
+    let count = 0;
+    for (const n of this.notifications) {
+      if (n.target_user_id === 'ALL' || n.target_user_id === userId) {
+        if (!n.read_by_ids) n.read_by_ids = [];
+        if (!n.read_by_ids.includes(userId)) {
+          n.read_by_ids.push(userId);
+          count++;
+        }
+        if (n.target_user_id === userId) {
+          n.is_read = true;
+        }
+      }
+    }
+    return count;
   }
 }
 

@@ -17,16 +17,20 @@ interface TeamCommsScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   cadres: CadreUser[];
+  initialTargetId?: string | null;
   onAddSubordinate: (cadre: CadreUser) => void;
   onUpdateCadre?: (cadre: CadreUser) => void;
+  onMessagesRead?: () => void;
 }
 
 export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   currentUser,
   permissions,
   cadres,
+  initialTargetId,
   onAddSubordinate,
   onUpdateCadre,
+  onMessagesRead,
 }) => {
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<'GROUP_ALL' | CadreUser>('GROUP_ALL');
@@ -129,10 +133,28 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
 
   useEffect(() => {
     mobileApi.getMessages().then((list) => setMessages(list));
-    if (!permissions.can_broadcast_team && teamMembers.length > 0) {
+    if (initialTargetId) {
+      if (initialTargetId === 'GROUP_ALL') {
+        setSelectedTarget('GROUP_ALL');
+      } else {
+        const found = cadres.find((c) => c.id === initialTargetId);
+        if (found) setSelectedTarget(found);
+      }
+    } else if (!permissions.can_broadcast_team && teamMembers.length > 0) {
       setSelectedTarget(teamMembers[0]);
     }
-  }, [permissions.can_broadcast_team]);
+    const msgPoll = setInterval(() => {
+      mobileApi.getMessages().then((list) => setMessages(list));
+    }, 6000);
+    return () => clearInterval(msgPoll);
+  }, [permissions.can_broadcast_team, initialTargetId]);
+
+  useEffect(() => {
+    const targetId = selectedTarget === 'GROUP_ALL' ? 'GROUP_ALL' : selectedTarget.id;
+    mobileApi.markMessageThreadRead(currentUser.id, targetId).then(() => {
+      onMessagesRead?.();
+    });
+  }, [selectedTarget, currentUser.id]);
 
   useEffect(() => {
     if (!callState) return;

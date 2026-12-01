@@ -6,6 +6,7 @@ import {
   DailyMissionItem,
   FactCheckItem,
   LearningModuleItem,
+  MessageConversationSummary,
   MobileAppConfig,
   PartyEventItem,
   PartyFundTransaction,
@@ -1275,12 +1276,41 @@ export const mobileApi = {
     );
   },
 
-  markNotificationRead: async (id: string): Promise<void> => {
+  markNotificationRead: async (id: string, userId?: string): Promise<void> => {
     try {
       await fetch(`${activeApiBase}/notifications/read`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, user_id: userId }),
+      });
+    } catch {}
+  },
+
+  markAllNotificationsRead: async (userId: string): Promise<void> => {
+    try {
+      await fetch(`${activeApiBase}/notifications/read-all`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId }),
+      });
+    } catch {}
+  },
+
+  getMessageInbox: async (
+    userId: string
+  ): Promise<{ conversations: MessageConversationSummary[]; total_unread: number }> => {
+    return safeRequest<{ conversations: MessageConversationSummary[]; total_unread: number }>(
+      `/messages/inbox?userId=${encodeURIComponent(userId)}`,
+      { conversations: [], total_unread: 0 }
+    );
+  },
+
+  markMessageThreadRead: async (userId: string, peerId: string): Promise<void> => {
+    try {
+      await fetch(`${activeApiBase}/messages/read`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, peer_id: peerId }),
       });
     } catch {}
   },

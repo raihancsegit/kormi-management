@@ -240,6 +240,7 @@ export interface TeamMessage {
   sender_id: string;
   sender_name: string;
   sender_role: string;
+  sender_avatar?: string;
   receiver_id: string; // cadre_id or 'GROUP_ALL' / 'GROUP_<unit>'
   receiver_name?: string;
   is_broadcast: boolean;
@@ -249,6 +250,22 @@ export interface TeamMessage {
   audio_duration_sec?: number;
   created_at: string;
   read_count?: number;
+  read_by_ids?: string[];
+}
+
+export interface MessageConversationSummary {
+  thread_id: string;
+  is_broadcast: boolean;
+  peer_id: string;
+  peer_name: string;
+  peer_role?: string;
+  peer_avatar?: string;
+  last_message_text: string;
+  last_sender_id: string;
+  last_sender_name: string;
+  last_message_at: string;
+  unread_count: number;
+  total_messages: number;
 }
 
 export interface CallLogEntry {
@@ -494,13 +511,28 @@ export interface BoothVoterFamily {
   updated_at?: string;
 }
 
-// 22. Real-Time Notification Inbox & Push Alert Item
+// 22. Real-Time Notification Inbox & Push Alert Item (Facebook-style Bell)
 export interface AppNotificationItem {
   id: string;
   target_user_id: string; // 'ALL' or specific cadre_id
   title_bn: string;
   body_bn: string;
-  category: 'APPROVAL' | 'MISSION' | 'FACT_CHECK' | 'EMERGENCY' | 'WELFARE' | 'GENERAL';
+  category:
+    | 'APPROVAL'
+    | 'MISSION'
+    | 'FACT_CHECK'
+    | 'EMERGENCY'
+    | 'WELFARE'
+    | 'MESSAGE'
+    | 'POINTS'
+    | 'POST_REACTION'
+    | 'GENERAL';
+  sender_id?: string;
+  sender_name?: string;
+  sender_avatar?: string;
+  link_tab?: string;
+  link_id?: string;
   is_read: boolean;
+  read_by_ids?: string[];
   created_at: string;
 }

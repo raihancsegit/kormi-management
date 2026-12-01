@@ -19,6 +19,8 @@ const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
 const CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-config-store.json');
 const DOSSIERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-dossiers-store.json');
 const POINTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-points-store.json');
+const NOTIFICATIONS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-notifications-store.json');
+const MESSAGES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-messages-store.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -124,8 +126,52 @@ try {
       });
     }
   }
+  if (fs.existsSync(NOTIFICATIONS_PERSIST_FILE)) {
+    const savedNotis = JSON.parse(fs.readFileSync(NOTIFICATIONS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedNotis) && savedNotis.length > 0) {
+      const existingNotiIds = new Set(dbStore.notifications.map((n) => n.id));
+      savedNotis.forEach((n: any) => {
+        if (existingNotiIds.has(n.id)) {
+          const idx = dbStore.notifications.findIndex((x) => x.id === n.id);
+          if (idx !== -1) dbStore.notifications[idx] = n;
+        } else {
+          dbStore.notifications.unshift(n);
+        }
+      });
+    }
+  }
+  if (fs.existsSync(MESSAGES_PERSIST_FILE)) {
+    const savedMsgs = JSON.parse(fs.readFileSync(MESSAGES_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedMsgs) && savedMsgs.length > 0) {
+      const existingMsgIds = new Set(dbStore.teamMessages.map((m) => m.id));
+      savedMsgs.forEach((m: any) => {
+        if (existingMsgIds.has(m.id)) {
+          const idx = dbStore.teamMessages.findIndex((x) => x.id === m.id);
+          if (idx !== -1) dbStore.teamMessages[idx] = m;
+        } else {
+          dbStore.teamMessages.push(m);
+        }
+      });
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
+}
+
+function saveNotificationsToDisk() {
+  try {
+    fs.writeFileSync(NOTIFICATIONS_PERSIST_FILE, JSON.stringify(dbStore.notifications.slice(0, 250), null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save notifications:', e);
+  }
+}
+
+function saveMessagesToDisk() {
+  try {
+    fs.writeFileSync(MESSAGES_PERSIST_FILE, JSON.stringify(dbStore.teamMessages.slice(-500), null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save messages:', e);
+  }
 }
 
 function savePointsToDisk() {
@@ -515,8 +561,12 @@ const server = http.createServer(async (req, res) => {
         target_user_id: id,
         title_bn: notiTitle,
         body_bn: notiBody,
-        category: 'APPROVAL'
+        category: 'APPROVAL',
+        sender_id: body.approver_id,
+        sender_name: body.approver_name || 'নেতা/অ্যাডমিন',
+        link_tab: 'profile'
       });
+      saveNotificationsToDisk();
       sendExpoPush(id, notiTitle, notiBody);
       return sendJson(res, 200, {
         success: true,
@@ -579,7 +629,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 11. React to Social Post
+    // 11. React to Social Post (Facebook-style Bell Notification to Post Author!)
     if (pathname.startsWith('/api/posts/') && pathname.endsWith('/react') && method === 'POST') {
       const postId = pathname.split('/')[3];
       const body = await parseJsonBody(req);
@@ -587,6 +637,23 @@ const server = http.createServer(async (req, res) => {
       const updatedPost = dbStore.reactToPost(postId, reaction);
       if (!updatedPost) {
         return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
+      }
+      const reactorId = authToken?.sub || body.user_id;
+      const reactor = reactorId ? dbStore.getUserById(reactorId) : undefined;
+      if (updatedPost.author_id && updatedPost.author_id !== reactorId) {
+        const reactEmoji =
+          reaction === 'SALUTE' ? '🫡 স্যালুট' : reaction === 'LOVE' ? '❤️ ভালোবাসা' : reaction === 'FIRE' ? '🔥 উদ্দীপনা' : '👍 লাইক';
+        dbStore.addNotification({
+          target_user_id: updatedPost.author_id,
+          title_bn: `${reactEmoji} — আপনার পোস্টে নতুন রিঅ্যাকশন`,
+          body_bn: `${reactor?.full_name || body.user_name || 'একজন সহযোদ্ধা'} আপনার পোস্টে রিঅ্যাক্ট করেছেন: "${updatedPost.caption.slice(0, 60)}"`,
+          category: 'POST_REACTION',
+          sender_id: reactorId,
+          sender_name: reactor?.full_name || body.user_name || 'সহযোদ্ধা',
+          link_tab: 'social_feed',
+          link_id: updatedPost.id
+        });
+        saveNotificationsToDisk();
       }
       return sendJson(res, 200, {
         success: true,
@@ -639,6 +706,17 @@ const server = http.createServer(async (req, res) => {
       saveDossiersToDisk();
       saveCadresToDisk();
       savePointsToDisk();
+      dbStore.addNotification({
+        target_user_id: 'user-001',
+        title_bn: `🚨 নতুন অভিযোগ জমা (#${newDossier.case_number})`,
+        body_bn: `${newDossier.accused_person_name} — ${newDossier.incident_location} (${newDossier.severity})`,
+        category: 'EMERGENCY',
+        sender_id: body.is_anonymous ? undefined : body.reporter_id,
+        sender_name: body.is_anonymous ? 'গোপন তথ্যদাতা' : (body.reporter_name || 'মাঠ কর্মী'),
+        link_tab: 'dossiers',
+        link_id: newDossier.id
+      });
+      saveNotificationsToDisk();
       return sendJson(res, 201, {
         success: true,
         message: 'অভিযোগ ও প্রমাণ সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
@@ -794,6 +872,25 @@ const server = http.createServer(async (req, res) => {
       dbStore.users.unshift(newCadre as any);
       saveCadresToDisk();
 
+      // Notify area superior leader & central admin on their Bell icon!
+      if (needsApproval) {
+        const leaderTargets = Array.from(new Set([newCadre.requested_leader_id, 'user-001'].filter(Boolean)));
+        for (const lid of leaderTargets) {
+          dbStore.addNotification({
+            target_user_id: lid as string,
+            title_bn: `🆕 নতুন কর্মী অনুমোদন আবেদন — ${newCadre.full_name}`,
+            body_bn: `${newCadre.unit_name_bn} • মোবাইল: ${newCadre.phone} — অনুমোদনের অপেক্ষায়`,
+            category: 'APPROVAL',
+            sender_id: newCadre.id,
+            sender_name: newCadre.full_name,
+            link_tab: 'cadres',
+            link_id: newCadre.id
+          });
+          sendExpoPush(lid as string, `🆕 নতুন কর্মী আবেদন: ${newCadre.full_name}`, newCadre.unit_name_bn);
+        }
+        saveNotificationsToDisk();
+      }
+
       return sendJson(
         res,
         201,
@@ -809,7 +906,42 @@ const server = http.createServer(async (req, res) => {
       );
     }
 
-    // 19. Team Messages (Leader <-> Subordinates, Paginated)
+    // 19. Team Messages — Facebook Messenger-style Inbox, Thread Read & Real-Time Bell Trigger!
+    if (pathname === '/api/messages/inbox' && method === 'GET') {
+      const userId = urlObj.searchParams.get('userId') || authToken?.sub || '';
+      if (!userId) {
+        return sendJson(res, 400, { success: false, error: 'userId আবশ্যক।' });
+      }
+      const inbox = dbStore.getMessageInboxForUser(userId);
+      return sendJson(res, 200, {
+        success: true,
+        data: inbox
+      });
+    }
+
+    if (pathname === '/api/messages/read' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id;
+      const peerId = body.peer_id || 'GROUP_ALL';
+      if (!userId) {
+        return sendJson(res, 400, { success: false, error: 'user_id আবশ্যক।' });
+      }
+      const count = dbStore.markThreadRead(userId, peerId);
+      // Also mark matching MESSAGE notifications from this peer as read
+      for (const n of dbStore.notifications) {
+        if (
+          n.category === 'MESSAGE' &&
+          (n.target_user_id === userId || n.target_user_id === 'ALL') &&
+          (peerId === 'GROUP_ALL' ? n.link_id === 'GROUP_ALL' : n.sender_id === peerId)
+        ) {
+          dbStore.markNotificationRead(n.id, userId);
+        }
+      }
+      saveMessagesToDisk();
+      saveNotificationsToDisk();
+      return sendJson(res, 200, { success: true, data: { marked_read: count } });
+    }
+
     if (pathname === '/api/messages' && method === 'GET') {
       return sendList(res, dbStore.getTeamMessages(), urlObj);
     }
@@ -819,19 +951,47 @@ const server = http.createServer(async (req, res) => {
       if (!body.sender_id || (!body.text && !body.image_data_url && !body.audio_data_url)) {
         return sendJson(res, 400, { success: false, error: 'মেসেজ বা মিডিয়া আবশ্যক।' });
       }
+      const isBroadcast = Boolean(body.is_broadcast || body.receiver_id === 'GROUP_ALL');
+      const receiverId = isBroadcast ? 'GROUP_ALL' : (body.receiver_id || 'GROUP_ALL');
       const created = dbStore.addTeamMessage({
         sender_id: body.sender_id,
         sender_name: body.sender_name || 'নেতাকর্মী',
         sender_role: body.sender_role || 'কর্মী',
-        receiver_id: body.receiver_id || 'GROUP_ALL',
+        sender_avatar: body.sender_avatar,
+        receiver_id: receiverId,
         receiver_name: body.receiver_name,
-        is_broadcast: Boolean(body.is_broadcast),
+        is_broadcast: isBroadcast,
         text: body.text || '',
         image_data_url: body.image_data_url,
         audio_data_url: body.audio_data_url,
         audio_duration_sec: body.audio_duration_sec,
         read_count: body.read_count || 1
       });
+      saveMessagesToDisk();
+
+      // Facebook-style Bell Notification + Expo Push to the message recipient(s)!
+      const msgPreview = created.text
+        ? created.text.slice(0, 95)
+        : created.audio_data_url
+        ? '🎙️ একটি ভয়েস মেসেজ পাঠিয়েছেন'
+        : '📷 একটি ছবি পাঠিয়েছেন';
+      const notiTitle = isBroadcast
+        ? `📢 টিম ব্রডকাস্ট — ${created.sender_name}`
+        : `💬 ${created.sender_name} আপনাকে মেসেজ পাঠিয়েছেন`;
+      dbStore.addNotification({
+        target_user_id: isBroadcast ? 'ALL' : receiverId,
+        title_bn: notiTitle,
+        body_bn: msgPreview,
+        category: 'MESSAGE',
+        sender_id: created.sender_id,
+        sender_name: created.sender_name,
+        sender_avatar: created.sender_avatar,
+        link_tab: 'comms',
+        link_id: isBroadcast ? 'GROUP_ALL' : created.sender_id
+      });
+      saveNotificationsToDisk();
+      sendExpoPush(isBroadcast ? 'ALL' : receiverId, notiTitle, msgPreview);
+
       return sendJson(res, 201, { success: true, data: created });
     }
 
@@ -1015,6 +1175,24 @@ const server = http.createServer(async (req, res) => {
       dbStore.users.unshift(newSocialCadre);
       saveCadresToDisk();
 
+      if (needsApproval) {
+        const leaderTargets = Array.from(new Set([newSocialCadre.requested_leader_id, 'user-001'].filter(Boolean)));
+        for (const lid of leaderTargets) {
+          dbStore.addNotification({
+            target_user_id: lid as string,
+            title_bn: `🆕 নতুন সোশ্যাল আবেদন — ${newSocialCadre.full_name}`,
+            body_bn: `${newSocialCadre.unit_name_bn} • ${provider.toUpperCase()} দিয়ে আবেদন`,
+            category: 'APPROVAL',
+            sender_id: newSocialCadre.id,
+            sender_name: newSocialCadre.full_name,
+            link_tab: 'cadres',
+            link_id: newSocialCadre.id
+          });
+          sendExpoPush(lid as string, `🆕 নতুন কর্মী আবেদন: ${newSocialCadre.full_name}`, newSocialCadre.unit_name_bn);
+        }
+        saveNotificationsToDisk();
+      }
+
       return sendJson(
         res,
         201,
@@ -1092,6 +1270,17 @@ const server = http.createServer(async (req, res) => {
         saveCadresToDisk();
         savePointsToDisk();
       }
+      dbStore.addNotification({
+        target_user_id: 'ALL',
+        title_bn: `🩸 জরুরি ${created.blood_group} রক্তের প্রয়োজন!`,
+        body_bn: `${created.patient_name} — ${created.hospital_name}, ${created.district_bn} (${created.contact_phone})`,
+        category: 'EMERGENCY',
+        sender_id: body.requester_id,
+        sender_name: created.requester_name,
+        link_tab: 'party_ops',
+        link_id: created.id
+      });
+      saveNotificationsToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/blood/') && (method === 'PATCH' || method === 'POST')) {
@@ -1215,6 +1404,16 @@ const server = http.createServer(async (req, res) => {
       }
       saveCadresToDisk();
       savePointsToDisk();
+      dbStore.addNotification({
+        target_user_id: body.cadre_id,
+        title_bn: `🏅 আপনি +${entry.points} দলীয় পয়েন্ট পেয়েছেন!`,
+        body_bn: `${entry.description_bn} (যাচাইকারী: ${entry.verified_by || 'অ্যাডমিন'})`,
+        category: 'POINTS',
+        link_tab: 'profile',
+        link_id: entry.id
+      });
+      saveNotificationsToDisk();
+      sendExpoPush(body.cadre_id, `🏅 +${entry.points} পয়েন্ট অর্জিত!`, entry.description_bn);
       const updatedUser = dbStore.getUserById(body.cadre_id);
       return sendJson(res, 201, {
         success: true,
@@ -1246,6 +1445,7 @@ const server = http.createServer(async (req, res) => {
         deadline_bn: body.deadline_bn || 'আজ রাত ১০:০০',
         created_by_name: body.created_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
       });
+      saveNotificationsToDisk();
       sendExpoPush('ALL', `🎯 নতুন মিশন (+${created.points_reward} পয়েন্ট)`, created.title_bn);
       return sendJson(res, 201, { success: true, data: created });
     }
@@ -1281,6 +1481,7 @@ const server = http.createServer(async (req, res) => {
         source_proof_bn: body.source_proof_bn || 'বাংলাদেশ আওয়ামী লীগ মিডিয়া সেল',
         reported_by_name: body.reported_by_name
       });
+      saveNotificationsToDisk();
       sendExpoPush('ALL', '🔍 গুজব সতর্কতা (সত্য জানুন)', created.rumor_claim_bn.slice(0, 80));
       return sendJson(res, 201, { success: true, data: created });
     }
@@ -1380,16 +1581,32 @@ const server = http.createServer(async (req, res) => {
     }
 
     // =========================================================================
-    // 34. REAL-TIME NOTIFICATION INBOX & EXPO PUSH TOKEN REGISTRATION
+    // 34. REAL-TIME FACEBOOK-STYLE NOTIFICATION INBOX & EXPO PUSH REGISTRATION
     // =========================================================================
     if (pathname === '/api/notifications' && method === 'GET') {
       const userId = urlObj.searchParams.get('userId') || authToken?.sub || undefined;
-      return sendList(res, dbStore.getNotificationsForUser(userId), urlObj);
+      const list = dbStore.getNotificationsForUser(userId);
+      const unreadCount = list.filter((n) => !n.is_read).length;
+      return sendList(res, list, urlObj, { unread_count: unreadCount });
     }
     if (pathname === '/api/notifications/read' && method === 'POST') {
       const body = await parseJsonBody(req);
-      if (body.id) dbStore.markNotificationRead(body.id);
+      const uid = authToken?.sub || body.user_id || undefined;
+      if (body.id) {
+        dbStore.markNotificationRead(body.id, uid);
+        saveNotificationsToDisk();
+      }
       return sendJson(res, 200, { success: true });
+    }
+    if (pathname === '/api/notifications/read-all' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const uid = authToken?.sub || body.user_id;
+      if (uid) {
+        const count = dbStore.markAllNotificationsRead(uid);
+        saveNotificationsToDisk();
+        return sendJson(res, 200, { success: true, data: { marked_read: count } });
+      }
+      return sendJson(res, 400, { success: false, error: 'user_id আবশ্যক।' });
     }
     if (pathname === '/api/push-token' && method === 'POST') {
       const body = await parseJsonBody(req);

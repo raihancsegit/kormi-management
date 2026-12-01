@@ -1,0 +1,58 @@
+[
+  {
+    "target_user_id": "user-004",
+    "title_bn": "❤️ ভালোবাসা — আপনার পোস্টে নতুন রিঅ্যাকশন",
+    "body_bn": "মাহবুবউল আলম হানিফ আপনার পোস্টে রিঅ্যাক্ট করেছেন: \"আজ সাভার বাজার বাসস্ট্যান্ড চত্বরে আমাদের নবগঠিত তৃণমূল বুথ \"",
+    "category": "POST_REACTION",
+    "sender_id": "user-001",
+    "sender_name": "মাহবুবউল আলম হানিফ",
+    "link_tab": "social_feed",
+    "link_id": "post-101",
+    "sender_avatar": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150",
+    "id": "noti-1796140784163-414",
+    "is_read": false,
+    "read_by_ids": [],
+    "created_at": "০৯:৫৯ PM"
+  },
+  {
+    "target_user_id": "user-001",
+    "title_bn": "💬 আব্দুর রহমান নোমান আপনাকে মেসেজ পাঠিয়েছেন",
+    "body_bn": "জয় বাংলা ভাই! আমাদের বুথ টিম সম্পূর্ণ প্রস্তুত।",
+    "category": "MESSAGE",
+    "sender_id": "user-007",
+    "sender_name": "আব্দুর রহমান নোমান",
+    "sender_avatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150",
+    "link_tab": "comms",
+    "link_id": "user-007",
+    "id": "noti-1796140784123-215",
+    "is_read": true,
+    "read_by_ids": [
+      "user-001"
+    ],
+    "created_at": "০৯:৫৯ PM"
+  },
+  {
+    "id": "noti-01",
+    "target_user_id": "ALL",
+    "title_bn": "⛵ নতুন দৈনিক মিশন (+৩৫ পয়েন্ট)",
+    "body_bn": "আজ নিজ ওয়ার্ডের ১০টি পরিবারের সাথে গণসংযোগ সম্পন্ন করে পয়েন্ট বুঝে নিন।",
+    "category": "MISSION",
+    "is_read": false,
+    "created_at": "৩০ মিনিট আগে",
+    "read_by_ids": [
+      "user-001"
+    ]
+  },
+  {
+    "id": "noti-02",
+    "target_user_id": "ALL",
+    "title_bn": "🔍 গুজব সতর্কতা (Fact-Check)",
+    "body_bn": "ভুয়া AI ভিডিওর সঠিক জবাব মিডিয়া সেলে দেওয়া হয়েছে — শেয়ার করে মানুষকে সচেতন করুন।",
+    "category": "FACT_CHECK",
+    "is_read": false,
+    "created_at": "১ ঘণ্টা আগে",
+    "read_by_ids": [
+      "user-001"
+    ]
+  }
+]

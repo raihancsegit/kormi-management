@@ -31,8 +31,10 @@ import { api } from '@/lib/api';
 interface TeamCommandCommsProps {
   currentUser: CadreUser;
   cadres: CadreUser[];
+  initialTargetId?: string | null;
   onAddCadre: (cadre: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => Promise<void> | void;
   onAssignSupervisor: (cadreId: string, supervisorId: string) => Promise<void> | void;
+  onMessagesRead?: () => void;
 }
 
 const ROLE_RANK: Record<UserRole, number> = {
@@ -63,12 +65,28 @@ interface ActiveCallState {
 export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
   currentUser,
   cadres,
+  initialTargetId,
   onAddCadre,
   onAssignSupervisor,
+  onMessagesRead,
 }) => {
   const [sidebarMode, setSidebarMode] = useState<'ALL_TEAM' | 'DIRECT_ONLY' | 'CALL_LOGS'>('ALL_TEAM');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTargetId, setSelectedTargetId] = useState<string>('GROUP_ALL');
+  const [selectedTargetId, setSelectedTargetId] = useState<string>(initialTargetId || 'GROUP_ALL');
+
+  useEffect(() => {
+    if (initialTargetId) {
+      setSelectedTargetId(initialTargetId);
+    }
+  }, [initialTargetId]);
+
+  useEffect(() => {
+    if (currentUser?.id && selectedTargetId) {
+      api.markMessageThreadRead(currentUser.id, selectedTargetId).then(() => {
+        onMessagesRead?.();
+      });
+    }
+  }, [currentUser?.id, selectedTargetId]);
 
   // Messages & Call Logs state
   const [messages, setMessages] = useState<TeamMessage[]>([]);

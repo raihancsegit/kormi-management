@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,7 +10,13 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
-import { AppNotificationItem, CadreUser, MobileAppConfig, RolePermissions } from './src/types';
+import {
+  AppNotificationItem,
+  CadreUser,
+  MessageConversationSummary,
+  MobileAppConfig,
+  RolePermissions,
+} from './src/types';
 import {
   DEFAULT_MOBILE_CONFIG,
   FALLBACK_CADRES,
@@ -51,11 +57,46 @@ export default function App() {
   const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
-  // Panic Calculator Disguise Lock + Live Notification Inbox
+  // Panic Calculator Disguise Lock + Facebook-Style Bell Notifications & Messenger Inbox
   const [disguiseLocked, setDisguiseLocked] = useState(false);
   const [disguisePin, setDisguisePin] = useState('1971');
   const [notifications, setNotifications] = useState<AppNotificationItem[]>([]);
   const [showNotiModal, setShowNotiModal] = useState(false);
+  const [notiFilter, setNotiFilter] = useState<'ALL' | 'UNREAD'>('ALL');
+  const [inboxConversations, setInboxConversations] = useState<MessageConversationSummary[]>([]);
+  const [unreadMsgCount, setUnreadMsgCount] = useState(0);
+  const [showMsgModal, setShowMsgModal] = useState(false);
+  const [commsTargetId, setCommsTargetId] = useState<string | null>(null);
+  const [liveToast, setLiveToast] = useState<AppNotificationItem | null>(null);
+  const seenNotiIdsRef = useRef<Set<string>>(new Set());
+  const firstNotiLoadRef = useRef(true);
+
+  const pollAlertsAndInbox = useCallback(async (uid: string) => {
+    const [notis, inbox] = await Promise.all([
+      mobileApi.getNotifications(uid),
+      mobileApi.getMessageInbox(uid),
+    ]);
+    if (Array.isArray(notis)) {
+      setNotifications(notis);
+      if (firstNotiLoadRef.current) {
+        notis.forEach((n) => seenNotiIdsRef.current.add(n.id));
+        firstNotiLoadRef.current = false;
+      } else {
+        const brandNew = notis.find((n) => !n.is_read && !seenNotiIdsRef.current.has(n.id));
+        notis.forEach((n) => seenNotiIdsRef.current.add(n.id));
+        if (brandNew) {
+          setLiveToast(brandNew);
+          setTimeout(() => {
+            setLiveToast((prev) => (prev?.id === brandNew.id ? null : prev));
+          }, 4500);
+        }
+      }
+    }
+    if (inbox && Array.isArray(inbox.conversations)) {
+      setInboxConversations(inbox.conversations);
+      setUnreadMsgCount(Number(inbox.total_unread) || 0);
+    }
+  }, []);
 
   const handleQuickNavigate = (tab: MobileTab, subTab?: ServiceSubTab | PowerHubSubTab) => {
     if (tab === 'services' && subTab) setServiceSubTab(subTab as ServiceSubTab);
@@ -75,15 +116,14 @@ export default function App() {
 
     const activeUser = userOverride !== undefined ? userOverride : currentUser;
     if (activeUser) {
-      const [fresh, notis] = await Promise.all([
+      const [fresh] = await Promise.all([
         mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone),
-        mobileApi.getNotifications(activeUser.id),
+        pollAlertsAndInbox(activeUser.id),
       ]);
       if (fresh) {
         setCurrentUser(fresh);
         await saveUserSession(fresh);
       }
-      if (notis) setNotifications(notis);
     }
 
     if (queueRes.syncedCount > 0) {
@@ -92,7 +132,21 @@ export default function App() {
         `${queueRes.syncedCount}টি অফলাইন রিপোর্ট/অভিযোগ কেন্দ্রীয় সার্ভারে আপলোড হয়ে গেছে!`
       );
     }
-  }, [currentUser]);
+  }, [currentUser, pollAlertsAndInbox]);
+
+  // Live background auto-polling every 8s so Facebook-style Bell & Messenger badges update automatically!
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.approval_status === 'PENDING' || currentUser.approval_status === 'REJECTED') {
+      return;
+    }
+    firstNotiLoadRef.current = true;
+    seenNotiIdsRef.current = new Set();
+    pollAlertsAndInbox(currentUser.id);
+    const interval = setInterval(() => {
+      pollAlertsAndInbox(currentUser.id);
+    }, 8000);
+    return () => clearInterval(interval);
+  }, [currentUser?.id, currentUser?.approval_status, pollAlertsAndInbox]);
 
   const refreshPendingOfflineCount = useCallback(async () => {
     const list = await getOfflineQueue();
@@ -328,11 +382,70 @@ export default function App() {
 
   const unreadNotiCount = notifications.filter((n) => !n.is_read).length;
 
+  const getNotiEmoji = (cat: AppNotificationItem['category']) => {
+    switch (cat) {
+      case 'MESSAGE': return '💬';
+      case 'APPROVAL': return '✅';
+      case 'MISSION': return '🎯';
+      case 'FACT_CHECK': return '🔍';
+      case 'EMERGENCY': return '🚨';
+      case 'POINTS': return '🏅';
+      case 'POST_REACTION': return '❤️';
+      case 'WELFARE': return '⚖️';
+      default: return '🔔';
+    }
+  };
+
+  const handleOpenChatFromInbox = async (peerId: string) => {
+    setShowMsgModal(false);
+    setCommsTargetId(peerId);
+    setActiveTab('comms');
+    await mobileApi.markMessageThreadRead(currentUser.id, peerId);
+    pollAlertsAndInbox(currentUser.id);
+  };
+
+  const handleTapNotification = async (n: AppNotificationItem) => {
+    if (!n.is_read) {
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+      await mobileApi.markNotificationRead(n.id, currentUser.id);
+    }
+    setShowNotiModal(false);
+    setLiveToast(null);
+    if (n.category === 'MESSAGE' || n.link_tab === 'comms') {
+      handleOpenChatFromInbox(n.link_id || n.sender_id || 'GROUP_ALL');
+    } else if (n.category === 'MISSION') {
+      handleQuickNavigate('power', 'missions');
+    } else if (n.category === 'FACT_CHECK') {
+      handleQuickNavigate('power', 'factcheck');
+    } else if (n.category === 'WELFARE') {
+      handleQuickNavigate('power', 'welfare');
+    } else if (n.category === 'POINTS' || n.category === 'APPROVAL') {
+      setActiveTab('profile');
+    } else if (n.category === 'EMERGENCY') {
+      setActiveTab(n.link_tab === 'party_ops' ? 'services' : 'complaint');
+    } else {
+      setActiveTab('home');
+    }
+  };
+
+  const filteredNotis =
+    notiFilter === 'UNREAD' ? notifications.filter((n) => !n.is_read) : notifications;
+
+  const existingPeerIds = new Set(inboxConversations.map((c) => c.peer_id));
+  const quickChatTeammates = cadres
+    .filter(
+      (c) =>
+        c.id !== currentUser.id &&
+        (c.approval_status || 'APPROVED') === 'APPROVED' &&
+        !existingPeerIds.has(c.id)
+    )
+    .slice(0, 6);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#051a14" />
 
-      {/* Top Mobile Command Header — Awami League Green & Red + Panic Calculator + Bell */}
+      {/* Top Mobile Command Header — Facebook-Style Messenger 💬 + Bell 🔔 Badges + Calculator */}
       <View style={styles.topHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <View style={styles.miniLogo}>
@@ -348,25 +461,73 @@ export default function App() {
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {/* Facebook-Style Messenger Circle Icon */}
           <TouchableOpacity
-            style={styles.syncPill}
-            onPress={() => setShowNotiModal(true)}
+            style={styles.fbCircleBtn}
+            onPress={() => {
+              pollAlertsAndInbox(currentUser.id);
+              setShowMsgModal(true);
+            }}
           >
-            <Text style={styles.syncPillText}>
-              🔔{unreadNotiCount > 0 ? ` ${unreadNotiCount}` : ''}
-            </Text>
+            <Text style={{ fontSize: 15 }}>💬</Text>
+            {unreadMsgCount > 0 && (
+              <View style={styles.fbBadge}>
+                <Text style={styles.fbBadgeText}>
+                  {unreadMsgCount > 9 ? '9+' : unreadMsgCount}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
+
+          {/* Facebook-Style Notification Bell Circle Icon */}
           <TouchableOpacity
-            style={[styles.syncPill, { backgroundColor: '#1e293b', borderColor: '#475569' }]}
+            style={styles.fbCircleBtn}
+            onPress={() => {
+              pollAlertsAndInbox(currentUser.id);
+              setShowNotiModal(true);
+            }}
+          >
+            <Text style={{ fontSize: 15 }}>🔔</Text>
+            {unreadNotiCount > 0 && (
+              <View style={styles.fbBadge}>
+                <Text style={styles.fbBadgeText}>
+                  {unreadNotiCount > 9 ? '9+' : unreadNotiCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {/* Panic Calculator Disguise */}
+          <TouchableOpacity
+            style={[styles.fbCircleBtn, { backgroundColor: '#1e293b', borderColor: '#475569' }]}
             onPress={() => setDisguiseLocked(true)}
           >
-            <Text style={[styles.syncPillText, { color: '#fbbf24' }]}>🧮</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.syncPill} onPress={() => syncOfflineAndConfig()}>
-            <Text style={styles.syncPillText}>🔄</Text>
+            <Text style={{ fontSize: 14 }}>🧮</Text>
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Facebook-Style Live In-App Notification / Message Toast */}
+      {liveToast && (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => handleTapNotification(liveToast)}
+          style={styles.liveToastBar}
+        >
+          <Text style={{ fontSize: 18 }}>{getNotiEmoji(liveToast.category)}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.liveToastTitle} numberOfLines={1}>
+              {liveToast.title_bn}
+            </Text>
+            <Text style={styles.liveToastBody} numberOfLines={1}>
+              {liveToast.body_bn}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={() => setLiveToast(null)} style={{ padding: 4 }}>
+            <Text style={{ color: '#94a3b8', fontWeight: '900', fontSize: 12 }}>✕</Text>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      )}
 
       {/* Offline Auto-Sync Pending Banner */}
       {offlinePendingCount > 0 && (
@@ -401,10 +562,12 @@ export default function App() {
             currentUser={currentUser}
             permissions={permissions}
             cadres={cadres}
+            initialTargetId={commsTargetId}
             onAddSubordinate={(newSub) => setCadres((prev) => [newSub, ...prev])}
             onUpdateCadre={(updated) =>
               setCadres((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
             }
+            onMessagesRead={() => pollAlertsAndInbox(currentUser.id)}
           />
         )}
 
@@ -458,44 +621,264 @@ export default function App() {
         )}
       </View>
 
-      {/* Live Notification Inbox Modal */}
+      {/* Facebook-Style Messenger Inbox Modal */}
+      <Modal
+        visible={showMsgModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowMsgModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '82%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
+                💬 মেসেঞ্জার চ্যাট {unreadMsgCount > 0 ? `(${unreadMsgCount} নতুন)` : ''}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowMsgModal(false);
+                  setActiveTab('comms');
+                }}
+              >
+                <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>পূর্ণ ইনবক্স →</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {inboxConversations.length === 0 ? (
+                <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', paddingVertical: 14 }}>
+                  এখনও কোনো মেসেজ নেই। নিচের যেকোনো সহযোদ্ধাকে ট্যাপ করে চ্যাট শুরু করুন!
+                </Text>
+              ) : (
+                inboxConversations.map((conv) => {
+                  const hasUnread = conv.unread_count > 0;
+                  return (
+                    <TouchableOpacity
+                      key={conv.thread_id}
+                      onPress={() => handleOpenChatFromInbox(conv.peer_id)}
+                      style={{
+                        backgroundColor: hasUnread ? '#052e16' : '#080d1a',
+                        borderRadius: 14,
+                        padding: 11,
+                        borderWidth: 1,
+                        borderColor: hasUnread ? '#10b98166' : '#1e293b',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          backgroundColor: conv.is_broadcast ? '#78350f' : '#065f46',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>
+                          {conv.is_broadcast ? '📢' : conv.peer_name.charAt(0)}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text
+                            style={{ color: '#fff', fontSize: 12, fontWeight: hasUnread ? '900' : '700', flex: 1 }}
+                            numberOfLines={1}
+                          >
+                            {conv.peer_name}
+                          </Text>
+                          <Text style={{ color: '#64748b', fontSize: 9 }}>{conv.last_message_at}</Text>
+                        </View>
+                        <Text
+                          style={{
+                            color: hasUnread ? '#6ee7b7' : '#94a3b8',
+                            fontSize: 11,
+                            fontWeight: hasUnread ? '800' : '500',
+                            marginTop: 2,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {conv.last_sender_id === currentUser.id ? 'আপনি: ' : ''}
+                          {conv.last_message_text}
+                        </Text>
+                      </View>
+                      {hasUnread && (
+                        <View
+                          style={{
+                            minWidth: 20,
+                            height: 20,
+                            borderRadius: 10,
+                            backgroundColor: '#0ea5e9',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingHorizontal: 5,
+                          }}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
+                            {conv.unread_count}
+                          </Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+
+              {quickChatTeammates.length > 0 && (
+                <View style={{ marginTop: 6 }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: '800', marginBottom: 6 }}>
+                    নতুন চ্যাট শুরু করুন
+                  </Text>
+                  <View style={{ gap: 6 }}>
+                    {quickChatTeammates.map((person) => (
+                      <TouchableOpacity
+                        key={person.id}
+                        onPress={() => handleOpenChatFromInbox(person.id)}
+                        style={{
+                          backgroundColor: '#080d1a',
+                          borderRadius: 12,
+                          padding: 10,
+                          borderWidth: 1,
+                          borderColor: '#1e293b',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: '#e2e8f0', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
+                            {person.full_name}
+                          </Text>
+                          <Text style={{ color: '#64748b', fontSize: 10 }} numberOfLines={1}>
+                            {person.designation_bn || person.unit_name_bn}
+                          </Text>
+                        </View>
+                        <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>মেসেজ →</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={() => setShowMsgModal(false)}
+              style={{ marginTop: 12, backgroundColor: '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Facebook-Style Notification Bell Modal */}
       <Modal
         visible={showNotiModal}
         transparent
         animationType="slide"
         onRequestClose={() => setShowNotiModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 18 }}>
-          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '78%' }}>
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 8 }}>
-              🔔 নোটিফিকেশন ও জরুরি বার্তা ({notifications.length})
-            </Text>
+        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '82%' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
+                🔔 নোটিফিকেশন ({unreadNotiCount} নতুন)
+              </Text>
+              {unreadNotiCount > 0 && (
+                <TouchableOpacity
+                  onPress={async () => {
+                    setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+                    await mobileApi.markAllNotificationsRead(currentUser.id);
+                  }}
+                >
+                  <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>✓ সব পঠিত</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Facebook-Style All / Unread Filter Pills */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+              <TouchableOpacity
+                onPress={() => setNotiFilter('ALL')}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                  backgroundColor: notiFilter === 'ALL' ? '#10b98133' : '#1e293b',
+                  borderWidth: 1,
+                  borderColor: notiFilter === 'ALL' ? '#10b981' : '#334155',
+                }}
+              >
+                <Text style={{ color: notiFilter === 'ALL' ? '#34d399' : '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                  সব ({notifications.length})
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setNotiFilter('UNREAD')}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                  backgroundColor: notiFilter === 'UNREAD' ? '#0ea5e933' : '#1e293b',
+                  borderWidth: 1,
+                  borderColor: notiFilter === 'UNREAD' ? '#38bdf8' : '#334155',
+                }}
+              >
+                <Text style={{ color: notiFilter === 'UNREAD' ? '#38bdf8' : '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                  অপঠিত ({unreadNotiCount})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <ScrollView contentContainerStyle={{ gap: 8 }}>
-              {notifications.length === 0 ? (
+              {filteredNotis.length === 0 ? (
                 <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', padding: 20 }}>
-                  কোনো নতুন নোটিফিকেশন নেই ✓
+                  {notiFilter === 'UNREAD' ? 'সব নোটিফিকেশন পড়া হয়ে গেছে ✓' : 'কোনো নোটিফিকেশন নেই ✓'}
                 </Text>
               ) : (
-                notifications.map((n) => (
+                filteredNotis.map((n) => (
                   <TouchableOpacity
                     key={n.id}
-                    onPress={async () => {
-                      await mobileApi.markNotificationRead(n.id);
-                      setNotifications((prev) =>
-                        prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x))
-                      );
-                    }}
+                    onPress={() => handleTapNotification(n)}
                     style={{
                       backgroundColor: n.is_read ? '#080d1a' : '#052e16',
-                      borderRadius: 12,
+                      borderRadius: 14,
                       padding: 11,
                       borderWidth: 1,
                       borderColor: n.is_read ? '#1e293b' : '#10b98166',
+                      flexDirection: 'row',
+                      alignItems: 'flex-start',
+                      gap: 10,
                     }}
                   >
-                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{n.title_bn}</Text>
-                    <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 2 }}>{n.body_bn}</Text>
-                    <Text style={{ color: '#64748b', fontSize: 9, marginTop: 4 }}>{n.created_at}</Text>
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: '#1e293b',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 16 }}>{getNotiEmoji(n.category)}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: n.is_read ? '700' : '900' }}>
+                        {n.title_bn}
+                      </Text>
+                      <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 2 }} numberOfLines={2}>
+                        {n.body_bn}
+                      </Text>
+                      <Text style={{ color: '#34d399', fontSize: 9, fontWeight: '700', marginTop: 4 }}>
+                        {n.created_at}
+                      </Text>
+                    </View>
+                    {!n.is_read && (
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#38bdf8', marginTop: 6 }} />
+                    )}
                   </TouchableOpacity>
                 ))
               )}
@@ -510,17 +893,27 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels */}
+      {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels + Messenger Badge */}
       <View style={styles.bottomBar}>
         {allowedTabs.map((tab) => {
           const active = safeActiveTab === tab.id;
+          const showTabBadge = tab.id === 'comms' && unreadMsgCount > 0;
           return (
             <TouchableOpacity
               key={tab.id}
               style={[styles.navBtn, active && styles.navBtnActive]}
               onPress={() => setActiveTab(tab.id)}
             >
-              <Text style={styles.navIcon}>{tab.icon}</Text>
+              <View style={{ position: 'relative' }}>
+                <Text style={styles.navIcon}>{tab.icon}</Text>
+                {showTabBadge && (
+                  <View style={styles.tabUnreadBadge}>
+                    <Text style={styles.fbBadgeText}>
+                      {unreadMsgCount > 9 ? '9+' : unreadMsgCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -571,6 +964,58 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   syncPillText: { color: '#34d399', fontSize: 10, fontWeight: '900' },
+  fbCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#10b98122',
+    borderWidth: 1,
+    borderColor: '#10b98155',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  fbBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: '#e11d48',
+    borderWidth: 1.5,
+    borderColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  tabUnreadBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#e11d48',
+    borderWidth: 1.5,
+    borderColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  fbBadgeText: { color: '#fff', fontSize: 9, fontWeight: '900' },
+  liveToastBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#052e16',
+    borderBottomWidth: 1,
+    borderBottomColor: '#10b98188',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  liveToastTitle: { color: '#fff', fontSize: 12, fontWeight: '900' },
+  liveToastBody: { color: '#a7f3d0', fontSize: 11, marginTop: 1 },
   offlineBar: {
     backgroundColor: '#1e1b4b',
     borderBottomWidth: 1,
