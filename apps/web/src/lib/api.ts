@@ -9,7 +9,8 @@ import {
   CaseStatus,
   ReactionType,
   TeamMessage,
-  CallLogEntry
+  CallLogEntry,
+  MobileAppConfig
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -259,5 +260,29 @@ export const api = {
       // fallback
     }
     return dbStore.addCallLog(data);
+  },
+
+  // 9. Role Permissions & Mobile App Remote Config
+  getAppConfig: (): Promise<MobileAppConfig> => {
+    return safeFetch('/app-config', () => dbStore.getAppConfig());
+  },
+
+  updateAppConfig: async (nextConfig: Partial<MobileAppConfig>): Promise<MobileAppConfig> => {
+    try {
+      const res = await fetch(`${API_BASE}/app-config`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextConfig),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        dbStore.updateAppConfig(json.data);
+        return json.data;
+      }
+    } catch (e) {
+      // fallback
+    }
+    return dbStore.updateAppConfig(nextConfig);
   }
 };

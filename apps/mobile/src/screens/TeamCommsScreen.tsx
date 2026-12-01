@@ -1,0 +1,594 @@
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  Modal,
+  Alert,
+  Linking,
+} from 'react-native';
+import { CadreUser, RolePermissions, TeamMessage } from '@kormi/shared-types';
+import { mobileApi, ROLE_RANK } from '../config/api';
+
+interface TeamCommsScreenProps {
+  currentUser: CadreUser;
+  permissions: RolePermissions;
+  cadres: CadreUser[];
+  onAddSubordinate: (cadre: CadreUser) => void;
+}
+
+export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
+  currentUser,
+  permissions,
+  cadres,
+  onAddSubordinate,
+}) => {
+  const [messages, setMessages] = useState<TeamMessage[]>([]);
+  const [selectedTarget, setSelectedTarget] = useState<'GROUP_ALL' | CadreUser>('GROUP_ALL');
+  const [draftText, setDraftText] = useState('');
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+
+  // Active Call Modal
+  const [callState, setCallState] = useState<{
+    type: 'DIRECT' | 'GROUP';
+    targets: CadreUser[];
+    connected: boolean;
+    seconds: number;
+    muted: boolean;
+  } | null>(null);
+
+  // Add Subordinate Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [subName, setSubName] = useState('');
+  const [subPhone, setSubPhone] = useState('');
+  const [subUnion, setSubUnion] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন');
+  const [subVillage, setSubVillage] = useState('');
+
+  const myRank = ROLE_RANK[currentUser.role] ?? 1;
+  const teamMembers = cadres.filter((c) => {
+    if (c.id === currentUser.id) return false;
+    if (c.supervisor_id === currentUser.id) return true;
+    if (!permissions.can_view_subordinates) {
+      // Field cadres can still message their direct supervisor
+      return c.id === currentUser.supervisor_id || (ROLE_RANK[c.role] ?? 1) >= myRank;
+    }
+    if (myRank >= 6) return true;
+    return (ROLE_RANK[c.role] ?? 1) <= myRank;
+  });
+
+  useEffect(() => {
+    mobileApi.getMessages().then((list) => setMessages(list));
+    if (!permissions.can_broadcast_team && teamMembers.length > 0) {
+      setSelectedTarget(teamMembers[0]);
+    }
+  }, [permissions.can_broadcast_team]);
+
+  useEffect(() => {
+    if (!callState) return;
+    const connectTimer = !callState.connected
+      ? setTimeout(() => setCallState((prev) => (prev ? { ...prev, connected: true } : null)), 1500)
+      : null;
+    const tick = setInterval(() => {
+      setCallState((prev) => (prev && prev.connected ? { ...prev, seconds: prev.seconds + 1 } : prev));
+    }, 1000);
+    return () => {
+      if (connectTimer) clearTimeout(connectTimer);
+      clearInterval(tick);
+    };
+  }, [callState?.connected]);
+
+  const activeTargetId = selectedTarget === 'GROUP_ALL' ? 'GROUP_ALL' : selectedTarget.id;
+  const visibleMessages = messages.filter((m) => {
+    if (activeTargetId === 'GROUP_ALL') return m.is_broadcast || m.receiver_id === 'GROUP_ALL';
+    return (
+      !m.is_broadcast &&
+      ((m.sender_id === currentUser.id && m.receiver_id === activeTargetId) ||
+        m.sender_id === activeTargetId)
+    );
+  });
+
+  const handleSend = async (isVoice = false) => {
+    if (!isVoice && !draftText.trim()) return;
+    if (activeTargetId === 'GROUP_ALL' && !permissions.can_broadcast_team) {
+      Alert.alert('অনুমতি নেই', 'অ্যাডমিন প্যানেল থেকে আপনার রোলের জন্য টিম ব্রডকাস্ট বন্ধ করা আছে।');
+      return;
+    }
+    if (activeTargetId !== 'GROUP_ALL' && !permissions.can_send_direct_message) {
+      Alert.alert('অনুমতি নেই', 'অ্যাডমিন প্যানেল থেকে সরাসরি মেসেজ বন্ধ করা আছে।');
+      return;
+    }
+
+    const created = await mobileApi.sendMessage({
+      sender_id: currentUser.id,
+      sender_name: currentUser.full_name,
+      sender_role: currentUser.designation_bn || currentUser.role,
+      receiver_id: activeTargetId,
+      receiver_name:
+        selectedTarget === 'GROUP_ALL'
+          ? `সকল অধীনস্থ (${teamMembers.length} জন)`
+          : selectedTarget.full_name,
+      is_broadcast: activeTargetId === 'GROUP_ALL',
+      text: isVoice ? '🎙️ ভয়েস নির্দেশনা (০০:০৮ সে.)' : draftText.trim(),
+      audio_data_url: isVoice ? 'simulated-voice' : undefined,
+      audio_duration_sec: isVoice ? 8 : undefined,
+      read_count: activeTargetId === 'GROUP_ALL' ? teamMembers.length : 1,
+    });
+    setMessages((prev) => [...prev, created]);
+    setDraftText('');
+  };
+
+  const handleVoiceNotePress = () => {
+    if (!isRecordingVoice) {
+      setIsRecordingVoice(true);
+      setTimeout(() => {
+        setIsRecordingVoice(false);
+        handleSend(true);
+      }, 2200);
+    }
+  };
+
+  const startCall = (targets: CadreUser[], type: 'DIRECT' | 'GROUP') => {
+    if (!permissions.can_voice_call) {
+      Alert.alert('অনুমতি নেই', 'অ্যাডমিন ড্যাশবোর্ড থেকে আপনার রোলের জন্য অ্যাপ ভয়েস কল বন্ধ রাখা হয়েছে।');
+      return;
+    }
+    if (targets.length === 0) return;
+    setCallState({ type, targets, connected: false, seconds: 0, muted: false });
+  };
+
+  const endCall = async () => {
+    if (!callState) return;
+    await mobileApi.logCall({
+      caller_id: currentUser.id,
+      caller_name: currentUser.full_name,
+      target_ids: callState.targets.map((t) => t.id),
+      target_names: callState.targets.map((t) => t.full_name),
+      call_type: callState.type === 'GROUP' ? 'GROUP_CONFERENCE' : 'DIRECT_VOICE',
+      duration_seconds: callState.seconds,
+      status: callState.connected ? 'COMPLETED' : 'MISSED',
+      started_at: 'এইমাত্র',
+    });
+    setCallState(null);
+  };
+
+  const handleAddMember = () => {
+    if (!subName.trim() || !subPhone.trim()) {
+      Alert.alert('তথ্য দিন', 'কর্মীর নাম ও মোবাইল নম্বর আবশ্যক।');
+      return;
+    }
+    const created: CadreUser = {
+      id: `user-sub-${Date.now()}`,
+      full_name: subName.trim(),
+      phone: subPhone.trim(),
+      role: 'CADRE_VILLAGE',
+      designation_bn: 'গ্রাম সক্রিয় কর্মী',
+      unit_id: currentUser.unit_id,
+      unit_name_bn: `${subVillage ? subVillage + ', ' : ''}${subUnion}`,
+      division_name_bn: currentUser.division_name_bn || 'ঢাকা',
+      district_name_bn: currentUser.district_name_bn || 'ঢাকা',
+      upazila_name_bn: currentUser.upazila_name_bn || 'সাভার',
+      union_name_bn: subUnion.trim(),
+      village_name_bn: subVillage.trim(),
+      supervisor_id: currentUser.id,
+      is_verified: true,
+      is_active: true,
+      loyalty_points: 150,
+    };
+    onAddSubordinate(created);
+    setSubName('');
+    setSubPhone('');
+    setSubVillage('');
+    setShowAddModal(false);
+    Alert.alert('সফল', `${created.full_name} আপনার অধীনস্থ টিমে যুক্ত হয়েছেন!`);
+  };
+
+  const fmt = (sec: number) =>
+    `${Math.floor(sec / 60)
+      .toString()
+      .padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}`;
+
+  return (
+    <View style={styles.container}>
+      {/* Top Action Header */}
+      <View style={styles.headerCard}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>
+            {permissions.can_view_subordinates
+              ? `আমার অধীনস্থ টিম (${teamMembers.length} জন)`
+              : 'নেতৃত্বের সাথে যোগাযোগ'}
+          </Text>
+          <Text style={styles.headerSub}>সরাসরি মেসেজ, ভয়েস নোট ও কল</Text>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {permissions.can_voice_call && permissions.can_view_subordinates && (
+            <TouchableOpacity
+              style={styles.groupCallBtn}
+              onPress={() => startCall(teamMembers.slice(0, 6), 'GROUP')}
+            >
+              <Text style={styles.groupCallBtnText}>📞 গ্রুপ কল</Text>
+            </TouchableOpacity>
+          )}
+          {permissions.can_view_subordinates && (
+            <TouchableOpacity style={styles.addBtn} onPress={() => setShowAddModal(true)}>
+              <Text style={styles.addBtnText}>+ কর্মী</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      {/* Horizontal Contact & Broadcast Selector */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.contactStrip}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
+      >
+        {permissions.can_broadcast_team && (
+          <TouchableOpacity
+            style={[
+              styles.contactPill,
+              selectedTarget === 'GROUP_ALL' && styles.contactPillActive,
+            ]}
+            onPress={() => setSelectedTarget('GROUP_ALL')}
+          >
+            <Text style={styles.contactPillName}>📢 টিম ব্রডকাস্ট</Text>
+            <Text style={styles.contactPillSub}>সবাই ({teamMembers.length})</Text>
+          </TouchableOpacity>
+        )}
+
+        {teamMembers.map((member) => {
+          const isSel = selectedTarget !== 'GROUP_ALL' && selectedTarget.id === member.id;
+          return (
+            <TouchableOpacity
+              key={member.id}
+              style={[styles.contactPill, isSel && styles.contactPillActive]}
+              onPress={() => setSelectedTarget(member)}
+            >
+              <Text style={styles.contactPillName} numberOfLines={1}>
+                🟢 {member.full_name}
+              </Text>
+              <Text style={styles.contactPillSub} numberOfLines={1}>
+                {member.village_name_bn || member.union_name_bn || member.designation_bn}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Active Target Bar with Call Buttons */}
+      {selectedTarget !== 'GROUP_ALL' && (
+        <View style={styles.activeBar}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.activeName}>{selectedTarget.full_name}</Text>
+            <Text style={styles.activeSub}>
+              {selectedTarget.designation_bn} • {selectedTarget.phone}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {permissions.can_voice_call && (
+              <TouchableOpacity
+                style={styles.callNowBtn}
+                onPress={() => startCall([selectedTarget], 'DIRECT')}
+              >
+                <Text style={styles.callNowText}>🎙️ অ্যাপ কল</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.simCallBtn}
+              onPress={() => Linking.openURL(`tel:${selectedTarget.phone}`)}
+            >
+              <Text style={styles.simCallText}>📞 সিম কল</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Messages List */}
+      <ScrollView style={styles.chatArea} contentContainerStyle={{ padding: 14, gap: 10 }}>
+        {visibleMessages.length === 0 ? (
+          <View style={styles.emptyChat}>
+            <Text style={styles.emptyChatText}>
+              কোনো মেসেজ নেই — নিচে লিখে অথবা 🎙️ বাটনে চাপ দিয়ে ভয়েস নির্দেশনা পাঠান।
+            </Text>
+          </View>
+        ) : (
+          visibleMessages.map((msg) => {
+            const mine = msg.sender_id === currentUser.id;
+            return (
+              <View
+                key={msg.id}
+                style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}
+              >
+                <Text style={styles.bubbleSender}>{msg.sender_name}</Text>
+                <Text style={styles.bubbleText}>{msg.text}</Text>
+                <Text style={styles.bubbleMeta}>
+                  {msg.created_at} {mine ? '✓✓' : ''}
+                </Text>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+
+      {/* Composer */}
+      <View style={styles.composer}>
+        <TouchableOpacity
+          style={[styles.micBtn, isRecordingVoice && styles.micBtnRecording]}
+          onPress={handleVoiceNotePress}
+        >
+          <Text style={{ color: '#fff', fontSize: 16 }}>
+            {isRecordingVoice ? '⏹' : '🎙️'}
+          </Text>
+        </TouchableOpacity>
+        <TextInput
+          style={styles.composerInput}
+          placeholder={
+            selectedTarget === 'GROUP_ALL'
+              ? 'সকল অধীনস্থকে নির্দেশনা লিখুন...'
+              : `${selectedTarget.full_name}-কে মেসেজ লিখুন...`
+          }
+          placeholderTextColor="#64748b"
+          value={draftText}
+          onChangeText={setDraftText}
+        />
+        <TouchableOpacity style={styles.sendBtn} onPress={() => handleSend(false)}>
+          <Text style={styles.sendBtnText}>পাঠান</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* LIVE CALL MODAL */}
+      <Modal visible={callState !== null} transparent animationType="fade">
+        <View style={styles.callOverlay}>
+          <View style={styles.callBox}>
+            <Text style={styles.callBadge}>
+              {callState?.type === 'GROUP'
+                ? `🔊 টিম কনফারেন্স কল (${callState.targets.length} জন)`
+                : '🔊 এনক্রিপ্টেড ভয়েস কল'}
+            </Text>
+            <Text style={styles.callName}>
+              {callState?.type === 'GROUP'
+                ? 'অধীনস্থ নেতাকর্মী কনফারেন্স'
+                : callState?.targets[0]?.full_name}
+            </Text>
+            <Text style={styles.callTimer}>
+              {callState?.connected ? `সংযুক্ত • ${fmt(callState.seconds)}` : 'রিং হচ্ছে...'}
+            </Text>
+
+            <View style={styles.callParticipants}>
+              {callState?.targets.map((p) => (
+                <View key={p.id} style={styles.callChip}>
+                  <Text style={styles.callChipText}>🟢 {p.full_name}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.callControls}>
+              <TouchableOpacity
+                style={[styles.ctrlBtn, callState?.muted && { backgroundColor: '#d97706' }]}
+                onPress={() =>
+                  setCallState((prev) => (prev ? { ...prev, muted: !prev.muted } : null))
+                }
+              >
+                <Text style={styles.ctrlBtnText}>
+                  {callState?.muted ? '🔇 মিউট' : '🎙️ মাইক'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.hangupBtn} onPress={endCall}>
+                <Text style={styles.hangupText}>কল কাটুন</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ADD SUBORDINATE MODAL */}
+      <Modal visible={showAddModal} transparent animationType="slide">
+        <View style={styles.callOverlay}>
+          <View style={styles.callBox}>
+            <Text style={[styles.callName, { fontSize: 16, marginBottom: 10 }]}>
+              আমার অধীনে নতুন কর্মী যুক্ত করুন
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              placeholder="কর্মীর নাম *"
+              placeholderTextColor="#64748b"
+              value={subName}
+              onChangeText={setSubName}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="মোবাইল নম্বর (017...) *"
+              placeholderTextColor="#64748b"
+              keyboardType="phone-pad"
+              value={subPhone}
+              onChangeText={setSubPhone}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="ইউনিয়ন / ওয়ার্ড"
+              placeholderTextColor="#64748b"
+              value={subUnion}
+              onChangeText={setSubUnion}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="গ্রামের নাম"
+              placeholderTextColor="#64748b"
+              value={subVillage}
+              onChangeText={setSubVillage}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <TouchableOpacity
+                style={[styles.ctrlBtn, { flex: 1 }]}
+                onPress={() => setShowAddModal(false)}
+              >
+                <Text style={styles.ctrlBtnText}>বাতিল</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.sendBtn, { flex: 1, paddingVertical: 12 }]}
+                onPress={handleAddMember}
+              >
+                <Text style={styles.sendBtnText}>যুক্ত করুন</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#080d1a' },
+  headerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: '#0f172a',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+  },
+  headerTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  headerSub: { color: '#94a3b8', fontSize: 11 },
+  groupCallBtn: {
+    backgroundColor: '#10b981',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  groupCallBtnText: { color: '#03150e', fontWeight: '900', fontSize: 11 },
+  addBtn: {
+    backgroundColor: '#0e7490',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  addBtnText: { color: '#fff', fontWeight: '800', fontSize: 11 },
+  contactStrip: { maxHeight: 68, paddingVertical: 8, backgroundColor: '#0b1224' },
+  contactPill: {
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    maxWidth: 150,
+    justifyContent: 'center',
+  },
+  contactPillActive: { borderColor: '#10b981', backgroundColor: '#10b98122' },
+  contactPillName: { color: '#f8fafc', fontSize: 11, fontWeight: '800' },
+  contactPillSub: { color: '#94a3b8', fontSize: 9, marginTop: 1 },
+  activeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#0f172a',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#1e293b',
+  },
+  activeName: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  activeSub: { color: '#94a3b8', fontSize: 10 },
+  callNowBtn: { backgroundColor: '#10b981', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  callNowText: { color: '#03150e', fontWeight: '900', fontSize: 11 },
+  simCallBtn: { backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
+  simCallText: { color: '#38bdf8', fontWeight: '800', fontSize: 11 },
+  chatArea: { flex: 1 },
+  emptyChat: { padding: 30, alignItems: 'center' },
+  emptyChatText: { color: '#64748b', fontSize: 12, textAlign: 'center', lineHeight: 18 },
+  bubble: { maxWidth: '82%', padding: 12, borderRadius: 16 },
+  bubbleMine: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#064e3b',
+    borderWidth: 1,
+    borderColor: '#10b98155',
+  },
+  bubbleOther: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+  },
+  bubbleSender: { color: '#34d399', fontSize: 10, fontWeight: '800', marginBottom: 3 },
+  bubbleText: { color: '#f8fafc', fontSize: 13, lineHeight: 18 },
+  bubbleMeta: { color: '#94a3b8', fontSize: 9, textAlign: 'right', marginTop: 4 },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    gap: 8,
+    backgroundColor: '#0f172a',
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+  },
+  micBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#1e293b',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtnRecording: { backgroundColor: '#e11d48' },
+  composerInput: {
+    flex: 1,
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    color: '#fff',
+    fontSize: 13,
+  },
+  sendBtn: {
+    backgroundColor: '#10b981',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  sendBtnText: { color: '#03150e', fontWeight: '900', fontSize: 12 },
+  callOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  callBox: {
+    backgroundColor: '#0f172a',
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: '#10b98155',
+  },
+  callBadge: { color: '#34d399', fontSize: 12, fontWeight: '800', textAlign: 'center' },
+  callName: { color: '#fff', fontSize: 18, fontWeight: '900', textAlign: 'center', marginTop: 6 },
+  callTimer: { color: '#fbbf24', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 4 },
+  callParticipants: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginVertical: 16 },
+  callChip: { backgroundColor: '#080d1a', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#1e293b' },
+  callChipText: { color: '#e2e8f0', fontSize: 11, fontWeight: '700' },
+  callControls: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  ctrlBtn: { flex: 1, backgroundColor: '#1e293b', paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
+  ctrlBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  hangupBtn: { flex: 1, backgroundColor: '#e11d48', paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
+  hangupText: { color: '#fff', fontWeight: '900', fontSize: 13 },
+  modalInput: {
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: '#fff',
+    fontSize: 13,
+    marginBottom: 8,
+  },
+});

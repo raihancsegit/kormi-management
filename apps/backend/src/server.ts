@@ -421,6 +421,100 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { success: true, data: created });
     }
 
+    // 21. Mobile App Remote Config & Role Permissions (Controlled from Web Admin)
+    if (pathname === '/api/app-config' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getAppConfig()
+      });
+    }
+
+    if (pathname === '/api/app-config' && (method === 'PUT' || method === 'POST' || method === 'PATCH')) {
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateAppConfig(body);
+      return sendJson(res, 200, {
+        success: true,
+        message: 'রোল পারমিশন এবং মোবাইল অ্যাপ সেটিংস সফলভাবে আপডেট হয়েছে।',
+        data: updated
+      });
+    }
+
+    // 22. Social Media Login (Google & Facebook) for Mobile App
+    if (pathname === '/api/auth/social' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const provider: 'google' | 'facebook' = body.provider === 'facebook' ? 'facebook' : 'google';
+      const config = dbStore.getAppConfig();
+
+      if (provider === 'google' && !config.allow_google_login) {
+        return sendJson(res, 403, {
+          success: false,
+          error: 'অ্যাডমিন প্যানেল থেকে বর্তমানে Google লগইন সাময়িকভাবে বন্ধ রাখা হয়েছে।'
+        });
+      }
+      if (provider === 'facebook' && !config.allow_facebook_login) {
+        return sendJson(res, 403, {
+          success: false,
+          error: 'অ্যাডমিন প্যানেল থেকে বর্তমানে Facebook লগইন সাময়িকভাবে বন্ধ রাখা হয়েছে।'
+        });
+      }
+
+      const email = (body.email || '').trim().toLowerCase();
+      const existing = dbStore.getUsers().find(
+        (u) => (email && u.email?.toLowerCase() === email) || (body.phone && u.phone === body.phone)
+      );
+
+      if (existing) {
+        return sendJson(res, 200, {
+          success: true,
+          message: `${provider === 'google' ? 'Google' : 'Facebook'} একাউন্টে লগইন সফল হয়েছে।`,
+          data: {
+            user: existing,
+            token: `social-${provider}-${existing.id}-${Date.now()}`,
+            permissions: config.role_permissions[existing.role]
+          }
+        });
+      }
+
+      const randomDigits = Math.floor(10000 + Math.random() * 90000);
+      const newSocialCadre: any = {
+        id: `user-${provider}-${Date.now()}`,
+        full_name: body.full_name || (provider === 'google' ? 'মো. রাকিবুল ইসলাম (Google)' : 'মো. তানভীর আহমেদ (Facebook)'),
+        phone: body.phone || `017${Math.floor(10000000 + Math.random() * 89999999)}`,
+        email: email || `cadre.${randomDigits}@${provider === 'google' ? 'gmail.com' : 'facebook.com'}`,
+        nid_number: `1996${randomDigits}0001`,
+        blood_group: 'O+',
+        role: body.role || 'CADRE_VILLAGE',
+        designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
+        unit_id: 'uni-savar-union',
+        unit_name_bn: body.unit_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+        division_name_bn: body.division_name_bn || 'ঢাকা',
+        district_name_bn: body.district_name_bn || 'ঢাকা',
+        upazila_name_bn: body.upazila_name_bn || 'সাভার',
+        union_name_bn: body.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
+        village_name_bn: body.village_name_bn || 'পূর্বপাড়া',
+        supervisor_id: 'user-005',
+        auth_provider: provider,
+        avatar_url: body.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+        is_verified: !config.require_admin_approval_for_new_users,
+        is_active: true,
+        loyalty_points: 150,
+        qr_code_token: `QR-KS-${randomDigits}-${provider.toUpperCase()}`,
+        joined_at: new Date().toISOString().split('T')[0]
+      };
+
+      dbStore.users.unshift(newSocialCadre);
+
+      return sendJson(res, 201, {
+        success: true,
+        message: `${provider === 'google' ? 'Google' : 'Facebook'} দিয়ে নতুন কর্মী প্রোফাইল তৈরি ও লগইন সফল হয়েছে।`,
+        data: {
+          user: newSocialCadre,
+          token: `social-${provider}-${newSocialCadre.id}-${Date.now()}`,
+          permissions: config.role_permissions[newSocialCadre.role as keyof typeof config.role_permissions]
+        }
+      });
+    }
+
     // Fallthrough 404
     return sendJson(res, 404, {
       success: false,

@@ -21,6 +21,7 @@ import { PublicMediaShield } from '@/components/PublicMediaShield';
 import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
+import { RolePermissionManager } from '@/components/RolePermissionManager';
 import { SystemSettings } from '@/components/SystemSettings';
 import { supabaseInsertCadre, supabaseInsertDossier } from '@/lib/supabase';
 import { Shield } from 'lucide-react';
@@ -302,6 +303,8 @@ function DashboardInner() {
           {activeTab === 'legal' && (
             <LegalDefenseCell currentUser={user} />
           )}
+
+          {activeTab === 'permissions' && <RolePermissionManager />}
 
           {activeTab === 'settings' && <SystemSettings />}
         </main>

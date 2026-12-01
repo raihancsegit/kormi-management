@@ -1,8 +1,9 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { CadreUser } from '@kormi/shared-types';
-import { dbStore } from '@kormi/database';
+import { CadreUser, MobileAppConfig } from '@kormi/shared-types';
+import { dbStore, DEFAULT_MOBILE_APP_CONFIG } from '@kormi/database';
+import { api } from '@/lib/api';
 import {
   getSupabaseClient,
   getSupabaseCredentials,
@@ -76,6 +77,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const isRoleAllowedOnWebAdmin = async (role: CadreUser['role']): Promise<boolean> => {
+    try {
+      const cfg: MobileAppConfig = await api.getAppConfig();
+      if (cfg?.role_permissions?.[role]) {
+        return Boolean(cfg.role_permissions[role].can_access_web_admin);
+      }
+    } catch {
+      // fallback to localStorage or default
+    }
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('kormi_mobile_app_config_v1');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved) as MobileAppConfig;
+          if (parsed?.role_permissions?.[role]) {
+            return Boolean(parsed.role_permissions[role].can_access_web_admin);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return Boolean(DEFAULT_MOBILE_APP_CONFIG.role_permissions[role]?.can_access_web_admin);
+  };
+
   const saveSession = (cadre: CadreUser) => {
     setUser(cadre);
     setAuthError(null);
@@ -104,6 +130,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           if (!error && data && data.length > 0) {
             const matchedUser = data[0] as CadreUser;
+            const allowed = await isRoleAllowedOnWebAdmin(matchedUser.role);
+            if (!allowed) {
+              setAuthError(
+                'ওয়েব ড্যাশবোর্ড শুধুমাত্র অ্যাডমিনিস্ট্রেশনের (কেন্দ্রীয়, বিভাগ, জেলা ও উপজেলা) জন্য সংরক্ষিত। কর্মী ও ইউনিয়ন নেতারা অনুগ্রহ করে কর্মীশক্তি মোবাইল অ্যাপ (Google / Facebook / ফোন লগইন) ব্যবহার করুন।'
+              );
+              setIsLoading(false);
+              return false;
+            }
             saveSession(matchedUser);
             setIsLoading(false);
             return true;
@@ -123,6 +157,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
 
       if (localUser) {
+        const allowed = await isRoleAllowedOnWebAdmin(localUser.role);
+        if (!allowed) {
+          setAuthError(
+            'ওয়েব ড্যাশবোর্ড শুধুমাত্র অ্যাডমিনিস্ট্রেশনের (কেন্দ্রীয়, বিভাগ, জেলা ও উপজেলা) জন্য সংরক্ষিত। কর্মী ও ইউনিয়ন নেতারা অনুগ্রহ করে কর্মীশক্তি মোবাইল অ্যাপ (Google / Facebook / ফোন লগইন) ব্যবহার করুন।'
+          );
+          setIsLoading(false);
+          return false;
+        }
         saveSession(localUser);
         setIsLoading(false);
         return true;
@@ -161,25 +203,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let matched = localUsers.find((u) => u.phone === cleanPhone);
 
     if (!matched) {
-      // Auto-register as field cadre if valid phone
-      matched = {
-        id: `user-${Date.now()}`,
-        full_name: 'নতুন মাঠ সংগঠক',
-        phone: cleanPhone,
-        role: 'CADRE_VILLAGE',
-        designation_bn: 'তৃণমূল মাঠ কর্মী',
-        unit_id: 'div-dhaka',
-        unit_name_bn: 'ঢাকা ইউনিট',
-        division_name_bn: 'ঢাকা',
-        district_name_bn: 'ঢাকা',
-        blood_group: 'O+',
-        is_verified: true,
-        is_active: true,
-        loyalty_points: 150,
-        qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
-        joined_at: new Date().toISOString().split('T')[0]
-      };
-      dbStore.users.unshift(matched);
+      setAuthError(
+        'এই নম্বরে কোনো অনুমোদিত ওয়েব অ্যাডমিন আইডি পাওয়া যায়নি। মাঠ কর্মী ও সাধারণ নেতারা কর্মীশক্তি মোবাইল অ্যাপে লগইন করুন।'
+      );
+      setIsLoading(false);
+      return false;
+    }
+
+    const allowed = await isRoleAllowedOnWebAdmin(matched.role);
+    if (!allowed) {
+      setAuthError(
+        'ওয়েব ড্যাশবোর্ড শুধুমাত্র অ্যাডমিনিস্ট্রেশনের জন্য সংরক্ষিত। আপনি কর্মীশক্তি মোবাইল অ্যাপ ব্যবহার করুন।'
+      );
+      setIsLoading(false);
+      return false;
     }
 
     saveSession(matched);

@@ -15,7 +15,8 @@ import {
   Vote,
   FileText,
   Scale,
-  PhoneCall
+  PhoneCall,
+  Sliders
 } from 'lucide-react';
 import { CadreUser } from '@kormi/shared-types';
 
@@ -31,6 +32,7 @@ export type WebTabType =
   | 'tally'
   | 'voters'
   | 'legal'
+  | 'permissions'
   | 'settings';
 
 interface SidebarProps {
@@ -87,7 +89,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Scale,
       color: 'text-rose-400'
     },
-    { id: 'settings', label: '১২. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
+    {
+      id: 'permissions',
+      label: '১২. রোল ও অ্যাপ পারমিশন',
+      icon: Sliders,
+      badge: 'অ্যাপ',
+      color: 'text-purple-400'
+    },
+    { id: 'settings', label: '১৩. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
   ];
 
   const getClearanceLevel = () => {
@@ -153,7 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {item.badge !== undefined && (
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                      item.id === 'tally' || item.id === 'teamcomms'
+                      item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions'
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                     }`}

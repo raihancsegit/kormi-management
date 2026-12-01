@@ -51,6 +51,7 @@ export interface CadreUser {
   union_name_bn?: string;
   village_name_bn?: string;
   supervisor_id?: string;
+  auth_provider?: 'phone' | 'google' | 'facebook';
   is_verified: boolean;
   is_active: boolean;
   loyalty_points: number;
@@ -235,4 +236,34 @@ export interface CallLogEntry {
   duration_seconds: number;
   status: 'COMPLETED' | 'MISSED' | 'ACTIVE';
   started_at: string;
+}
+
+// 9. Dynamic Role Permissions & Mobile App Remote Control (Managed by Web Admin)
+export interface RolePermissions {
+  can_post_feed: boolean;
+  can_submit_field_report: boolean;
+  can_submit_complaint: boolean;
+  can_view_subordinates: boolean;
+  can_send_direct_message: boolean;
+  can_broadcast_team: boolean;
+  can_voice_call: boolean;
+  can_walkie_talkie: boolean;
+  can_submit_e10_tally: boolean;
+  can_generate_voter_slip: boolean;
+  can_access_legal_cell: boolean;
+  can_review_dossiers: boolean;
+  can_access_web_admin: boolean;
+}
+
+export interface MobileAppConfig {
+  allow_google_login: boolean;
+  allow_facebook_login: boolean;
+  allow_phone_otp_login: boolean;
+  allow_self_registration: boolean;
+  allow_anonymous_complaints: boolean;
+  require_admin_approval_for_new_users: boolean;
+  maintenance_mode: boolean;
+  app_announcement_bn: string;
+  role_permissions: Record<UserRole, RolePermissions>;
+  updated_at?: string;
 }

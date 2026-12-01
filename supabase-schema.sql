@@ -273,4 +273,23 @@ BEGIN
     CREATE POLICY "Public insert team_messages" ON public.team_messages FOR INSERT WITH CHECK (true);
 END $$;
 
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS auth_provider TEXT DEFAULT 'phone';
+
+CREATE TABLE IF NOT EXISTS public.app_config (
+    id TEXT PRIMARY KEY DEFAULT 'default',
+    config JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.app_config ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Public read app_config" ON public.app_config;
+    CREATE POLICY "Public read app_config" ON public.app_config FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public write app_config" ON public.app_config;
+    CREATE POLICY "Public write app_config" ON public.app_config FOR ALL USING (true) WITH CHECK (true);
+END $$;
+
 -- Master Schema Complete

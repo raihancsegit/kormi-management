@@ -2,7 +2,8 @@
   "expo": {
     "name": "কর্মী শক্তি ওএস",
     "slug": "kormi-management",
-    "version": "1.0.0",
+    "scheme": "kormishakti",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#080d1a",

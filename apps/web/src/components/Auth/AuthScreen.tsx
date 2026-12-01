@@ -183,12 +183,12 @@ export const AuthScreen: React.FC = () => {
                 <h1 className="text-xl font-black text-white tracking-tight">
                   কর্মীশক্তি ওএস
                 </h1>
-                <span className="text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                  v3.0 SECURE
+                <span className="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                  ADMIN PORTAL ONLY
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                জাতীয় হাই-কমান্ড ও সাংগঠনিক ইন্টেলিজেন্স প্ল্যাটফর্ম
+                শুধুমাত্র অ্যাডমিনিস্ট্রেশন ও হাই-কমান্ড কন্ট্রোল প্যানেল
               </p>
             </div>
           </div>
@@ -434,17 +434,20 @@ export const AuthScreen: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => quickLoginAs('user-006')}
+                  onClick={() => quickLoginAs('user-004')}
                   className="p-2.5 bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-purple-500/40 rounded-xl text-left transition-all group"
                 >
                   <div className="text-[11px] font-bold text-white group-hover:text-purple-400 transition-colors flex items-center justify-between">
-                    <span>আব্দুর রহমান নোমান</span>
+                    <span>মাহমুদুল হক শাকিল</span>
                     <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1.5 py-0.2 rounded font-mono">
-                      মাঠ
+                      উপজেলা
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-400">তৃণমূল মাঠ কর্মী • মিরপুর</div>
+                  <div className="text-[10px] text-slate-400">সাভার উপজেলা অ্যাডমিন</div>
                 </button>
+              </div>
+              <div className="mt-3 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 text-center">
+                📱 মাঠ কর্মী, পাতা প্রমুখ ও ইউনিয়ন নেতারা <strong>কর্মীশক্তি মোবাইল অ্যাপে</strong> Google, Facebook বা OTP দিয়ে লগইন করবেন
               </div>
             </div>
           </div>

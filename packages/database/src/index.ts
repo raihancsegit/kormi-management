@@ -10,7 +10,8 @@ import {
   GeoUnit,
   ReactionType,
   TeamMessage,
-  CallLogEntry
+  CallLogEntry,
+  MobileAppConfig
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -20,7 +21,8 @@ import {
   SEED_DOSSIERS,
   SEED_FIELD_TASKS,
   SEED_TEAM_MESSAGES,
-  SEED_CALL_LOGS
+  SEED_CALL_LOGS,
+  DEFAULT_MOBILE_APP_CONFIG
 } from './seed-data';
 
 export class KormiDatabaseStore {
@@ -37,6 +39,7 @@ export class KormiDatabaseStore {
   public fieldTasks: FieldTaskReport[] = [...SEED_FIELD_TASKS];
   public teamMessages: TeamMessage[] = [...SEED_TEAM_MESSAGES];
   public callLogs: CallLogEntry[] = [...SEED_CALL_LOGS];
+  public appConfig: MobileAppConfig = JSON.parse(JSON.stringify(DEFAULT_MOBILE_APP_CONFIG));
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -199,6 +202,23 @@ export class KormiDatabaseStore {
     };
     this.callLogs.unshift(created);
     return created;
+  }
+
+  // Mobile App Remote Config & Role Permissions
+  public getAppConfig(): MobileAppConfig {
+    return this.appConfig;
+  }
+
+  public updateAppConfig(nextConfig: Partial<MobileAppConfig>): MobileAppConfig {
+    this.appConfig = {
+      ...this.appConfig,
+      ...nextConfig,
+      role_permissions: nextConfig.role_permissions
+        ? { ...this.appConfig.role_permissions, ...nextConfig.role_permissions }
+        : this.appConfig.role_permissions,
+      updated_at: new Date().toISOString()
+    };
+    return this.appConfig;
   }
 
   // KPIs
