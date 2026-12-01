@@ -19,7 +19,14 @@ import {
   VoterSurveyEntry,
   PointActivityEntry,
   PointActionType,
-  PaginatedResult
+  PaginatedResult,
+  PartyWing,
+  DailyMissionItem,
+  FactCheckItem,
+  LearningModuleItem,
+  WelfareCaseItem,
+  BoothVoterFamily,
+  AppNotificationItem
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -37,7 +44,13 @@ import {
   SEED_POSTER_TEMPLATES,
   SEED_VOTER_SURVEYS,
   SEED_POINT_ACTIVITIES,
-  POINT_REWARDS
+  POINT_REWARDS,
+  SEED_DAILY_MISSIONS,
+  SEED_FACT_CHECKS,
+  SEED_LEARNING_MODULES,
+  SEED_WELFARE_CASES,
+  SEED_BOOTH_FAMILIES,
+  SEED_NOTIFICATIONS
 } from './seed-data';
 
 export function paginateArray<T>(items: T[], page = 1, limit = 15): PaginatedResult<T> {
@@ -76,6 +89,13 @@ export class KormiDatabaseStore {
   public posterTemplates: PosterTemplate[] = [...SEED_POSTER_TEMPLATES];
   public voterSurveys: VoterSurveyEntry[] = [...SEED_VOTER_SURVEYS];
   public pointActivities: PointActivityEntry[] = [...SEED_POINT_ACTIVITIES];
+  public dailyMissions: DailyMissionItem[] = [...SEED_DAILY_MISSIONS];
+  public factChecks: FactCheckItem[] = [...SEED_FACT_CHECKS];
+  public learningModules: LearningModuleItem[] = [...SEED_LEARNING_MODULES];
+  public welfareCases: WelfareCaseItem[] = [...SEED_WELFARE_CASES];
+  public boothFamilies: BoothVoterFamily[] = [...SEED_BOOTH_FAMILIES];
+  public notifications: AppNotificationItem[] = [...SEED_NOTIFICATIONS];
+  public pushTokens: Record<string, string> = {};
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -140,6 +160,7 @@ export class KormiDatabaseStore {
       designation_bn?: string;
       bio_bn?: string;
       avatar_url?: string;
+      wing?: PartyWing;
       division_name_bn?: string;
       district_name_bn?: string;
       upazila_name_bn?: string;
@@ -174,6 +195,7 @@ export class KormiDatabaseStore {
       designation_bn: updates.designation_bn !== undefined ? updates.designation_bn.trim() : prev.designation_bn,
       bio_bn: updates.bio_bn !== undefined ? updates.bio_bn.trim() : prev.bio_bn,
       avatar_url: updates.avatar_url !== undefined ? updates.avatar_url : prev.avatar_url,
+      wing: updates.wing !== undefined ? updates.wing : prev.wing,
       division_name_bn: nextDiv,
       district_name_bn: nextDist,
       upazila_name_bn: nextUpz,
@@ -581,6 +603,186 @@ export class KormiDatabaseStore {
   // KPIs
   public getKPIs(): DashboardKPIs {
     return this.kpis;
+  }
+
+  // =========================================================================
+  // v2.0 MODULES: MISSIONS, FACT-CHECK, LEARNING, WELFARE, BOOTH, NOTIFICATIONS
+  // =========================================================================
+  public getDailyMissions(): DailyMissionItem[] {
+    return this.dailyMissions;
+  }
+
+  public createDailyMission(
+    data: Omit<DailyMissionItem, 'id' | 'completed_by_ids' | 'status' | 'created_at'>
+  ): DailyMissionItem {
+    const item: DailyMissionItem = {
+      ...data,
+      id: `msn-${Date.now()}`,
+      completed_by_ids: [],
+      status: 'ACTIVE',
+      created_at: 'এইমাত্র'
+    };
+    this.dailyMissions.unshift(item);
+    this.addNotification({
+      target_user_id: 'ALL',
+      title_bn: `🎯 নতুন দৈনিক মিশন (+${item.points_reward} পয়েন্ট)`,
+      body_bn: item.title_bn,
+      category: 'MISSION'
+    });
+    return item;
+  }
+
+  public completeDailyMission(
+    missionId: string,
+    cadreId: string,
+    cadreName?: string,
+    proofNote?: string
+  ): DailyMissionItem | null {
+    const m = this.dailyMissions.find((x) => x.id === missionId);
+    if (!m) return null;
+    if (!m.completed_by_ids.includes(cadreId)) {
+      m.completed_by_ids.push(cadreId);
+      this.awardPoints({
+        cadre_id: cadreId,
+        cadre_name: cadreName,
+        action_type: 'DAILY_MISSION',
+        points: m.points_reward,
+        title_bn: 'দৈনিক দলীয় মিশন সম্পন্ন',
+        description_bn: `${m.title_bn}${proofNote ? ` (${proofNote})` : ''}`,
+        reference_id: m.id,
+        verified_by: 'মিশন সিস্টেম'
+      });
+    }
+    return m;
+  }
+
+  public getFactChecks(): FactCheckItem[] {
+    return this.factChecks;
+  }
+
+  public addFactCheck(data: Omit<FactCheckItem, 'id' | 'share_count' | 'created_at'>): FactCheckItem {
+    const item: FactCheckItem = {
+      ...data,
+      id: `fc-${Date.now()}`,
+      share_count: 0,
+      created_at: 'এইমাত্র'
+    };
+    this.factChecks.unshift(item);
+    this.addNotification({
+      target_user_id: 'ALL',
+      title_bn: '🔍 নতুন গুজব যাচাই (সত্যের জবাব)',
+      body_bn: item.rumor_claim_bn.slice(0, 90),
+      category: 'FACT_CHECK'
+    });
+    return item;
+  }
+
+  public recordFactCheckShare(id: string, cadreId?: string, cadreName?: string): FactCheckItem | null {
+    const fc = this.factChecks.find((x) => x.id === id);
+    if (!fc) return null;
+    fc.share_count += 1;
+    if (cadreId) {
+      this.awardPoints({
+        cadre_id: cadreId,
+        cadre_name: cadreName,
+        action_type: 'FACT_CHECK_SHARE',
+        points: 15,
+        description_bn: `গুজবের সঠিক জবাব শেয়ার: ${fc.rumor_claim_bn.slice(0, 60)}`,
+        reference_id: fc.id,
+        verified_by: 'মিডিয়া শিল্ড'
+      });
+    }
+    return fc;
+  }
+
+  public getLearningModules(): LearningModuleItem[] {
+    return this.learningModules;
+  }
+
+  public completeLearningQuiz(
+    moduleId: string,
+    cadreId: string,
+    cadreName?: string,
+    selectedIdx?: number
+  ): { passed: boolean; module: LearningModuleItem | null } {
+    const mod = this.learningModules.find((x) => x.id === moduleId);
+    if (!mod) return { passed: false, module: null };
+    const passed = selectedIdx === mod.correct_option_idx;
+    if (passed && !mod.completed_by_ids.includes(cadreId)) {
+      mod.completed_by_ids.push(cadreId);
+      this.awardPoints({
+        cadre_id: cadreId,
+        cadre_name: cadreName,
+        action_type: 'QUIZ_LEARNING',
+        points: mod.points_reward,
+        description_bn: `প্রশিক্ষণ কুইজ উত্তীর্ণ: ${mod.title_bn}`,
+        reference_id: mod.id,
+        verified_by: 'প্রশিক্ষণ একাডেমি'
+      });
+    }
+    return { passed, module: mod };
+  }
+
+  public getWelfareCases(): WelfareCaseItem[] {
+    return this.welfareCases;
+  }
+
+  public addWelfareCase(data: Omit<WelfareCaseItem, 'id'>): WelfareCaseItem {
+    const item: WelfareCaseItem = { ...data, id: `welf-${Date.now()}` };
+    this.welfareCases.unshift(item);
+    return item;
+  }
+
+  public updateWelfareStatus(id: string, status: WelfareCaseItem['status']): WelfareCaseItem | null {
+    const item = this.welfareCases.find((w) => w.id === id);
+    if (!item) return null;
+    item.status = status;
+    return item;
+  }
+
+  public getBoothFamilies(cadreId?: string): BoothVoterFamily[] {
+    if (cadreId) return this.boothFamilies.filter((b) => b.assigned_cadre_id === cadreId);
+    return this.boothFamilies;
+  }
+
+  public addBoothFamily(data: Omit<BoothVoterFamily, 'id'>): BoothVoterFamily {
+    const item: BoothVoterFamily = { ...data, id: `fam-${Date.now()}` };
+    this.boothFamilies.unshift(item);
+    return item;
+  }
+
+  public updateBoothFamilyStatus(
+    id: string,
+    voted_status: BoothVoterFamily['voted_status']
+  ): BoothVoterFamily | null {
+    const item = this.boothFamilies.find((b) => b.id === id);
+    if (!item) return null;
+    item.voted_status = voted_status;
+    item.updated_at = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    return item;
+  }
+
+  public getNotificationsForUser(userId?: string): AppNotificationItem[] {
+    if (!userId) return this.notifications;
+    return this.notifications.filter((n) => n.target_user_id === 'ALL' || n.target_user_id === userId);
+  }
+
+  public addNotification(
+    data: Omit<AppNotificationItem, 'id' | 'is_read' | 'created_at'>
+  ): AppNotificationItem {
+    const item: AppNotificationItem = {
+      ...data,
+      id: `noti-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      is_read: false,
+      created_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+    };
+    this.notifications.unshift(item);
+    return item;
+  }
+
+  public markNotificationRead(id: string): void {
+    const n = this.notifications.find((x) => x.id === id);
+    if (n) n.is_read = true;
   }
 }
 

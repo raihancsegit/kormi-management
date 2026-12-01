@@ -5,6 +5,27 @@ const SESSION_KEY = 'kormi_mobile_user_session_v1';
 const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';
 const API_BASE_KEY = 'kormi_mobile_api_base_v1';
 const AUTH_TOKEN_KEY = 'kormi_mobile_auth_token_v1';
+const DISGUISE_PIN_KEY = 'kormi_mobile_disguise_pin_v1';
+
+export async function saveDisguisePin(pin: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DISGUISE_PIN_KEY, pin.trim() || '1971');
+  } catch {}
+}
+
+export async function loadDisguisePin(): Promise<string> {
+  try {
+    return (await AsyncStorage.getItem(DISGUISE_PIN_KEY)) || '1971';
+  } catch {
+    return '1971';
+  }
+}
+
+export async function clearLocalPrivacyCache(): Promise<void> {
+  try {
+    await AsyncStorage.multiRemove([OFFLINE_QUEUE_KEY]);
+  } catch {}
+}
 
 export async function saveAuthToken(token: string | null): Promise<void> {
   try {

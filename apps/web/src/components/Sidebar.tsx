@@ -34,6 +34,7 @@ export type WebTabType =
   | 'voters'
   | 'legal'
   | 'partyops'
+  | 'alhub'
   | 'permissions'
   | 'settings';
 
@@ -99,13 +100,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
       color: 'text-teal-400'
     },
     {
+      id: 'alhub',
+      label: '১৩. মিশন, গুজব ও ১১ উইং হাব',
+      icon: Megaphone,
+      badge: 'নতুন',
+      color: 'text-amber-400'
+    },
+    {
       id: 'permissions',
-      label: '১৩. রোল ও অ্যাপ পারমিশন',
+      label: '১৪. রোল ও অ্যাপ পারমিশন',
       icon: Sliders,
       badge: 'অ্যাপ',
       color: 'text-purple-400'
     },
-    { id: 'settings', label: '১৪. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
+    { id: 'settings', label: '১৫. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
   ];
 
   const getClearanceLevel = () => {

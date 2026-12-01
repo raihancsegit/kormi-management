@@ -247,13 +247,36 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
           placeholderTextColor="#64748b"
         />
 
-        <Text style={styles.label}>ঘটনার বিস্তারিত বিবরণ *</Text>
+        <Text style={styles.label}>ঘটনার বিস্তারিত বিবরণ * (লিখতে কষ্ট হলে নিচের ১-ট্যাপ বাক্য চাপুন বা ফোনের কিবোর্ড মাইক 🎙️ ব্যবহার করুন)</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 6 }}>
+          {[
+            'আওয়ামী লীগ কর্মীর বিরুদ্ধে রাজনৈতিক উদ্দেশ্যে মিথ্যা মামলা দেওয়া হয়েছে।',
+            'আমাদের এলাকার কর্মীদের ওপর হামলা ও ভয়ভীতি দেখানো হচ্ছে।',
+            'দলের নাম ভাঙিয়ে গোপনে প্রতিপক্ষের হয়ে কাজ করার প্রমাণ পাওয়া গেছে।',
+            'জরুরি আইনি ও সাংগঠনিক হস্তক্ষেপ প্রয়োজন।',
+          ].map((phrase, idx) => (
+            <TouchableOpacity
+              key={idx}
+              onPress={() => setDescription((prev) => (prev ? `${prev} ${phrase}` : phrase))}
+              style={{
+                backgroundColor: '#1e293b',
+                borderWidth: 1,
+                borderColor: '#38bdf855',
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 99,
+              }}
+            >
+              <Text style={{ color: '#bae6fd', fontSize: 10, fontWeight: '800' }}>🎙️ + {phrase.slice(0, 28)}...</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
         <TextInput
           style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
           multiline
           value={description}
           onChangeText={setDescription}
-          placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে বিস্তারিত লিখুন..."
+          placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে বিস্তারিত লিখুন (অথবা কিবোর্ডের 🎙️ মাইকে মুখে বলুন)..."
           placeholderTextColor="#64748b"
         />
 

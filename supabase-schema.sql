@@ -407,3 +407,64 @@ BEGIN
     DROP POLICY IF EXISTS "Insert point_activities" ON public.point_activities;
     CREATE POLICY "Insert point_activities" ON public.point_activities FOR INSERT WITH CHECK (true);
 END $$;
+
+
+-- ==============================================================================
+-- 12. UPGRADE v2.0: AWAMI LEAGUE WINGS, MISSIONS, FACT-CHECK, LEARNING, WELFARE, BOOTH & PUSH
+-- ==============================================================================
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS wing TEXT DEFAULT 'AWAMI_LEAGUE';
+CREATE INDEX IF NOT EXISTS idx_cadre_users_wing ON public.cadre_users (wing, approval_status);
+
+CREATE TABLE IF NOT EXISTS public.daily_missions (
+    id TEXT PRIMARY KEY,
+    title_bn TEXT NOT NULL,
+    description_bn TEXT NOT NULL,
+    target_wing TEXT DEFAULT 'ALL',
+    target_district TEXT,
+    points_reward INTEGER DEFAULT 35,
+    deadline_bn TEXT,
+    created_by_name TEXT,
+    completed_by_ids JSONB DEFAULT '[]'::jsonb,
+    status TEXT DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.fact_checks (
+    id TEXT PRIMARY KEY,
+    rumor_claim_bn TEXT NOT NULL,
+    verdict TEXT DEFAULT 'FALSE_RUMOR',
+    truth_explanation_bn TEXT NOT NULL,
+    share_reply_bn TEXT NOT NULL,
+    source_proof_bn TEXT,
+    reported_by_name TEXT,
+    share_count INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.welfare_cases (
+    id TEXT PRIMARY KEY,
+    cadre_name TEXT NOT NULL,
+    wing TEXT DEFAULT 'AWAMI_LEAGUE',
+    unit_name_bn TEXT,
+    case_type TEXT DEFAULT 'JAILED_POLITICAL',
+    fir_case_no TEXT,
+    next_court_date TEXT,
+    assigned_lawyer_bn TEXT,
+    lawyer_phone TEXT,
+    monthly_stipend_bdt INTEGER DEFAULT 0,
+    family_contact_phone TEXT,
+    status TEXT DEFAULT 'SUPPORT_ACTIVE',
+    notes_bn TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.app_notifications (
+    id TEXT PRIMARY KEY,
+    target_user_id TEXT NOT NULL,
+    title_bn TEXT NOT NULL,
+    body_bn TEXT NOT NULL,
+    category TEXT DEFAULT 'GENERAL',
+    is_read BOOLEAN DEFAULT false,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_target ON public.app_notifications (target_user_id, created_at DESC);

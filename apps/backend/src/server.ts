@@ -20,6 +20,34 @@ const CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-config-store.json'
 const DOSSIERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-dossiers-store.json');
 const POINTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-points-store.json');
 
+// In-memory WebRTC live call signaling inbox (per target userId)
+const rtcSignalInbox = new Map<string, any[]>();
+
+// Fire real Expo Push Notification (non-blocking, safe on offline/dev)
+function sendExpoPush(targetUserId: string, title: string, body: string) {
+  const tokens: string[] = [];
+  if (targetUserId === 'ALL') {
+    for (const tk of Object.values(dbStore.pushTokens)) {
+      if (tk && tk.startsWith('ExponentPushToken[')) tokens.push(tk);
+    }
+  } else {
+    const tk = dbStore.pushTokens[targetUserId];
+    if (tk && tk.startsWith('ExponentPushToken[')) tokens.push(tk);
+  }
+  if (tokens.length === 0) return;
+  const messages = tokens.slice(0, 90).map((to) => ({
+    to,
+    sound: 'default',
+    title,
+    body
+  }));
+  fetch('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(messages)
+  }).catch(() => {});
+}
+
 const ROLE_RANK: Record<UserRole, number> = {
   HIGH_COMMAND_CENTRAL: 7,
   LEADER_DIVISION: 6,
@@ -356,15 +384,19 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 6. Cadres List & Search (Paginated + Zero N+1 point summary map)
+    // 6. Cadres List & Search (Paginated + Wing Filter + Zero N+1)
     if (pathname === '/api/cadres' && method === 'GET') {
       const role = urlObj.searchParams.get('role') || undefined;
       const query = urlObj.searchParams.get('query') || undefined;
       const unitId = urlObj.searchParams.get('unitId') || undefined;
       const approvalStatus = urlObj.searchParams.get('approvalStatus') || undefined;
+      const wing = urlObj.searchParams.get('wing') || undefined;
       let cadres = dbStore.getUsers({ role, query, unitId });
       if (approvalStatus && approvalStatus !== 'ALL') {
         cadres = cadres.filter((c) => (c.approval_status || 'APPROVED') === approvalStatus);
+      }
+      if (wing && wing !== 'ALL') {
+        cadres = cadres.filter((c) => (c.wing || 'AWAMI_LEAGUE') === wing);
       }
       return sendList(res, cadres, urlObj);
     }
@@ -424,6 +456,7 @@ const server = http.createServer(async (req, res) => {
         designation_bn: body.designation_bn,
         bio_bn: body.bio_bn,
         avatar_url: body.avatar_url,
+        wing: body.wing,
         division_name_bn: body.division_name_bn,
         district_name_bn: body.district_name_bn,
         upazila_name_bn: body.upazila_name_bn,
@@ -470,6 +503,21 @@ const server = http.createServer(async (req, res) => {
         approval_note: body.approval_note
       });
       saveCadresToDisk();
+      const notiTitle =
+        updated?.approval_status === 'APPROVED'
+          ? '✅ আপনার কর্মী আইডি অনুমোদিত হয়েছে!'
+          : '⛔ আপনার নিবন্ধন আবেদন বাতিল হয়েছে';
+      const notiBody =
+        updated?.approval_status === 'APPROVED'
+          ? `অনুমোদনকারী: ${updated.approved_by_name} (${updated.approved_by_role})। জয় বাংলা! এখন অ্যাপে প্রবেশ করুন।`
+          : `কারণ: ${updated?.approval_note || 'তথ্য অসঙ্গতি'}`;
+      dbStore.addNotification({
+        target_user_id: id,
+        title_bn: notiTitle,
+        body_bn: notiBody,
+        category: 'APPROVAL'
+      });
+      sendExpoPush(id, notiTitle, notiBody);
       return sendJson(res, 200, {
         success: true,
         message: updated?.approval_status === 'APPROVED' ? 'কর্মী সফলভাবে অনুমোদিত হয়েছে।' : 'আবেদন বাতিল করা হয়েছে।',
@@ -720,6 +768,7 @@ const server = http.createServer(async (req, res) => {
         nid_number: body.nid_number.trim(),
         blood_group: body.blood_group || 'O+',
         role: applicantRole,
+        wing: body.wing || 'AWAMI_LEAGUE',
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
         unit_id: body.unit_id || `unit-${Date.now()}`,
         unit_name_bn: fullAddressUnit || body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} ইউনিট`,
@@ -941,6 +990,7 @@ const server = http.createServer(async (req, res) => {
         nid_number: body.nid_number?.trim() || `1996${randomDigits}0001`,
         blood_group: body.blood_group || 'O+',
         role: applicantRole,
+        wing: body.wing || 'AWAMI_LEAGUE',
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
         unit_id: `unit-${Date.now()}`,
         unit_name_bn: fullAddressUnit || `${body.district_name_bn} ইউনিট`,
@@ -1171,6 +1221,208 @@ const server = http.createServer(async (req, res) => {
         message: `${entry.points} পয়েন্ট সফলভাবে যুক্ত হয়েছে!`,
         data: { entry, user: updatedUser }
       });
+    }
+
+    // =========================================================================
+    // 29. DAILY CADRE MISSIONS (Paginated + Auto Points + Push)
+    // =========================================================================
+    if (pathname === '/api/missions' && method === 'GET') {
+      const wing = urlObj.searchParams.get('wing') || undefined;
+      let list = dbStore.getDailyMissions();
+      if (wing && wing !== 'ALL') {
+        list = list.filter((m) => m.target_wing === 'ALL' || m.target_wing === wing);
+      }
+      return sendList(res, list, urlObj);
+    }
+    if (pathname === '/api/missions' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn) return sendJson(res, 400, { success: false, error: 'মিশনের শিরোনাম আবশ্যক।' });
+      const created = dbStore.createDailyMission({
+        title_bn: body.title_bn,
+        description_bn: body.description_bn || body.title_bn,
+        target_wing: body.target_wing || 'ALL',
+        target_district: body.target_district,
+        points_reward: Number(body.points_reward) || 35,
+        deadline_bn: body.deadline_bn || 'আজ রাত ১০:০০',
+        created_by_name: body.created_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
+      });
+      sendExpoPush('ALL', `🎯 নতুন মিশন (+${created.points_reward} পয়েন্ট)`, created.title_bn);
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/missions/') && pathname.endsWith('/complete') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.completeDailyMission(
+        id,
+        authToken?.sub || body.cadre_id || 'user-007',
+        body.cadre_name,
+        body.proof_note
+      );
+      if (!updated) return sendJson(res, 404, { success: false, error: 'মিশন পাওয়া যায়নি।' });
+      saveCadresToDisk();
+      savePointsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // =========================================================================
+    // 30. RAPID FACT-CHECK & RUMOR-BUSTER FEED (Paginated)
+    // =========================================================================
+    if (pathname === '/api/fact-checks' && method === 'GET') {
+      return sendList(res, dbStore.getFactChecks(), urlObj);
+    }
+    if (pathname === '/api/fact-checks' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.rumor_claim_bn) return sendJson(res, 400, { success: false, error: 'গুজবের বিবরণ আবশ্যক।' });
+      const created = dbStore.addFactCheck({
+        rumor_claim_bn: body.rumor_claim_bn,
+        verdict: body.verdict || 'FALSE_RUMOR',
+        truth_explanation_bn: body.truth_explanation_bn || 'কেন্দ্রীয় মিডিয়া সেল এটি যাচাই করছে।',
+        share_reply_bn: body.share_reply_bn || `⚠️ গুজব সতর্কতা: "${body.rumor_claim_bn}" — এটি যাচাইবিহীন গুজব। জয় বাংলা!`,
+        source_proof_bn: body.source_proof_bn || 'বাংলাদেশ আওয়ামী লীগ মিডিয়া সেল',
+        reported_by_name: body.reported_by_name
+      });
+      sendExpoPush('ALL', '🔍 গুজব সতর্কতা (সত্য জানুন)', created.rumor_claim_bn.slice(0, 80));
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/fact-checks/') && pathname.endsWith('/share') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.recordFactCheckShare(id, authToken?.sub || body.cadre_id, body.cadre_name);
+      if (!updated) return sendJson(res, 404, { success: false, error: 'ফ্যাক্ট-চেক পাওয়া যায়নি।' });
+      saveCadresToDisk();
+      savePointsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // =========================================================================
+    // 31. 1-MINUTE MICRO-LEARNING & QUIZ ACADEMY
+    // =========================================================================
+    if (pathname === '/api/learning' && method === 'GET') {
+      return sendList(res, dbStore.getLearningModules(), urlObj);
+    }
+    if (pathname.startsWith('/api/learning/') && pathname.endsWith('/quiz') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const resQuiz = dbStore.completeLearningQuiz(
+        id,
+        authToken?.sub || body.cadre_id || 'user-007',
+        body.cadre_name,
+        Number(body.selected_idx)
+      );
+      if (!resQuiz.module) return sendJson(res, 404, { success: false, error: 'প্রশিক্ষণ মডিউল পাওয়া যায়নি।' });
+      if (resQuiz.passed) {
+        saveCadresToDisk();
+        savePointsToDisk();
+      }
+      return sendJson(res, 200, { success: true, data: resQuiz });
+    }
+
+    // =========================================================================
+    // 32. DETAINED / INJURED CADRE FAMILY WELFARE & COURT REMINDERS
+    // =========================================================================
+    if (pathname === '/api/welfare' && method === 'GET') {
+      return sendList(res, dbStore.getWelfareCases(), urlObj);
+    }
+    if (pathname === '/api/welfare' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.cadre_name) return sendJson(res, 400, { success: false, error: 'কর্মীর নাম আবশ্যক।' });
+      const created = dbStore.addWelfareCase({
+        cadre_name: body.cadre_name,
+        wing: body.wing || 'AWAMI_LEAGUE',
+        unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
+        case_type: body.case_type || 'JAILED_POLITICAL',
+        fir_case_no: body.fir_case_no,
+        next_court_date: body.next_court_date,
+        assigned_lawyer_bn: body.assigned_lawyer_bn,
+        lawyer_phone: body.lawyer_phone,
+        monthly_stipend_bdt: Number(body.monthly_stipend_bdt) || 10000,
+        family_contact_phone: body.family_contact_phone || '01711000001',
+        status: body.status || 'URGENT_COURT',
+        notes_bn: body.notes_bn
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/welfare/') && (method === 'PATCH' || method === 'POST')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateWelfareStatus(id, body.status || 'RESOLVED');
+      if (!updated) return sendJson(res, 404, { success: false, error: 'কল্যাণ কেস পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // =========================================================================
+    // 33. ELECTION DAY BOOTH FAMILY VOTER TURNOUT CHECKLIST
+    // =========================================================================
+    if (pathname === '/api/booth-families' && method === 'GET') {
+      const cadreId = urlObj.searchParams.get('cadreId') || undefined;
+      return sendList(res, dbStore.getBoothFamilies(cadreId), urlObj);
+    }
+    if (pathname === '/api/booth-families' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.head_name) return sendJson(res, 400, { success: false, error: 'পরিবারের প্রধানের নাম আবশ্যক।' });
+      const created = dbStore.addBoothFamily({
+        head_name: body.head_name,
+        phone: body.phone || '01700000000',
+        ward_village_bn: body.ward_village_bn || 'ওয়ার্ড ইউনিট',
+        booth_name_bn: body.booth_name_bn || 'নির্ধারিত ভোটকেন্দ্র',
+        voter_count: Number(body.voter_count) || 4,
+        voted_status: body.voted_status || 'NOT_YET',
+        assigned_cadre_id: authToken?.sub || body.assigned_cadre_id || 'user-007'
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/booth-families/') && (method === 'PATCH' || method === 'POST')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateBoothFamilyStatus(id, body.voted_status || 'VOTED');
+      if (!updated) return sendJson(res, 404, { success: false, error: 'পরিবার পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // =========================================================================
+    // 34. REAL-TIME NOTIFICATION INBOX & EXPO PUSH TOKEN REGISTRATION
+    // =========================================================================
+    if (pathname === '/api/notifications' && method === 'GET') {
+      const userId = urlObj.searchParams.get('userId') || authToken?.sub || undefined;
+      return sendList(res, dbStore.getNotificationsForUser(userId), urlObj);
+    }
+    if (pathname === '/api/notifications/read' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (body.id) dbStore.markNotificationRead(body.id);
+      return sendJson(res, 200, { success: true });
+    }
+    if (pathname === '/api/push-token' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const uid = authToken?.sub || body.user_id;
+      if (uid && body.expo_push_token) {
+        dbStore.pushTokens[uid] = body.expo_push_token;
+      }
+      return sendJson(res, 200, { success: true });
+    }
+
+    // =========================================================================
+    // 35. WEBRTC LIVE VOICE CALL SIGNALING RELAY
+    // =========================================================================
+    if (pathname === '/api/rtc/signal' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.to_user_id || !body.signal) {
+        return sendJson(res, 400, { success: false, error: 'Invalid RTC signal' });
+      }
+      const list = rtcSignalInbox.get(body.to_user_id) || [];
+      list.push({
+        from_user_id: authToken?.sub || body.from_user_id,
+        from_name: body.from_name || 'নেতা',
+        signal: body.signal,
+        at: Date.now()
+      });
+      rtcSignalInbox.set(body.to_user_id, list.slice(-20));
+      return sendJson(res, 200, { success: true });
+    }
+    if (pathname === '/api/rtc/signal' && method === 'GET') {
+      const uid = urlObj.searchParams.get('userId') || authToken?.sub || '';
+      const msgs = rtcSignalInbox.get(uid) || [];
+      rtcSignalInbox.set(uid, []);
+      return sendJson(res, 200, { success: true, data: msgs });
     }
 
     // Fallthrough 404

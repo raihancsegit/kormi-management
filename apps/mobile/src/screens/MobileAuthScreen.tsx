@@ -10,12 +10,13 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { CadreUser, MobileAppConfig, UserRole } from '../types';
+import { CadreUser, MobileAppConfig, PartyWing, UserRole } from '../types';
 import {
   areaMatches,
   FALLBACK_CADRES,
   getApiBase,
   mobileApi,
+  PARTY_WING_LABELS_BN,
   ROLE_LABELS_BN,
   ROLE_RANK,
   setApiBase,
@@ -58,7 +59,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [socialEmail, setSocialEmail] = useState('');
   const [socialPhone, setSocialPhone] = useState('');
 
-  // Shared 6-Tier Area & Level Selection (used for BOTH Social Step 2 & Phone Register!)
+  // Shared 6-Tier Area, Wing & Level Selection (used for BOTH Social Step 2 & Phone Register!)
+  const [selectedWing, setSelectedWing] = useState<PartyWing>('AWAMI_LEAGUE');
   const [selectedRole, setSelectedRole] = useState<UserRole>('CADRE_VILLAGE');
   const [selectedDivision, setSelectedDivision] = useState('ঢাকা');
   const [selectedDistrict, setSelectedDistrict] = useState('ঢাকা');
@@ -247,6 +249,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         email: socialEmail.trim().toLowerCase(),
         phone: socialPhone.trim(),
         role: selectedRole,
+        wing: selectedWing,
         division_name_bn: selectedDivision,
         district_name_bn: selectedDistrict,
         upazila_name_bn: upazilaInput.trim(),
@@ -296,6 +299,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         phone: regPhone.trim(),
         email: regEmail.trim() || undefined,
         role: selectedRole,
+        wing: selectedWing,
         division_name_bn: selectedDivision,
         district_name_bn: selectedDistrict,
         upazila_name_bn: upazilaInput.trim(),
@@ -325,9 +329,28 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     { label: 'কেন্দ্রীয় নেতা', sub: 'মাহবুবউল আলম', user: FALLBACK_CADRES[0] },
   ];
 
-  // Reusable 6-Tier Area & Role Selector Block
+  // Reusable 6-Tier Area, Awami League Wing & Role Selector Block
   const renderAreaAndRoleFields = () => (
     <View style={{ marginTop: 6 }}>
+      <Text style={styles.inputLabel}>০. আপনার সংগঠন / সহযোগী উইং নির্বাচন করুন *</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+      >
+        {(Object.entries(PARTY_WING_LABELS_BN) as [PartyWing, string][]).map(([wKey, wLabel]) => (
+          <TouchableOpacity
+            key={wKey}
+            style={[styles.geoChip, selectedWing === wKey && styles.geoChipActive]}
+            onPress={() => setSelectedWing(wKey)}
+          >
+            <Text style={[styles.geoChipText, selectedWing === wKey && styles.geoChipTextActive]}>
+              ⛵ {wLabel}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
       <Text style={styles.inputLabel}>১. আপনি কোন পর্যায়ের কর্মী বা নেতা? *</Text>
       <View style={styles.rolePillRow}>
         {SELECTABLE_ROLES.map((item) => (

@@ -17,7 +17,11 @@ import {
   PosterTemplate,
   VoterSurveyEntry,
   PointActivityEntry,
-  PointActionType
+  PointActionType,
+  DailyMissionItem,
+  FactCheckItem,
+  WelfareCaseItem,
+  BoothVoterFamily
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -511,5 +515,77 @@ export const api = {
       action_type: payload.action_type || 'ADMIN_BONUS'
     });
     return { entry, user: dbStore.getUserById(payload.cadre_id) || null };
-  }
+  },
+
+  // 12. v2.0 Awami League Missions, Fact-Check, Welfare & Booth Turnout
+  getMissions: (): Promise<DailyMissionItem[]> =>
+    safeFetch('/missions', () => dbStore.getDailyMissions()),
+
+  createMission: async (
+    payload: Omit<DailyMissionItem, 'id' | 'completed_by_ids' | 'status' | 'created_at'>
+  ): Promise<DailyMissionItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/missions`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.createDailyMission(payload);
+  },
+
+  getFactChecks: (): Promise<FactCheckItem[]> =>
+    safeFetch('/fact-checks', () => dbStore.getFactChecks()),
+
+  createFactCheck: async (
+    payload: Omit<FactCheckItem, 'id' | 'share_count' | 'created_at'>
+  ): Promise<FactCheckItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/fact-checks`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addFactCheck(payload);
+  },
+
+  getWelfareCases: (): Promise<WelfareCaseItem[]> =>
+    safeFetch('/welfare', () => dbStore.getWelfareCases()),
+
+  createWelfareCase: async (payload: Omit<WelfareCaseItem, 'id'>): Promise<WelfareCaseItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/welfare`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addWelfareCase(payload);
+  },
+
+  updateWelfareStatus: async (
+    id: string,
+    status: WelfareCaseItem['status']
+  ): Promise<WelfareCaseItem | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/welfare/${id}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.updateWelfareStatus(id, status);
+  },
+
+  getBoothFamilies: (): Promise<BoothVoterFamily[]> =>
+    safeFetch('/booth-families', () => dbStore.getBoothFamilies())
 };

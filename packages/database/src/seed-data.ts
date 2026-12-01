@@ -13,8 +13,29 @@ import {
   PosterTemplate,
   VoterSurveyEntry,
   PointActivityEntry,
-  PointActionType
+  PointActionType,
+  PartyWing,
+  DailyMissionItem,
+  FactCheckItem,
+  LearningModuleItem,
+  WelfareCaseItem,
+  BoothVoterFamily,
+  AppNotificationItem
 } from '@kormi/shared-types';
+
+export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
+  AWAMI_LEAGUE: 'বাংলাদেশ আওয়ামী লীগ (মূল দল)',
+  JUBO_LEAGUE: 'বাংলাদেশ আওয়ামী যুবলীগ',
+  CHHATRA_LEAGUE: 'বাংলাদেশ ছাত্রলীগ',
+  SWECHCHHASEBAK_LEAGUE: 'বাংলাদেশ আওয়ামী স্বেচ্ছাসেবক লীগ',
+  MOHILA_AWAMI_LEAGUE: 'বাংলাদেশ মহিলা আওয়ামী লীগ',
+  JUBO_MOHILA_LEAGUE: 'বাংলাদেশ যুব মহিলা লীগ',
+  KRISHAK_LEAGUE: 'বাংলাদেশ কৃষক লীগ',
+  SRAMIK_LEAGUE: 'জাতীয় শ্রমিক লীগ',
+  MATSYAJIBI_LEAGUE: 'বাংলাদেশ আওয়ামী মৎস্যজীবী লীগ',
+  TANTI_LEAGUE: 'বাংলাদেশ তাঁতী লীগ',
+  PROBASHI_LEAGUE: 'প্রবাসী আওয়ামী লীগ'
+};
 
 export const INITIAL_KPIS: DashboardKPIs = {
   total_cadres: 384250,
@@ -1012,6 +1033,9 @@ export const POINT_REWARDS: Record<PointActionType, { points: number; title_bn: 
   VOTER_SURVEY: { points: 20, title_bn: 'ডোর-টু-ডোর জনমত ও ভোটার জরিপ' },
   POSTER_CAMPAIGN: { points: 15, title_bn: 'দলীয় প্রচারণা পোস্টার শেয়ার' },
   CADRE_RECRUIT: { points: 35, title_bn: 'নতুন সক্রিয় কর্মী সংগ্রহ' },
+  DAILY_MISSION: { points: 35, title_bn: 'দৈনিক দলীয় মিশন সম্পন্ন' },
+  FACT_CHECK_SHARE: { points: 15, title_bn: 'গুজব প্রতিরোধ ও সত্য প্রচার' },
+  QUIZ_LEARNING: { points: 30, title_bn: 'সাংগঠনিক প্রশিক্ষণ কুইজ উত্তীর্ণ' },
   ADMIN_BONUS: { points: 50, title_bn: 'নেতৃত্বের বিশেষ সাংগঠনিক পুরস্কার' }
 };
 
@@ -1098,5 +1122,212 @@ export const SEED_POINT_ACTIVITIES: PointActivityEntry[] = [
     description_bn: 'বগুড়া-৬ এর ১৪২টি ভোটকেন্দ্রে পোলিং এজেন্ট ডাটাবেস সম্পন্ন করার স্বীকৃতি।',
     verified_by: 'মাহবুবউল আলম হানিফ',
     created_at: '২০২৬-১১-২৮'
+  }
+];
+
+
+// ==============================================================================
+// v2.0 ENTERPRISE AWAMI LEAGUE MODULES: MISSIONS, FACT-CHECK, LEARNING, WELFARE, BOOTH & NOTIFICATIONS
+// ==============================================================================
+export const SEED_DAILY_MISSIONS: DailyMissionItem[] = [
+  {
+    id: 'msn-01',
+    title_bn: 'নিজ ওয়ার্ডের ১০টি পরিবারের সাথে গণসংযোগ ও খোঁজখবর',
+    description_bn: 'আপনার গ্রাম বা ওয়ার্ডের অন্তত ১০টি পরিবারের সাথে দেখা করে কুশল বিনিময় করুন এবং তাদের সমস্যার কথা শুনুন।',
+    target_wing: 'ALL',
+    points_reward: 35,
+    deadline_bn: 'আজ রাত ৮:০০',
+    created_by_name: 'মাহবুবউল আলম হানিফ',
+    completed_by_ids: ['user-005'],
+    status: 'ACTIVE',
+    created_at: 'আজ সকাল ০৮:০০'
+  },
+  {
+    id: 'msn-02',
+    title_bn: 'যুবলীগ ও ছাত্রলীগ: ফেসবুক-হোয়াটসঅ্যাপে গুজবের সঠিক জবাব শেয়ার',
+    description_bn: 'অ্যাপের গুজব যাচাই (Fact-Check) সেকশন থেকে অন্তত ২টি সত্য তথ্য নিজের ফেসবুক ও গ্রুপে শেয়ার করুন।',
+    target_wing: 'JUBO_LEAGUE',
+    points_reward: 40,
+    deadline_bn: 'আজ রাত ১০:০০',
+    created_by_name: 'কেন্দ্রীয় প্রচার ও মিডিয়া সেল',
+    completed_by_ids: [],
+    status: 'ACTIVE',
+    created_at: 'আজ সকাল ০৯:৩০'
+  },
+  {
+    id: 'msn-03',
+    title_bn: 'নির্যাতিত ও মামলাভুক্ত কর্মীর পরিবারের খোঁজ নেওয়া',
+    description_bn: 'আপনার ইউনিয়নে কারাবন্দি বা আহত কোনো কর্মীর পরিবার থাকলে তাদের সাথে যোগাযোগ করে রিপোর্ট করুন।',
+    target_wing: 'AWAMI_LEAGUE',
+    points_reward: 50,
+    deadline_bn: 'আগামীকাল সন্ধ্যা ৬:০০',
+    created_by_name: 'কেন্দ্রীয় আইন ও কল্যাণ সেল',
+    completed_by_ids: [],
+    status: 'ACTIVE',
+    created_at: 'আজ সকাল ১০:০০'
+  }
+];
+
+export const SEED_FACT_CHECKS: FactCheckItem[] = [
+  {
+    id: 'fc-01',
+    rumor_claim_bn: 'ভাইরাল ভিডিও: "সাভার উপজেলায় আওয়ামী লীগের স্থানীয় কার্যালয় নিয়ে বিভ্রান্তিকর এডিটেড ক্লিপ"',
+    verdict: 'DEEPFAKE_AI',
+    truth_explanation_bn: 'কেন্দ্রীয় ফরেনসিক ল্যাব যাচাই করে দেখেছে এটি পুরোনো অন্য একটি স্থানের ভিডিওর ওপর এআই ভয়েস বসিয়ে বানানো হয়েছে।',
+    share_reply_bn: '⚠️ সতর্কতা! ভাইরাল এই ভিডিওটি সম্পূর্ণ ভুয়া ও AI এডিটেড। মূল ঘটনা ভিন্ন স্থানের পুরোনো ফুটেজ। গুজবে কান দেবেন না — জয় বাংলা!',
+    source_proof_bn: 'কেন্দ্রীয় মিডিয়া ও ফরেনসিক সেল (যাচাইকৃত)',
+    share_count: 142,
+    created_at: '১ ঘণ্টা আগে'
+  },
+  {
+    id: 'fc-02',
+    rumor_claim_bn: 'ফেসবুক পোস্টে দাবি: "কমিটি ভেঙে নতুন অচেনা তালিকা প্রকাশ করা হয়েছে"',
+    verdict: 'FALSE_RUMOR',
+    truth_explanation_bn: 'কেন্দ্রীয় দপ্তর থেকে এমন কোনো প্রেস বিজ্ঞপ্তি দেওয়া হয়নি। প্যাড ও স্বাক্ষর নকল করে বিভ্রান্তি ছড়ানো হচ্ছে।',
+    share_reply_bn: '❌ গুজব সতর্কতা: সামাজিক মাধ্যমে ছড়ানো ভুয়া কমিটি তালিকাটি নকল। শুধুমাত্র দলীয় অফিশিয়াল অ্যাপ ও কেন্দ্রীয় দপ্তরের বিজ্ঞপ্তি বিশ্বাস করুন।',
+    source_proof_bn: 'বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় দপ্তর',
+    share_count: 89,
+    created_at: '৩ ঘণ্টা আগে'
+  }
+];
+
+export const SEED_LEARNING_MODULES: LearningModuleItem[] = [
+  {
+    id: 'lrn-01',
+    title_bn: 'মুক্তিযুদ্ধের চেতনা ও জাতির পিতার ৭ই মার্চের ভাষণ',
+    category_bn: 'আদর্শ ও ইতিহাস',
+    duration_bn: '১ মিনিট পড়া',
+    summary_bn: '১৯৭১ সালের ৭ই মার্চ ঐতিহাসিক রেসকোর্স ময়দানে জাতির পিতা বঙ্গবন্ধু শেখ মুজিবুর রহমানের ভাষণ ছিল বাঙালির মুক্তির সনদ, যা ইউনেস্কো বিশ্ব ঐতিহ্য হিসেবে স্বীকৃতি দিয়েছে।',
+    key_points_bn: [
+      'ইউনেস্কো ২০১৭ সালে ৭ই মার্চের ভাষণকে "Memory of the World" হিসেবে স্বীকৃতি দেয়।',
+      'অসাম্প্রদায়িক, শোষণমুক্ত ও সমৃদ্ধ সোনার বাংলা গড়াই আমাদের মূল আদর্শ।',
+      'তৃণমূলের প্রতিটি কর্মীকে শৃঙ্খলা, জনসেবা ও মানুষের পাশে থাকার মানসিকতা রাখতে হবে।'
+    ],
+    quiz_question_bn: 'বঙ্গবন্ধুর ঐতিহাসিক ৭ই মার্চের ভাষণ কোন আন্তর্জাতিক সংস্থা বিশ্ব ঐতিহ্য হিসেবে স্বীকৃতি দিয়েছে?',
+    quiz_options_bn: ['ইউনেস্কো (UNESCO)', 'বিশ্বব্যাংক', 'আইএমএফ'],
+    correct_option_idx: 0,
+    points_reward: 30,
+    completed_by_ids: []
+  },
+  {
+    id: 'lrn-02',
+    title_bn: 'ভোটকেন্দ্রে পোলিং এজেন্টের ৫টি প্রধান দায়িত্ব',
+    category_bn: 'নির্বাচনী প্রশিক্ষণ',
+    duration_bn: '১ মিনিট পড়া',
+    summary_bn: 'নির্বাচনের দিন ভোটকেন্দ্রে প্রতিটি ভোট রক্ষা করা এবং প্রিসাইডিং অফিসারের স্বাক্ষরিত ফলাফল শিট সংগ্রহ করা পোলিং এজেন্টের সবচেয়ে বড় দায়িত্ব।',
+    key_points_bn: [
+      'ভোট শুরুর ৩০ মিনিট আগে কেন্দ্রে পৌঁছে খালি ব্যালট বাক্স সিল করা যাচাই করুন।',
+      'নিজের ভোটার তালিকা মিলিয়ে সমর্থক ভোটারদের উপস্থিতি ট্র্যাক করুন।',
+      'গণনা শেষে প্রিসাইডিং অফিসারের স্বাক্ষরিত ফলাফল শিটের ছবি তুলে অ্যাপে আপলোড করুন।'
+    ],
+    quiz_question_bn: 'ভোট গণনা শেষে পোলিং এজেন্টের সবচেয়ে গুরুত্বপূর্ণ কাজ কোনটি?',
+    quiz_options_bn: ['স্বাক্ষরিত ফলাফল শিটের ছবি অ্যাপে পাঠানো', 'কেন্দ্র আগে ছেড়ে চলে যাওয়া', 'ফলাফল না লিখে রাখা'],
+    correct_option_idx: 0,
+    points_reward: 30,
+    completed_by_ids: []
+  },
+  {
+    id: 'lrn-03',
+    title_bn: 'কর্মীর ডিজিটাল নিরাপত্তা ও গুজব চেনার উপায়',
+    category_bn: 'সাইবার নিরাপত্তা',
+    duration_bn: '১ মিনিট পড়া',
+    summary_bn: 'অপরিচিত লিংকে ক্লিক না করা, শক্তিশালী পিন ব্যবহার করা এবং কোনো খবর শেয়ার করার আগে অ্যাপের ফ্যাক্ট-চেক সেকশনে যাচাই করা প্রতিটি কর্মীর দায়িত্ব।',
+    key_points_bn: [
+      'কখনোই নিজের ওটিপি বা গোপন পিন কাউকে দেবেন না।',
+      'জরুরি প্রয়োজনে অ্যাপের "🧮 ক্যালকুলেটর লুকান" মোড ব্যবহার করুন।',
+      'কোনো সন্দেহজনক ভিডিও দেখলে আগে গুজব যাচাই সেকশনে রিপোর্ট করুন।'
+    ],
+    quiz_question_bn: 'সন্দেহজনক বা বিভ্রান্তিকর ভিডিও দেখলে একজন সচেতন কর্মীর কী করা উচিত?',
+    quiz_options_bn: ['যাচাই না করে শেয়ার করা', 'অ্যাপের গুজব যাচাই সেকশনে রিপোর্ট ও যাচাই করা', 'অপরিচিত লিংকে পাসওয়ার্ড দেওয়া'],
+    correct_option_idx: 1,
+    points_reward: 30,
+    completed_by_ids: []
+  }
+];
+
+export const SEED_WELFARE_CASES: WelfareCaseItem[] = [
+  {
+    id: 'welf-01',
+    cadre_name: 'মো. আনোয়ার হোসেন (ওয়ার্ড যুবলীগ নেতা)',
+    wing: 'JUBO_LEAGUE',
+    unit_name_bn: 'তেঁতুলঝোড়া ৩নং ওয়ার্ড • সাভার',
+    case_type: 'JAILED_POLITICAL',
+    fir_case_no: 'সাভার থানা জিআর-৪২২/২০২৬',
+    next_court_date: '০৫ ডিসেম্বর ২০২৬ (সকাল ১০:৩০)',
+    assigned_lawyer_bn: 'অ্যাডভোকেট সাইফুল ইসলাম (ঢাকা বার)',
+    lawyer_phone: '01711889900',
+    monthly_stipend_bdt: 12000,
+    family_contact_phone: '01755001122',
+    status: 'URGENT_COURT',
+    notes_bn: 'জামিন শুনানির কাগজপত্র প্রস্তুত। পরিবারের মাসিক সহায়তা পাঠানো হয়েছে।'
+  },
+  {
+    id: 'welf-02',
+    cadre_name: 'মো. আরিফুর রহমান (ছাত্রলীগ কর্মী)',
+    wing: 'CHHATRA_LEAGUE',
+    unit_name_bn: 'বগুড়া সদর শহর শাখা',
+    case_type: 'INJURED_MOVEMENT',
+    next_court_date: 'চিকিৎসাধীন (ঢাকা মেডিকেল)',
+    assigned_lawyer_bn: 'মেডিকেল ও কল্যাণ সেল',
+    lawyer_phone: '01711000001',
+    monthly_stipend_bdt: 15000,
+    family_contact_phone: '01812003344',
+    status: 'SUPPORT_ACTIVE',
+    notes_bn: 'চিকিৎসা ব্যয় ও ওষুধের জন্য জরুরি কল্যাণ ফান্ড থেকে সহায়তা অনুমোদিত।'
+  }
+];
+
+export const SEED_BOOTH_FAMILIES: BoothVoterFamily[] = [
+  {
+    id: 'fam-01',
+    head_name: 'হাজী মো. আব্দুল করিম পরিবার',
+    phone: '01712334455',
+    ward_village_bn: 'ঝাউচর পশ্চিমপাড়া, ৩নং ওয়ার্ড',
+    booth_name_bn: 'ঝাউচর সরকারি প্রাথমিক বিদ্যালয় কেন্দ্র',
+    voter_count: 6,
+    voted_status: 'VOTED',
+    assigned_cadre_id: 'user-007',
+    updated_at: 'সকাল ১০:২০'
+  },
+  {
+    id: 'fam-02',
+    head_name: 'মো. নুরুল ইসলাম পরিবার',
+    phone: '01819445566',
+    ward_village_bn: 'ঝাউচর পশ্চিমপাড়া, ৩নং ওয়ার্ড',
+    booth_name_bn: 'ঝাউচর সরকারি প্রাথমিক বিদ্যালয় কেন্দ্র',
+    voter_count: 5,
+    voted_status: 'NOT_YET',
+    assigned_cadre_id: 'user-007'
+  },
+  {
+    id: 'fam-03',
+    head_name: 'মোছা. রোকেয়া বেগম পরিবার (প্রবীণ ভোটার)',
+    phone: '01911556677',
+    ward_village_bn: 'ঝাউচর মধ্যপাড়া, ৩নং ওয়ার্ড',
+    booth_name_bn: 'ঝাউচর সরকারি প্রাথমিক বিদ্যালয় কেন্দ্র',
+    voter_count: 4,
+    voted_status: 'NEEDS_TRANSPORT',
+    assigned_cadre_id: 'user-007'
+  }
+];
+
+export const SEED_NOTIFICATIONS: AppNotificationItem[] = [
+  {
+    id: 'noti-01',
+    target_user_id: 'ALL',
+    title_bn: '⛵ নতুন দৈনিক মিশন (+৩৫ পয়েন্ট)',
+    body_bn: 'আজ নিজ ওয়ার্ডের ১০টি পরিবারের সাথে গণসংযোগ সম্পন্ন করে পয়েন্ট বুঝে নিন।',
+    category: 'MISSION',
+    is_read: false,
+    created_at: '৩০ মিনিট আগে'
+  },
+  {
+    id: 'noti-02',
+    target_user_id: 'ALL',
+    title_bn: '🔍 গুজব সতর্কতা (Fact-Check)',
+    body_bn: 'ভুয়া AI ভিডিওর সঠিক জবাব মিডিয়া সেলে দেওয়া হয়েছে — শেয়ার করে মানুষকে সচেতন করুন।',
+    category: 'FACT_CHECK',
+    is_read: false,
+    created_at: '১ ঘণ্টা আগে'
   }
 ];

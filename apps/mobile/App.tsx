@@ -7,8 +7,10 @@ import {
   SafeAreaView,
   StatusBar,
   Alert,
+  Modal,
+  ScrollView,
 } from 'react-native';
-import { CadreUser, MobileAppConfig, RolePermissions } from './src/types';
+import { AppNotificationItem, CadreUser, MobileAppConfig, RolePermissions } from './src/types';
 import {
   DEFAULT_MOBILE_CONFIG,
   FALLBACK_CADRES,
@@ -22,9 +24,12 @@ import {
   clearUserSession,
   flushOfflineQueue,
   getOfflineQueue,
+  loadDisguisePin,
   loadUserSession,
   saveUserSession,
 } from './src/utils/offlineQueue';
+import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
+import { AwamiPowerHubScreen, PowerHubSubTab } from './src/screens/AwamiPowerHubScreen';
 import { MobileAuthScreen } from './src/screens/MobileAuthScreen';
 import { FeedAndOpsScreen } from './src/screens/FeedAndOpsScreen';
 import { TeamCommsScreen } from './src/screens/TeamCommsScreen';
@@ -33,7 +38,7 @@ import { PartyServicesHubScreen } from './src/screens/PartyServicesHubScreen';
 import { WalkieTalkieScreen } from './src/screens/WalkieTalkieScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 
-type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'ptt' | 'profile';
+type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'ptt' | 'profile';
 type ServiceSubTab = 'fund' | 'blood' | 'qr' | 'poster' | 'survey';
 
 export default function App() {
@@ -43,10 +48,18 @@ export default function App() {
   const [cadres, setCadres] = useState<CadreUser[]>(FALLBACK_CADRES);
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('fund');
+  const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
-  const handleQuickNavigate = (tab: MobileTab, subTab?: ServiceSubTab) => {
-    if (subTab) setServiceSubTab(subTab);
+  // Panic Calculator Disguise Lock + Live Notification Inbox
+  const [disguiseLocked, setDisguiseLocked] = useState(false);
+  const [disguisePin, setDisguisePin] = useState('1971');
+  const [notifications, setNotifications] = useState<AppNotificationItem[]>([]);
+  const [showNotiModal, setShowNotiModal] = useState(false);
+
+  const handleQuickNavigate = (tab: MobileTab, subTab?: ServiceSubTab | PowerHubSubTab) => {
+    if (tab === 'services' && subTab) setServiceSubTab(subTab as ServiceSubTab);
+    if (tab === 'power' && subTab) setPowerSubTab(subTab as PowerHubSubTab);
     setActiveTab(tab);
   };
 
@@ -62,11 +75,15 @@ export default function App() {
 
     const activeUser = userOverride !== undefined ? userOverride : currentUser;
     if (activeUser) {
-      const fresh = await mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone);
+      const [fresh, notis] = await Promise.all([
+        mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone),
+        mobileApi.getNotifications(activeUser.id),
+      ]);
       if (fresh) {
         setCurrentUser(fresh);
         await saveUserSession(fresh);
       }
+      if (notis) setNotifications(notis);
     }
 
     if (queueRes.syncedCount > 0) {
@@ -85,12 +102,23 @@ export default function App() {
   useEffect(() => {
     (async () => {
       await initSavedApiBase();
-      const saved = await loadUserSession();
+      const [saved, savedPin] = await Promise.all([loadUserSession(), loadDisguisePin()]);
+      if (savedPin) setDisguisePin(savedPin);
       if (saved) setCurrentUser(saved);
       setRestoringSession(false);
       await syncOfflineAndConfig(saved);
     })();
   }, []);
+
+  // Instant Panic Calculator Disguise Screen!
+  if (disguiseLocked) {
+    return (
+      <DisguiseCalculatorLock
+        secretPin={disguisePin}
+        onUnlock={() => setDisguiseLocked(false)}
+      />
+    );
+  }
 
   if (restoringSession) {
     return (
@@ -295,17 +323,18 @@ export default function App() {
 
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
 
-  const safeActiveTab: MobileTab = allowedTabs.some((t) => t.id === activeTab)
-    ? activeTab
-    : 'home';
+  const safeActiveTab: MobileTab =
+    activeTab === 'power' || allowedTabs.some((t) => t.id === activeTab) ? activeTab : 'home';
+
+  const unreadNotiCount = notifications.filter((n) => !n.is_read).length;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#051a14" />
 
-      {/* Top Mobile Command Header — Awami League Green & Red Branding */}
+      {/* Top Mobile Command Header — Awami League Green & Red + Panic Calculator + Bell */}
       <View style={styles.topHeader}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <View style={styles.miniLogo}>
             <Text style={styles.miniLogoText}>⛵</Text>
           </View>
@@ -318,9 +347,25 @@ export default function App() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.syncPill} onPress={() => syncOfflineAndConfig()}>
-          <Text style={styles.syncPillText}>🔄 আপডেট</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity
+            style={styles.syncPill}
+            onPress={() => setShowNotiModal(true)}
+          >
+            <Text style={styles.syncPillText}>
+              🔔{unreadNotiCount > 0 ? ` ${unreadNotiCount}` : ''}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.syncPill, { backgroundColor: '#1e293b', borderColor: '#475569' }]}
+            onPress={() => setDisguiseLocked(true)}
+          >
+            <Text style={[styles.syncPillText, { color: '#fbbf24' }]}>🧮</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.syncPill} onPress={() => syncOfflineAndConfig()}>
+            <Text style={styles.syncPillText}>🔄</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Offline Auto-Sync Pending Banner */}
@@ -381,12 +426,23 @@ export default function App() {
           />
         )}
 
+        {safeActiveTab === 'power' && (
+          <AwamiPowerHubScreen
+            currentUser={currentUser}
+            initialSubTab={powerSubTab}
+            onPointsChanged={() => syncOfflineAndConfig()}
+          />
+        )}
+
         {safeActiveTab === 'ptt' && <WalkieTalkieScreen currentUser={currentUser} />}
 
         {safeActiveTab === 'profile' && (
           <ProfileScreen
             currentUser={currentUser}
             permissions={permissions}
+            disguisePin={disguisePin}
+            onChangeDisguisePin={(p) => setDisguisePin(p)}
+            onActivateDisguise={() => setDisguiseLocked(true)}
             onRefreshPermissions={() => syncOfflineAndConfig()}
             onProfileUpdated={async (updatedUser) => {
               setCurrentUser(updatedUser);
@@ -401,6 +457,58 @@ export default function App() {
           />
         )}
       </View>
+
+      {/* Live Notification Inbox Modal */}
+      <Modal
+        visible={showNotiModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowNotiModal(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 18 }}>
+          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '78%' }}>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginBottom: 8 }}>
+              🔔 নোটিফিকেশন ও জরুরি বার্তা ({notifications.length})
+            </Text>
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              {notifications.length === 0 ? (
+                <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', padding: 20 }}>
+                  কোনো নতুন নোটিফিকেশন নেই ✓
+                </Text>
+              ) : (
+                notifications.map((n) => (
+                  <TouchableOpacity
+                    key={n.id}
+                    onPress={async () => {
+                      await mobileApi.markNotificationRead(n.id);
+                      setNotifications((prev) =>
+                        prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x))
+                      );
+                    }}
+                    style={{
+                      backgroundColor: n.is_read ? '#080d1a' : '#052e16',
+                      borderRadius: 12,
+                      padding: 11,
+                      borderWidth: 1,
+                      borderColor: n.is_read ? '#1e293b' : '#10b98166',
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{n.title_bn}</Text>
+                    <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 2 }}>{n.body_bn}</Text>
+                    <Text style={{ color: '#64748b', fontSize: 9, marginTop: 4 }}>{n.created_at}</Text>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+            <TouchableOpacity
+              onPress={() => setShowNotiModal(false)}
+              style={{ marginTop: 12, backgroundColor: '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Dynamic Role-Filtered Bottom Navigation Bar */}
       <View style={styles.bottomBar}>

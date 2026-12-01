@@ -1,9 +1,15 @@
 import {
+  AppNotificationItem,
   BloodSosRequest,
+  BoothVoterFamily,
   CadreUser,
+  DailyMissionItem,
+  FactCheckItem,
+  LearningModuleItem,
   MobileAppConfig,
   PartyEventItem,
   PartyFundTransaction,
+  PartyWing,
   PointActionType,
   PointActivityEntry,
   PosterTemplate,
@@ -11,6 +17,7 @@ import {
   TeamMessage,
   UserRole,
   VoterSurveyEntry,
+  WelfareCaseItem,
 } from '../types';
 import {
   enqueueOfflineRequest,
@@ -84,6 +91,20 @@ export function areaMatches(a?: string, b?: string): boolean {
   if (!na || !nb) return false;
   return na === nb || na.includes(nb) || nb.includes(na);
 }
+
+export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
+  AWAMI_LEAGUE: 'মূল আওয়ামী লীগ',
+  JUBO_LEAGUE: 'যুবলীগ',
+  CHHATRA_LEAGUE: 'ছাত্রলীগ',
+  SWECHCHHASEBAK_LEAGUE: 'স্বেচ্ছাসেবক লীগ',
+  MOHILA_AWAMI_LEAGUE: 'মহিলা আওয়ামী লীগ',
+  JUBO_MOHILA_LEAGUE: 'যুব মহিলা লীগ',
+  KRISHAK_LEAGUE: 'কৃষক লীগ',
+  SRAMIK_LEAGUE: 'শ্রমিক লীগ',
+  MATSYAJIBI_LEAGUE: 'মৎস্যজীবী লীগ',
+  TANTI_LEAGUE: 'তাঁতী লীগ',
+  PROBASHI_LEAGUE: 'প্রবাসী আওয়ামী লীগ',
+};
 
 export const ROLE_LABELS_BN: Record<UserRole, string> = {
   PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
@@ -579,6 +600,7 @@ export const mobileApi = {
     email: string;
     phone?: string;
     role?: UserRole;
+    wing?: PartyWing;
     division_name_bn?: string;
     district_name_bn?: string;
     upazila_name_bn?: string;
@@ -656,6 +678,7 @@ export const mobileApi = {
     phone: string;
     email?: string;
     role: UserRole;
+    wing?: PartyWing;
     division_name_bn: string;
     district_name_bn: string;
     upazila_name_bn: string;
@@ -1133,5 +1156,132 @@ export const mobileApi = {
       // ignore offline
     }
     return { entry: null, user: null };
+  },
+
+  // v2.0 Missions, Fact-Checks, Learning Quizzes, Welfare, Booth Turnout & Notifications
+  getMissions: async (wing?: PartyWing): Promise<DailyMissionItem[]> => {
+    const qs = wing ? `?wing=${encodeURIComponent(wing)}` : '';
+    return safeRequest<DailyMissionItem[]>(`/missions${qs}`, []);
+  },
+
+  completeMission: async (
+    id: string,
+    cadre_id: string,
+    cadre_name: string
+  ): Promise<DailyMissionItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/missions/${id}/complete`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ cadre_id, cadre_name }),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  getFactChecks: async (): Promise<FactCheckItem[]> => {
+    return safeRequest<FactCheckItem[]>('/fact-checks', []);
+  },
+
+  reportRumor: async (rumor_claim_bn: string, reported_by_name: string): Promise<FactCheckItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/fact-checks`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ rumor_claim_bn, reported_by_name }),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  shareFactCheck: async (
+    id: string,
+    cadre_id: string,
+    cadre_name: string
+  ): Promise<FactCheckItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/fact-checks/${id}/share`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ cadre_id, cadre_name }),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  getLearningModules: async (): Promise<LearningModuleItem[]> => {
+    return safeRequest<LearningModuleItem[]>('/learning', []);
+  },
+
+  submitQuiz: async (
+    id: string,
+    cadre_id: string,
+    cadre_name: string,
+    selected_idx: number
+  ): Promise<{ passed: boolean; module: LearningModuleItem | null } | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/learning/${id}/quiz`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ cadre_id, cadre_name, selected_idx }),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  getWelfareCases: async (): Promise<WelfareCaseItem[]> => {
+    return safeRequest<WelfareCaseItem[]>('/welfare', []);
+  },
+
+  getBoothFamilies: async (): Promise<BoothVoterFamily[]> => {
+    return safeRequest<BoothVoterFamily[]>('/booth-families', []);
+  },
+
+  addBoothFamily: async (payload: Omit<BoothVoterFamily, 'id'>): Promise<BoothVoterFamily | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/booth-families`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  updateBoothFamily: async (
+    id: string,
+    voted_status: BoothVoterFamily['voted_status']
+  ): Promise<BoothVoterFamily | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/booth-families/${id}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({ voted_status }),
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return null;
+  },
+
+  getNotifications: async (userId: string): Promise<AppNotificationItem[]> => {
+    return safeRequest<AppNotificationItem[]>(
+      `/notifications?userId=${encodeURIComponent(userId)}`,
+      []
+    );
+  },
+
+  markNotificationRead: async (id: string): Promise<void> => {
+    try {
+      await fetch(`${activeApiBase}/notifications/read`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ id }),
+      });
+    } catch {}
   },
 };

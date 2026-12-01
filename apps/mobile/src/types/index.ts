@@ -33,6 +33,19 @@ export type UserRole =
   | 'LEADER_DIVISION'
   | 'HIGH_COMMAND_CENTRAL';
 
+export type PartyWing =
+  | 'AWAMI_LEAGUE'
+  | 'JUBO_LEAGUE'
+  | 'CHHATRA_LEAGUE'
+  | 'SWECHCHHASEBAK_LEAGUE'
+  | 'MOHILA_AWAMI_LEAGUE'
+  | 'JUBO_MOHILA_LEAGUE'
+  | 'KRISHAK_LEAGUE'
+  | 'SRAMIK_LEAGUE'
+  | 'MATSYAJIBI_LEAGUE'
+  | 'TANTI_LEAGUE'
+  | 'PROBASHI_LEAGUE';
+
 export interface CadreUser {
   id: string;
   full_name: string;
@@ -42,6 +55,7 @@ export interface CadreUser {
   avatar_url?: string;
   blood_group?: string;
   role: UserRole;
+  wing?: PartyWing;
   designation_bn?: string;
   unit_id: string;
   unit_name_bn?: string;
@@ -379,6 +393,9 @@ export type PointActionType =
   | 'VOTER_SURVEY'
   | 'POSTER_CAMPAIGN'
   | 'CADRE_RECRUIT'
+  | 'DAILY_MISSION'
+  | 'FACT_CHECK_SHARE'
+  | 'QUIZ_LEARNING'
   | 'ADMIN_BONUS';
 
 export interface PointActivityEntry {
@@ -400,4 +417,82 @@ export interface PaginatedResult<T> {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+export interface DailyMissionItem {
+  id: string;
+  title_bn: string;
+  description_bn: string;
+  target_wing: PartyWing | 'ALL';
+  target_district?: string;
+  points_reward: number;
+  deadline_bn: string;
+  created_by_name: string;
+  completed_by_ids: string[];
+  status: 'ACTIVE' | 'CLOSED';
+  created_at: string;
+}
+
+export interface FactCheckItem {
+  id: string;
+  rumor_claim_bn: string;
+  verdict: 'FALSE_RUMOR' | 'MISLEADING' | 'DEEPFAKE_AI' | 'VERIFIED_TRUE';
+  truth_explanation_bn: string;
+  share_reply_bn: string;
+  source_proof_bn: string;
+  reported_by_name?: string;
+  share_count: number;
+  created_at: string;
+}
+
+export interface LearningModuleItem {
+  id: string;
+  title_bn: string;
+  category_bn: string;
+  duration_bn: string;
+  summary_bn: string;
+  key_points_bn: string[];
+  quiz_question_bn: string;
+  quiz_options_bn: string[];
+  correct_option_idx: number;
+  points_reward: number;
+  completed_by_ids: string[];
+}
+
+export interface WelfareCaseItem {
+  id: string;
+  cadre_name: string;
+  wing: PartyWing;
+  unit_name_bn: string;
+  case_type: 'JAILED_POLITICAL' | 'INJURED_MOVEMENT' | 'FAMILY_SUPPORT';
+  fir_case_no?: string;
+  next_court_date?: string;
+  assigned_lawyer_bn?: string;
+  lawyer_phone?: string;
+  monthly_stipend_bdt: number;
+  family_contact_phone: string;
+  status: 'URGENT_COURT' | 'SUPPORT_ACTIVE' | 'RESOLVED';
+  notes_bn?: string;
+}
+
+export interface BoothVoterFamily {
+  id: string;
+  head_name: string;
+  phone: string;
+  ward_village_bn: string;
+  booth_name_bn: string;
+  voter_count: number;
+  voted_status: 'NOT_YET' | 'VOTED' | 'NEEDS_TRANSPORT';
+  assigned_cadre_id: string;
+  updated_at?: string;
+}
+
+export interface AppNotificationItem {
+  id: string;
+  target_user_id: string;
+  title_bn: string;
+  body_bn: string;
+  category: 'APPROVAL' | 'MISSION' | 'FACT_CHECK' | 'EMERGENCY' | 'WELFARE' | 'GENERAL';
+  is_read: boolean;
+  created_at: string;
 }

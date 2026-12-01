@@ -11,20 +11,25 @@ import {
   Modal,
   ActivityIndicator,
 } from 'react-native';
-import { CadreUser, PointActivityEntry, RolePermissions } from '../types';
+import { CadreUser, PartyWing, PointActivityEntry, RolePermissions } from '../types';
 import {
   getApiBase,
   mobileApi,
+  PARTY_WING_LABELS_BN,
   PERMISSION_LABELS_BN,
   ROLE_LABELS_BN,
   setApiBase,
 } from '../config/api';
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
 import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
+import { clearLocalPrivacyCache, saveDisguisePin } from '../utils/offlineQueue';
 
 interface ProfileScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
+  disguisePin?: string;
+  onChangeDisguisePin?: (pin: string) => void;
+  onActivateDisguise?: () => void;
   onRefreshPermissions: () => Promise<void>;
   onProfileUpdated?: (updated: CadreUser) => Promise<void> | void;
   onLogout: () => void;
@@ -35,11 +40,15 @@ const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   currentUser,
   permissions,
+  disguisePin = '1971',
+  onChangeDisguisePin,
+  onActivateDisguise,
   onRefreshPermissions,
   onProfileUpdated,
   onLogout,
 }) => {
   const [serverInput, setServerInput] = useState(getApiBase());
+  const [pinDraft, setPinDraft] = useState(disguisePin);
   const [syncing, setSyncing] = useState(false);
 
   // Paginated Party Work & Points Activity Ledger
@@ -388,6 +397,57 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
           );
         })}
+      </View>
+
+      {/* Panic Calculator Disguise & Privacy Security Card */}
+      <View style={[styles.card, { borderColor: '#f59e0b55' }]}>
+        <Text style={[styles.cardTitle, { color: '#fbbf24' }]}>
+          🧮 জরুরি নিরাপত্তা ও ক্যালকুলেটর ছদ্মবেশ লক
+        </Text>
+        <Text style={styles.cardSub}>
+          যেকোনো জরুরি মুহূর্তে ওপরে 🧮 চাপলেই অ্যাপ সাধারণ ক্যালকুলেটর হয়ে যাবে। গোপন পিন লিখে &ldquo;=&rdquo; চাপলে আবার খুলবে!
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <TextInput
+            style={styles.input}
+            value={pinDraft}
+            onChangeText={setPinDraft}
+            keyboardType="number-pad"
+            maxLength={6}
+            placeholder="গোপন পিন (ডিফল্ট: 1971)"
+            placeholderTextColor="#64748b"
+          />
+          <TouchableOpacity
+            style={styles.saveBtn}
+            onPress={async () => {
+              const clean = pinDraft.trim() || '1971';
+              await saveDisguisePin(clean);
+              if (onChangeDisguisePin) onChangeDisguisePin(clean);
+              Alert.alert('✓ পিন সেভ হয়েছে', `ক্যালকুলেটর ছদ্মবেশ খুলতে "${clean}=" চাপবেন।`);
+            }}
+          >
+            <Text style={styles.saveBtnText}>পিন সেভ</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {onActivateDisguise && (
+            <TouchableOpacity
+              style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#451a03', borderColor: '#f59e0b66' }]}
+              onPress={onActivateDisguise}
+            >
+              <Text style={[styles.editProfileBtnText, { color: '#fde68a' }]}>🧮 এখনই ক্যালকুলেটর লুকান</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            style={[styles.editProfileBtn, { flex: 1, marginTop: 0, backgroundColor: '#4c0519', borderColor: '#f43f5e66' }]}
+            onPress={async () => {
+              await clearLocalPrivacyCache();
+              Alert.alert('🧹 লোকাল ক্যাশ পরিষ্কার', 'ফোনের অস্থায়ী ডেটা মুছে ফেলা হয়েছে (সার্ভারে সব রেকর্ড নিরাপদ আছে)।');
+            }}
+          >
+            <Text style={[styles.editProfileBtnText, { color: '#fda4af' }]}>🧹 জরুরি ক্যাশ মুছুন</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Live Server Sync URL Settings */}

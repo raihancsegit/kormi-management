@@ -22,6 +22,7 @@ import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { PartyOperationsControl } from '@/components/PartyOperationsControl';
+import { AwamiLeagueHub } from '@/components/AwamiLeagueHub';
 import { RolePermissionManager } from '@/components/RolePermissionManager';
 import { SystemSettings } from '@/components/SystemSettings';
 import {
@@ -403,6 +404,10 @@ function DashboardInner() {
 
           {activeTab === 'partyops' && (
             <PartyOperationsControl currentUser={user} cadres={cadres} />
+          )}
+
+          {activeTab === 'alhub' && (
+            <AwamiLeagueHub currentUser={user} cadres={cadres} />
           )}
 
           {activeTab === 'permissions' && <RolePermissionManager />}

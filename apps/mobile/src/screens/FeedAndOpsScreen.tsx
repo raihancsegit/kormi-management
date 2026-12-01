@@ -17,8 +17,8 @@ interface FeedAndOpsScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   onQuickNavigate?: (
-    tab: 'home' | 'comms' | 'complaint' | 'services' | 'ptt' | 'profile',
-    subTab?: 'fund' | 'blood' | 'qr' | 'poster' | 'survey'
+    tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'ptt' | 'profile',
+    subTab?: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' | 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare'
   ) => void;
 }
 
@@ -303,6 +303,24 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {[
                 {
+                  icon: '🎯',
+                  title: 'আজকের দলীয় মিশন',
+                  desc: 'প্রতিদিনের দলীয় কাজ শেষ করে পয়েন্ট নিন',
+                  pts: '+৩৫ পয়েন্ট',
+                  bg: '#064e3b',
+                  border: '#34d39988',
+                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'missions'),
+                },
+                {
+                  icon: '🔍',
+                  title: 'গুজব যাচাই ও সত্য',
+                  desc: 'ভুয়া ভিডিও/গুজবের জবাব ১ ক্লিকে শেয়ার',
+                  pts: '+১৫ পয়েন্ট',
+                  bg: '#4c0519',
+                  border: '#fb718566',
+                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'factcheck'),
+                },
+                {
                   icon: '🛡️',
                   title: 'মিথ্যা মামলা ও অভিযোগ',
                   desc: 'নির্যাতন বা দলের ক্ষতি হলে ছবিসহ জানান',
@@ -319,6 +337,33 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   bg: '#082f49',
                   border: '#0284c766',
                   onPress: () => onQuickNavigate && onQuickNavigate('comms'),
+                },
+                {
+                  icon: '🎓',
+                  title: '১ মিনিটের প্রশিক্ষণ',
+                  desc: 'আদর্শ, ভোটকেন্দ্র ও নিরাপত্তা কুইজ',
+                  pts: '+৩০ পয়েন্ট',
+                  bg: '#1e1b4b',
+                  border: '#818cf866',
+                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'learning'),
+                },
+                {
+                  icon: '🗳️',
+                  title: 'ভোটকেন্দ্র ও পরিবার',
+                  desc: 'কারা ভোট দিয়েছে আর কারা বাকি ট্র্যাক করুন',
+                  pts: 'ভোটের দিন',
+                  bg: '#0c4a6e',
+                  border: '#38bdf866',
+                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'booth'),
+                },
+                {
+                  icon: '⚖️',
+                  title: 'কারাবন্দি পরিবার কল্যাণ',
+                  desc: 'মামলার তারিখ, উকিল কল ও পরিবার ভাতা',
+                  pts: 'কল্যাণ সেল',
+                  bg: '#422006',
+                  border: '#fbbf2466',
+                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'welfare'),
                 },
                 {
                   icon: '📰',
