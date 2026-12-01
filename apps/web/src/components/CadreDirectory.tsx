@@ -253,17 +253,31 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 className="p-3.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-0.5">
-                  <div className="font-black text-white flex items-center gap-2">
+                  <div className="font-black text-white flex flex-wrap items-center gap-2">
                     <span>{p.full_name}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono">
                       {p.auth_provider || 'phone'}
                     </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
+                      {p.designation_bn || p.role}
+                    </span>
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono">
-                    📱 {p.phone} • {p.unit_name_bn}
+                    📱 {p.phone} {p.email ? `• ✉️ ${p.email}` : ''}
+                  </div>
+                  <div className="text-[11px] text-cyan-300">
+                    📍 {[
+                      p.village_name_bn && `গ্রাম: ${p.village_name_bn}`,
+                      p.union_name_bn && `ইউনিয়ন: ${p.union_name_bn}`,
+                      p.upazila_name_bn && `থানা: ${p.upazila_name_bn}`,
+                      p.district_name_bn && `জেলা: ${p.district_name_bn}`,
+                      p.division_name_bn && `বিভাগ: ${p.division_name_bn}`
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || p.unit_name_bn}
                   </div>
                   <div className="text-[11px] text-amber-300">
-                    অনুরোধকৃত নেতা: <strong>{p.requested_leader_name || 'স্থানীয় নেতৃত্ব'}</strong>
+                    এলাকা-ভিত্তিক অনুমোদনকারী নেতা: <strong>{p.requested_leader_name || 'স্থানীয় নেতৃত্ব / অ্যাডমিন'}</strong>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

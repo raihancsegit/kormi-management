@@ -82,7 +82,10 @@ export async function flushOfflineQueue(
     try {
       const res = await fetch(`${apiBase}${item.endpoint}`, {
         method: item.method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'bypass-tunnel-reminder': 'true',
+        },
         body: JSON.stringify(item.body),
       });
       if (res.ok) {

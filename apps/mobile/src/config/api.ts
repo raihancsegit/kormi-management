@@ -12,7 +12,12 @@ import {
 } from '../types';
 import { enqueueOfflineRequest } from '../utils/offlineQueue';
 
-let activeApiBase = 'http://192.168.0.100:4000/api';
+let activeApiBase = 'https://kormishakti-api-raihan.loca.lt/api';
+
+const API_HEADERS: Record<string, string> = {
+  'Content-Type': 'application/json',
+  'bypass-tunnel-reminder': 'true',
+};
 
 export function getApiBase(): string {
   return activeApiBase;
@@ -359,7 +364,7 @@ async function safeRequest<T>(path: string, fallback: T, options?: RequestInit):
     const res = await fetch(`${activeApiBase}${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...API_HEADERS,
         ...(options?.headers || {}),
       },
     });
@@ -372,6 +377,50 @@ async function safeRequest<T>(path: string, fallback: T, options?: RequestInit):
 }
 
 export const mobileApi = {
+  checkServerHealth: async (): Promise<boolean> => {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${activeApiBase}/health`, {
+        headers: API_HEADERS,
+        signal: controller.signal,
+      });
+      clearTimeout(t);
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  checkSocialEmail: async (
+    email: string
+  ): Promise<{ exists: boolean; user: CadreUser | null; reachable: boolean }> => {
+    const clean = email.trim().toLowerCase();
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(`${activeApiBase}/auth/social-check`, {
+        method: 'POST',
+        headers: API_HEADERS,
+        body: JSON.stringify({ email: clean }),
+        signal: controller.signal,
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          exists: Boolean(json.data?.exists),
+          user: json.data?.user || null,
+          reachable: true,
+        };
+      }
+    } catch {
+      // check local fallback
+    }
+    const local = FALLBACK_CADRES.find((u) => u.email?.toLowerCase() === clean);
+    return { exists: Boolean(local), user: local || null, reachable: false };
+  },
+
   getAppConfig: async (): Promise<MobileAppConfig> => {
     return safeRequest<MobileAppConfig>('/app-config', DEFAULT_MOBILE_CONFIG);
   },
@@ -385,7 +434,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify({ identifier: cleaned }),
       });
       if (res.ok) {
@@ -429,48 +478,66 @@ export const mobileApi = {
     email: string;
     phone?: string;
     role?: UserRole;
+    division_name_bn?: string;
+    district_name_bn?: string;
+    upazila_name_bn?: string;
+    union_name_bn?: string;
+    village_name_bn?: string;
     requested_leader_id?: string;
     requested_leader_name?: string;
-  }): Promise<{ user: CadreUser | null; error?: string }> => {
+  }): Promise<{ user: CadreUser | null; syncedToServer: boolean; error?: string }> => {
     try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 6000);
       const res = await fetch(`${activeApiBase}/auth/social`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+      clearTimeout(t);
       const json = await res.json();
       if (!res.ok) {
-        return { user: null, error: json.error || 'সোশ্যাল লগইন ব্যর্থ হয়েছে।' };
+        return { user: null, syncedToServer: true, error: json.error || 'সোশ্যাল লগইন ব্যর্থ হয়েছে।' };
       }
       if (json.data?.user) {
-        return { user: json.data.user };
+        return { user: json.data.user, syncedToServer: true };
       }
     } catch {
-      // Offline graceful social login
+      // Queue for auto-sync when server becomes reachable
+      await enqueueOfflineRequest({
+        endpoint: '/auth/social',
+        method: 'POST',
+        body: payload,
+        labelBn: `নতুন সোশ্যাল নিবন্ধন: ${payload.full_name}`,
+      });
     }
 
     const digits = Math.floor(10000 + Math.random() * 90000);
+    const fullUnit = [
+      payload.village_name_bn,
+      payload.union_name_bn,
+      payload.upazila_name_bn,
+      payload.district_name_bn,
+    ]
+      .filter(Boolean)
+      .join(' • ');
     const offlineUser: CadreUser = {
       id: `user-${payload.provider}-${Date.now()}`,
       full_name: payload.full_name,
       email: payload.email,
       phone: payload.phone || `017${Math.floor(10000000 + Math.random() * 89999999)}`,
       role: payload.role || 'CADRE_VILLAGE',
-      designation_bn:
-        payload.role === 'LEADER_UNION'
-          ? 'ইউনিয়ন নেতা'
-          : payload.role === 'LEADER_UPAZILA'
-          ? 'উপজেলা নেতা'
-          : 'তৃণমূল মাঠ কর্মী',
-      unit_id: 'uni-savar-union',
-      unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-      division_name_bn: 'ঢাকা',
-      district_name_bn: 'ঢাকা',
-      upazila_name_bn: 'সাভার',
-      union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
-      village_name_bn: 'ঝাউচর পশ্চিমপাড়া',
-      requested_leader_id: payload.requested_leader_id || 'user-005',
-      requested_leader_name: payload.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
+      designation_bn: ROLE_LABELS_BN[payload.role || 'CADRE_VILLAGE'],
+      unit_id: `unit-${Date.now()}`,
+      unit_name_bn: fullUnit || `${payload.district_name_bn || 'ঢাকা'} ইউনিট`,
+      division_name_bn: payload.division_name_bn || 'ঢাকা',
+      district_name_bn: payload.district_name_bn || 'ঢাকা',
+      upazila_name_bn: payload.upazila_name_bn || '',
+      union_name_bn: payload.union_name_bn || '',
+      village_name_bn: payload.village_name_bn || '',
+      requested_leader_id: payload.requested_leader_id || 'user-001',
+      requested_leader_name: payload.requested_leader_name || 'সংশ্লিষ্ট এলাকার নেতা / অ্যাডমিন',
       auth_provider: payload.provider,
       approval_status: 'PENDING',
       blood_group: 'O+',
@@ -479,66 +546,85 @@ export const mobileApi = {
       loyalty_points: 100,
       qr_code_token: `QR-KS-${digits}-${payload.provider.toUpperCase()}`,
     };
-    return { user: offlineUser };
+    return { user: offlineUser, syncedToServer: false };
   },
 
   registerCadre: async (data: {
     full_name: string;
     phone: string;
+    email?: string;
     role: UserRole;
+    division_name_bn: string;
     district_name_bn: string;
     upazila_name_bn: string;
     union_name_bn: string;
     village_name_bn: string;
     requested_leader_id?: string;
     requested_leader_name?: string;
-  }): Promise<CadreUser> => {
+  }): Promise<{ user: CadreUser; syncedToServer: boolean }> => {
+    const fullUnit = [data.village_name_bn, data.union_name_bn, data.upazila_name_bn, data.district_name_bn]
+      .filter(Boolean)
+      .join(' • ');
+    const payload = {
+      ...data,
+      nid_number: `199${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      designation_bn: ROLE_LABELS_BN[data.role],
+      unit_name_bn: fullUnit || `${data.district_name_bn} ইউনিট`,
+    };
     try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 6000);
       const res = await fetch(`${activeApiBase}/auth/register`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...data,
-          nid_number: `199${Math.floor(1000000000 + Math.random() * 9000000000)}`,
-          designation_bn: ROLE_LABELS_BN[data.role],
-          unit_name_bn: `${data.village_name_bn}, ${data.union_name_bn}`,
-        }),
+        headers: API_HEADERS,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       });
+      clearTimeout(t);
       if (res.ok) {
         const json = await res.json();
-        if (json.data?.user) return json.data.user;
+        if (json.data?.user) return { user: json.data.user, syncedToServer: true };
       }
     } catch {
-      // fallback
+      await enqueueOfflineRequest({
+        endpoint: '/auth/register',
+        method: 'POST',
+        body: payload,
+        labelBn: `নতুন কর্মী আবেদন: ${data.full_name}`,
+      });
     }
     return {
-      id: `user-${Date.now()}`,
-      full_name: data.full_name,
-      phone: data.phone,
-      role: data.role,
-      designation_bn: ROLE_LABELS_BN[data.role],
-      unit_id: `unit-${Date.now()}`,
-      unit_name_bn: `${data.village_name_bn}, ${data.union_name_bn}`,
-      division_name_bn: 'ঢাকা',
-      district_name_bn: data.district_name_bn,
-      upazila_name_bn: data.upazila_name_bn,
-      union_name_bn: data.union_name_bn,
-      village_name_bn: data.village_name_bn,
-      requested_leader_id: data.requested_leader_id || 'user-005',
-      requested_leader_name: data.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
-      auth_provider: 'phone',
-      approval_status: 'PENDING',
-      blood_group: 'O+',
-      is_verified: false,
-      is_active: false,
-      loyalty_points: 100,
-      qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
+      syncedToServer: false,
+      user: {
+        id: `user-${Date.now()}`,
+        full_name: data.full_name,
+        phone: data.phone,
+        email: data.email,
+        role: data.role,
+        designation_bn: ROLE_LABELS_BN[data.role],
+        unit_id: `unit-${Date.now()}`,
+        unit_name_bn: fullUnit || `${data.district_name_bn} ইউনিট`,
+        division_name_bn: data.division_name_bn,
+        district_name_bn: data.district_name_bn,
+        upazila_name_bn: data.upazila_name_bn,
+        union_name_bn: data.union_name_bn,
+        village_name_bn: data.village_name_bn,
+        requested_leader_id: data.requested_leader_id || 'user-001',
+        requested_leader_name: data.requested_leader_name || 'সংশ্লিষ্ট এলাকার নেতা / অ্যাডমিন',
+        auth_provider: 'phone',
+        approval_status: 'PENDING',
+        blood_group: 'O+',
+        is_verified: false,
+        is_active: false,
+        loyalty_points: 100,
+        qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
+      },
     };
   },
 
   getCadreById: async (id: string): Promise<CadreUser | null> => {
     try {
-      const res = await fetch(`${activeApiBase}/cadres/${id}`);
+      const res = await fetch(`${activeApiBase}/cadres/${id}`, { headers: API_HEADERS });
       if (res.ok) {
         const json = await res.json();
         return json.data || null;
@@ -563,7 +649,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/cadres/${cadreId}/approval`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) {
@@ -609,7 +695,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/dossiers`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) return { synced: true };
@@ -629,7 +715,7 @@ export const mobileApi = {
     try {
       await fetch(`${activeApiBase}/calls`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
     } catch {
@@ -669,7 +755,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/funds`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) {
@@ -721,7 +807,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/blood`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) {
@@ -784,7 +870,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/events/checkin`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) {
@@ -836,7 +922,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/surveys`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
       if (res.ok) return { synced: true };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,49 +11,127 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, UserRole } from '../types';
-import { FALLBACK_CADRES, getApiBase, mobileApi, ROLE_LABELS_BN, setApiBase } from '../config/api';
-
-const APPROVING_LEADERS = [
-  { id: 'user-005', name: 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)' },
-  { id: 'user-004', name: 'মাহমুদুল হক শাকিল (উপজেলা সাধারণ সম্পাদক)' },
-  { id: 'user-003', name: 'তানভীর হাসান সৈকত (জেলা সভাপতি)' },
-  { id: 'user-001', name: 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন (হাই-কমান্ড)' },
-];
+import {
+  FALLBACK_CADRES,
+  getApiBase,
+  mobileApi,
+  ROLE_LABELS_BN,
+  ROLE_RANK,
+  setApiBase,
+} from '../config/api';
+import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
 
 interface MobileAuthScreenProps {
   appConfig: MobileAppConfig;
-  onAuthenticated: (user: CadreUser) => void;
+  cadres: CadreUser[];
+  onAuthenticated: (user: CadreUser, syncedToServer?: boolean) => void;
 }
+
+const SELECTABLE_ROLES: { role: UserRole; label: string; needsUnionVillage: boolean }[] = [
+  { role: 'CADRE_VILLAGE', label: 'গ্রাম / ওয়ার্ড কর্মী', needsUnionVillage: true },
+  { role: 'PAGE_PRAMUKH', label: 'পাতা প্রমুখ / বুথ এজেন্ট', needsUnionVillage: true },
+  { role: 'LEADER_UNION', label: 'ইউনিয়ন / পৌর ওয়ার্ড নেতা', needsUnionVillage: true },
+  { role: 'LEADER_UPAZILA', label: 'থানা / উপজেলা নেতা', needsUnionVillage: false },
+  { role: 'LEADER_DISTRICT', label: 'জেলা পর্যায়ের নেতা', needsUnionVillage: false },
+  { role: 'LEADER_DIVISION', label: 'বিভাগীয় পর্যায়ের নেতা', needsUnionVillage: false },
+];
 
 export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   appConfig,
+  cadres,
   onAuthenticated,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [loading, setLoading] = useState(false);
+  const [serverOnline, setServerOnline] = useState<boolean | null>(null);
 
   // Phone + OTP state
   const [phone, setPhone] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
 
-  // Social OAuth Picker Modal (Google / Facebook)
-  const [socialModalProvider, setSocialModalProvider] = useState<'google' | 'facebook' | null>(null);
+  // 2-Step Social Login (Google / Facebook) Modal state — ZERO fake prefilled emails!
+  const [socialProvider, setSocialProvider] = useState<'google' | 'facebook' | null>(null);
+  const [socialStep, setSocialStep] = useState<1 | 2>(1);
   const [socialName, setSocialName] = useState('');
   const [socialEmail, setSocialEmail] = useState('');
-  const [socialRole, setSocialRole] = useState<UserRole>('CADRE_VILLAGE');
+  const [socialPhone, setSocialPhone] = useState('');
 
-  // Registration state
+  // Shared 6-Tier Area & Level Selection (used for BOTH Social Step 2 & Phone Register!)
+  const [selectedRole, setSelectedRole] = useState<UserRole>('CADRE_VILLAGE');
+  const [selectedDivision, setSelectedDivision] = useState('ঢাকা');
+  const [selectedDistrict, setSelectedDistrict] = useState('ঢাকা');
+  const [upazilaInput, setUpazilaInput] = useState('');
+  const [unionInput, setUnionInput] = useState('');
+  const [villageInput, setVillageInput] = useState('');
+
+  // Phone Registration Name & Phone
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
-  const [regRole, setRegRole] = useState<UserRole>('CADRE_VILLAGE');
-  const [regDistrict, setRegDistrict] = useState('ঢাকা');
-  const [regUpazila, setRegUpazila] = useState('সাভার');
-  const [regUnion, setRegUnion] = useState('তেঁতুলঝোড়া ইউনিয়ন');
-  const [regVillage, setRegVillage] = useState('');
-  const [selectedLeaderId, setSelectedLeaderId] = useState('user-005');
+  const [regEmail, setRegEmail] = useState('');
+
+  // Server URL Quick Config
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [serverUrlInput, setServerUrlInput] = useState(getApiBase());
+
+  const checkHealth = async () => {
+    const ok = await mobileApi.checkServerHealth();
+    setServerOnline(ok);
+  };
+
+  useEffect(() => {
+    checkHealth();
+  }, []);
+
+  const currentDivObj =
+    BD_DIVISIONS_DISTRICTS.find((d) => d.bn === selectedDivision) || BD_DIVISIONS_DISTRICTS[0];
+
+  const handleSelectDivision = (divBn: string) => {
+    setSelectedDivision(divBn);
+    const found = BD_DIVISIONS_DISTRICTS.find((d) => d.bn === divBn);
+    if (found && found.districts.length > 0) {
+      setSelectedDistrict(found.districts[0]);
+    }
+  };
+
+  // Compute matching superior leader dynamically based on selected Tier + Area!
+  const findMatchingSuperiorLeader = () => {
+    const myRank = ROLE_RANK[selectedRole] ?? 1;
+    const norm = (s?: string) => (s || '').trim().toLowerCase();
+    const approvedLeaders = cadres.filter(
+      (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && (ROLE_RANK[u.role] ?? 0) > myRank
+    );
+
+    if (unionInput.trim()) {
+      const m = approvedLeaders.find(
+        (l) => l.role === 'LEADER_UNION' && norm(l.union_name_bn).includes(norm(unionInput))
+      );
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'ইউনিয়ন নেতা'})` };
+    }
+    if (upazilaInput.trim()) {
+      const m = approvedLeaders.find(
+        (l) => l.role === 'LEADER_UPAZILA' && norm(l.upazila_name_bn).includes(norm(upazilaInput))
+      );
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'থানা/উপজেলা নেতা'})` };
+    }
+    if (selectedDistrict) {
+      const m = approvedLeaders.find(
+        (l) => l.role === 'LEADER_DISTRICT' && norm(l.district_name_bn).includes(norm(selectedDistrict))
+      );
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'জেলা নেতা'})` };
+    }
+    if (selectedDivision) {
+      const m = approvedLeaders.find(
+        (l) => l.role === 'LEADER_DIVISION' && norm(l.division_name_bn).includes(norm(selectedDivision))
+      );
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'বিভাগীয় নেতা'})` };
+    }
+    return { id: 'user-001', name: 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন ও সংশ্লিষ্ট এলাকার ঊর্ধ্বতন নেতা' };
+  };
+
+  const matchedLeader = findMatchingSuperiorLeader();
+  const roleRequiresUnionVillage =
+    SELECTABLE_ROLES.find((r) => r.role === selectedRole)?.needsUnionVillage ?? true;
 
   const handleSendOtp = () => {
     const clean = phone.trim();
@@ -79,16 +157,20 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     try {
       const user = await mobileApi.loginByPhone(phone);
       if (user) {
-        onAuthenticated(user);
+        onAuthenticated(user, true);
       } else {
-        Alert.alert('পাওয়া যায়নি', 'সঠিক ১১-সংখ্যার মোবাইল নম্বর দিন অথবা নতুন রেজিস্ট্রেশন করুন।');
+        Alert.alert(
+          'একাউন্ট পাওয়া যায়নি',
+          'এই নম্বরে কোনো নিবন্ধিত একাউন্ট নেই। অনুগ্রহ করে "নতুন কর্মী নিবন্ধন" ট্যাবে গিয়ে আপনার এলাকা দিয়ে রেজিস্ট্রেশন করুন।'
+        );
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const openSocialFlow = (provider: 'google' | 'facebook') => {
+  // STEP 1: Open Clean Social Login Modal (NO FAKE PREFILLED EMAIL!)
+  const openSocialModal = (provider: 'google' | 'facebook') => {
     if (provider === 'google' && !appConfig.allow_google_login) {
       Alert.alert('বন্ধ রয়েছে', 'অ্যাডমিন প্যানেল থেকে Google লগইন বর্তমানে বন্ধ রাখা হয়েছে।');
       return;
@@ -97,60 +179,133 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       Alert.alert('বন্ধ রয়েছে', 'অ্যাডমিন প্যানেল থেকে Facebook লগইন বর্তমানে বন্ধ রাখা হয়েছে।');
       return;
     }
-    setSocialName(provider === 'google' ? 'মো. রাকিবুল ইসলাম' : 'মো. তানভীর আহমেদ');
-    setSocialEmail(provider === 'google' ? 'rakib.kormi@gmail.com' : 'tanvir.bd@facebook.com');
-    setSocialRole('CADRE_VILLAGE');
-    setSocialModalProvider(provider);
+    setSocialName('');
+    setSocialEmail('');
+    setSocialPhone('');
+    setSocialStep(1);
+    setSocialProvider(provider);
   };
 
-  const handleConfirmSocialLogin = async () => {
-    if (!socialModalProvider || !socialName.trim()) return;
+  // STEP 1 -> Check if Google/Facebook email is already registered or needs Step 2 (Area & Tier)!
+  const handleSocialStep1Next = async () => {
+    const cleanEmail = socialEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      Alert.alert('সঠিক ইমেইল দিন', 'অনুগ্রহ করে আপনার আসল Google/Facebook ইমেইল ঠিকানা লিখুন (যেমন: yourname@gmail.com)।');
+      return;
+    }
+    if (!socialName.trim()) {
+      Alert.alert('নাম দিন', 'অনুগ্রহ করে আপনার পুরো নাম লিখুন।');
+      return;
+    }
+
     setLoading(true);
     try {
-      const leaderObj = APPROVING_LEADERS.find((l) => l.id === selectedLeaderId) || APPROVING_LEADERS[0];
-      const { user, error } = await mobileApi.socialLogin({
-        provider: socialModalProvider,
-        full_name: socialName.trim(),
-        email: socialEmail.trim() || `user@${socialModalProvider}.com`,
-        role: socialRole,
-        requested_leader_id: leaderObj.id,
-        requested_leader_name: leaderObj.name,
-      });
-      if (error || !user) {
-        Alert.alert('লগইন ব্যর্থ', error || 'সোশ্যাল লগইন সম্পন্ন করা যায়নি।');
+      const check = await mobileApi.checkSocialEmail(cleanEmail);
+      setServerOnline(check.reachable);
+
+      if (check.exists && check.user) {
+        // Already registered user -> log directly into Pending or Approved dashboard!
+        setSocialProvider(null);
+        onAuthenticated(check.user, check.reachable);
         return;
       }
-      setSocialModalProvider(null);
-      onAuthenticated(user);
+
+      // Brand-new social user -> MUST complete Step 2 (Tier + Division/District/Thana/Union/Village)!
+      setSocialStep(2);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRegisterSubmit = async () => {
-    if (!regName.trim() || !regPhone.trim() || !regUnion.trim()) {
-      Alert.alert('অসম্পূর্ণ তথ্য', 'আপনার নাম, মোবাইল নম্বর এবং ইউনিয়ন/ওয়ার্ডের নাম আবশ্যক।');
+  // STEP 2 -> Submit Complete Social Registration with Mandatory Area Address!
+  const handleSocialStep2Submit = async () => {
+    if (!socialProvider) return;
+    if (!/^01[3-9]\d{8}$/.test(socialPhone.trim())) {
+      Alert.alert('মোবাইল নম্বর দিন', 'যোগাযোগ ও যাচাইয়ের জন্য আপনার ১১-সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।');
       return;
     }
-    if (!/^01[3-9]\d{8}$/.test(regPhone.trim())) {
-      Alert.alert('ভুল মোবাইল নম্বর', 'সঠিক ১১-সংখ্যার বাংলাদেশি নম্বর দিন।');
+    if (!upazilaInput.trim()) {
+      Alert.alert('থানা / উপজেলা আবশ্যক', 'আপনার থানা বা উপজেলার নাম লিখুন।');
       return;
     }
+    if (roleRequiresUnionVillage && (!unionInput.trim() || !villageInput.trim())) {
+      Alert.alert('ইউনিয়ন ও গ্রাম আবশ্যক', 'আপনার ইউনিয়ন/ওয়ার্ড এবং গ্রামের নাম সঠিকভাবে লিখুন।');
+      return;
+    }
+
     setLoading(true);
     try {
-      const leaderObj = APPROVING_LEADERS.find((l) => l.id === selectedLeaderId) || APPROVING_LEADERS[0];
-      const created = await mobileApi.registerCadre({
+      const { user, syncedToServer, error } = await mobileApi.socialLogin({
+        provider: socialProvider,
+        full_name: socialName.trim(),
+        email: socialEmail.trim().toLowerCase(),
+        phone: socialPhone.trim(),
+        role: selectedRole,
+        division_name_bn: selectedDivision,
+        district_name_bn: selectedDistrict,
+        upazila_name_bn: upazilaInput.trim(),
+        union_name_bn: unionInput.trim(),
+        village_name_bn: villageInput.trim(),
+        requested_leader_id: matchedLeader.id,
+        requested_leader_name: matchedLeader.name,
+      });
+
+      if (error || !user) {
+        Alert.alert('ত্রুটি', error || 'নিবন্ধন সম্পন্ন করা যায়নি।');
+        return;
+      }
+
+      setServerOnline(syncedToServer);
+      setSocialProvider(null);
+      if (!syncedToServer) {
+        Alert.alert(
+          '⚠️ সার্ভার কানেকশন পাওয়া যায়নি',
+          'আপনার আবেদনটি ফোনে সেভ আছে কিন্তু এখনো অ্যাডমিন সার্ভারে পৌঁছেনি। পিসি ও ফোন একই Wi-Fi তে রেখে অথবা সঠিক সার্ভার URL দিয়ে "অ্যাডমিনে পুনরায় পাঠান" ট্যাপ করুন।'
+        );
+      }
+      onAuthenticated(user, syncedToServer);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePhoneRegisterSubmit = async () => {
+    if (!regName.trim() || !/^01[3-9]\d{8}$/.test(regPhone.trim())) {
+      Alert.alert('তথ্য অসম্পূর্ণ', 'আপনার নাম ও সঠিক ১১-সংখ্যার মোবাইল নম্বর আবশ্যক।');
+      return;
+    }
+    if (!upazilaInput.trim()) {
+      Alert.alert('থানা / উপজেলা আবশ্যক', 'আপনার থানা বা উপজেলার নাম লিখুন।');
+      return;
+    }
+    if (roleRequiresUnionVillage && (!unionInput.trim() || !villageInput.trim())) {
+      Alert.alert('ইউনিয়ন ও গ্রাম আবশ্যক', 'আপনার ইউনিয়ন/ওয়ার্ড এবং গ্রামের নাম লিখুন।');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { user, syncedToServer } = await mobileApi.registerCadre({
         full_name: regName.trim(),
         phone: regPhone.trim(),
-        role: regRole,
-        district_name_bn: regDistrict.trim() || 'ঢাকা',
-        upazila_name_bn: regUpazila.trim() || 'সাভার',
-        union_name_bn: regUnion.trim(),
-        village_name_bn: regVillage.trim() || 'পূর্বপাড়া',
-        requested_leader_id: leaderObj.id,
-        requested_leader_name: leaderObj.name,
+        email: regEmail.trim() || undefined,
+        role: selectedRole,
+        division_name_bn: selectedDivision,
+        district_name_bn: selectedDistrict,
+        upazila_name_bn: upazilaInput.trim(),
+        union_name_bn: unionInput.trim(),
+        village_name_bn: villageInput.trim(),
+        requested_leader_id: matchedLeader.id,
+        requested_leader_name: matchedLeader.name,
       });
-      onAuthenticated(created);
+      setServerOnline(syncedToServer);
+      if (!syncedToServer) {
+        Alert.alert(
+          '⚠️ সার্ভার অফলাইন',
+          'আবেদনটি অফলাইন কিউতে রাখা হয়েছে। সার্ভার সংযোগ পেলেই অ্যাডমিন ও আপনার নেতার কাছে পৌঁছে যাবে।'
+        );
+      }
+      onAuthenticated(user, syncedToServer);
     } finally {
       setLoading(false);
     }
@@ -163,6 +318,114 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     { label: 'জেলা নেতা', sub: 'সৈকত (বগুড়া)', user: FALLBACK_CADRES[1] },
     { label: 'কেন্দ্রীয় নেতা', sub: 'মির্জা ফখরুল', user: FALLBACK_CADRES[0] },
   ];
+
+  // Reusable 6-Tier Area & Role Selector Block
+  const renderAreaAndRoleFields = () => (
+    <View style={{ marginTop: 6 }}>
+      <Text style={styles.inputLabel}>১. আপনি কোন পর্যায়ের কর্মী বা নেতা? *</Text>
+      <View style={styles.rolePillRow}>
+        {SELECTABLE_ROLES.map((item) => (
+          <TouchableOpacity
+            key={item.role}
+            style={[styles.rolePill, selectedRole === item.role && styles.rolePillActive]}
+            onPress={() => setSelectedRole(item.role)}
+          >
+            <Text
+              style={[
+                styles.rolePillText,
+                selectedRole === item.role && styles.rolePillTextActive,
+              ]}
+            >
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={styles.inputLabel}>২. বিভাগ নির্বাচন করুন (৮টি বিভাগ) *</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+      >
+        {BD_DIVISIONS_DISTRICTS.map((div) => (
+          <TouchableOpacity
+            key={div.id}
+            style={[styles.geoChip, selectedDivision === div.bn && styles.geoChipActive]}
+            onPress={() => handleSelectDivision(div.bn)}
+          >
+            <Text style={[styles.geoChipText, selectedDivision === div.bn && styles.geoChipTextActive]}>
+              {div.bn}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      <Text style={styles.inputLabel}>
+        ৩. জেলা নির্বাচন করুন ({selectedDivision} বিভাগ — {currentDivObj.districts.length}টি জেলা) *
+      </Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
+      >
+        {currentDivObj.districts.map((dist) => (
+          <TouchableOpacity
+            key={dist}
+            style={[styles.geoChip, selectedDistrict === dist && styles.geoChipActive]}
+            onPress={() => setSelectedDistrict(dist)}
+          >
+            <Text style={[styles.geoChipText, selectedDistrict === dist && styles.geoChipTextActive]}>
+              {dist}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      <Text style={styles.inputLabel}>৪. থানা / উপজেলার নাম *</Text>
+      <TextInput
+        style={styles.input}
+        value={upazilaInput}
+        onChangeText={setUpazilaInput}
+        placeholder="যেমন: সাভার / মিরপুর / শিবগঞ্জ / কোতোয়ালী"
+        placeholderTextColor="#64748b"
+      />
+
+      {roleRequiresUnionVillage && (
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.inputLabel}>৫. ইউনিয়ন / ওয়ার্ড *</Text>
+            <TextInput
+              style={styles.input}
+              value={unionInput}
+              onChangeText={setUnionInput}
+              placeholder="যেমন: তেঁতুলঝোড়া"
+              placeholderTextColor="#64748b"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.inputLabel}>৬. গ্রাম / মহল্লা *</Text>
+            <TextInput
+              style={styles.input}
+              value={villageInput}
+              onChangeText={setVillageInput}
+              placeholder="যেমন: ঝাউচর পশ্চিমপাড়া"
+              placeholderTextColor="#64748b"
+            />
+          </View>
+        </View>
+      )}
+
+      {/* Automatic Area-Matched Superior Leader Banner */}
+      <View style={styles.leaderMatchBox}>
+        <Text style={styles.leaderMatchTitle}>🛡️ অনুমোদনকারী (এলাকা অনুযায়ী স্বয়ংক্রিয় নির্ধারিত):</Text>
+        <Text style={styles.leaderMatchName}>{matchedLeader.name}</Text>
+        <Text style={styles.leaderMatchSub}>
+          আপনার এলাকার ({selectedDistrict} → {upazilaInput || 'থানা'}) ওপরের যেকোনো অনুমোদিত নেতা অথবা কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন আপনাকে অ্যাপ্রুভ করতে পারবেন।
+        </Text>
+      </View>
+    </View>
+  );
 
   return (
     <ScrollView
@@ -177,8 +440,32 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         </View>
         <Text style={styles.brandTitle}>কর্মীশক্তি মোবাইল অ্যাপ</Text>
         <Text style={styles.brandSubtitle}>
-          গ্রাম কর্মী থেকে কেন্দ্রীয় নেতা — সবার জন্য সহজ ও নিরাপদ সাংগঠনিক অ্যাপ
+          গ্রাম কর্মী থেকে কেন্দ্রীয় নেতা — সবার জন্য নিরাপদ সাংগঠনিক অ্যাপ
         </Text>
+
+        {/* Live Server Connectivity Pill */}
+        <TouchableOpacity
+          style={[
+            styles.statusPill,
+            serverOnline === true
+              ? styles.statusPillOnline
+              : serverOnline === false
+              ? styles.statusPillOffline
+              : styles.statusPillChecking,
+          ]}
+          onPress={() => {
+            checkHealth();
+            if (serverOnline === false) setShowServerConfig(true);
+          }}
+        >
+          <Text style={styles.statusPillText}>
+            {serverOnline === true
+              ? '🟢 অ্যাডমিন সার্ভার সংযুক্ত (লাইভ সিঙ্ক চালু)'
+              : serverOnline === false
+              ? '🔴 সার্ভার অফলাইন — ট্যাপ করে সার্ভার URL ঠিক করুন'
+              : '⏳ সার্ভার কানেকশন যাচাই হচ্ছে...'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Mode Switcher */}
@@ -188,7 +475,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
           onPress={() => setMode('login')}
         >
           <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-            সহজ লগইন
+            লগইন (Google / FB / ফোন)
           </Text>
         </TouchableOpacity>
         {appConfig.allow_self_registration && (
@@ -205,34 +492,34 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
       {mode === 'login' ? (
         <View style={styles.card}>
-          {/* 1-TAP SOCIAL LOGIN: GOOGLE & FACEBOOK */}
+          {/* SOCIAL LOGIN BUTTONS */}
           {(appConfig.allow_google_login || appConfig.allow_facebook_login) && (
             <View style={styles.socialSection}>
-              <Text style={styles.sectionLabel}>১-ক্লিকে সোশ্যাল মিডিয়া দিয়ে লগইন</Text>
+              <Text style={styles.sectionLabel}>সোশ্যাল মিডিয়া দিয়ে সহজ লগইন / নিবন্ধন</Text>
 
               {appConfig.allow_google_login && (
                 <TouchableOpacity
                   style={styles.googleBtn}
-                  onPress={() => openSocialFlow('google')}
+                  onPress={() => openSocialModal('google')}
                   disabled={loading}
                 >
                   <View style={styles.googleIconCircle}>
                     <Text style={styles.googleIconText}>G</Text>
                   </View>
-                  <Text style={styles.googleBtnText}>Google দিয়ে সহজে লগইন করুন</Text>
+                  <Text style={styles.googleBtnText}>Google দিয়ে লগইন করুন</Text>
                 </TouchableOpacity>
               )}
 
               {appConfig.allow_facebook_login && (
                 <TouchableOpacity
                   style={styles.facebookBtn}
-                  onPress={() => openSocialFlow('facebook')}
+                  onPress={() => openSocialModal('facebook')}
                   disabled={loading}
                 >
                   <View style={styles.fbIconCircle}>
                     <Text style={styles.fbIconText}>f</Text>
                   </View>
-                  <Text style={styles.facebookBtnText}>Facebook দিয়ে সহজে লগইন করুন</Text>
+                  <Text style={styles.facebookBtnText}>Facebook দিয়ে লগইন করুন</Text>
                 </TouchableOpacity>
               )}
 
@@ -246,8 +533,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
           {/* PHONE + OTP LOGIN */}
           {appConfig.allow_phone_otp_login && (
-            <View style={styles.phoneSection}>
-              <Text style={styles.inputLabel}>আপনার মোবাইল নম্বর (১১ ডিজিট)</Text>
+            <View>
+              <Text style={styles.inputLabel}>নিবন্ধিত মোবাইল নম্বর (১১ ডিজিট)</Text>
               <View style={styles.phoneRow}>
                 <TextInput
                   style={[styles.input, { flex: 1 }]}
@@ -258,9 +545,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                   onChangeText={setPhone}
                 />
                 <TouchableOpacity style={styles.otpSendBtn} onPress={handleSendOtp}>
-                  <Text style={styles.otpSendBtnText}>
-                    {otpSent ? 'পুনরায়' : 'OTP পাঠান'}
-                  </Text>
+                  <Text style={styles.otpSendBtnText}>{otpSent ? 'পুনরায়' : 'OTP পাঠান'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -293,15 +578,15 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             </View>
           )}
 
-          {/* QUICK 1-TAP ROLE SWITCHER FOR TESTING PERMISSIONS */}
+          {/* QUICK 1-TAP ROLE SWITCHER */}
           <View style={styles.demoSection}>
-            <Text style={styles.demoTitle}>⚡ ১-ট্যাপে রোল অনুযায়ী অ্যাপ দেখুন (ডেমো)</Text>
+            <Text style={styles.demoTitle}>⚡ ১-ট্যাপে রোল অনুযায়ী অ্যাপ টেস্ট করুন (অনুমোদিত ডেমো)</Text>
             <View style={styles.demoGrid}>
               {quickDemoAccounts.map((item) => (
                 <TouchableOpacity
                   key={item.user.id}
                   style={styles.demoChip}
-                  onPress={() => onAuthenticated(item.user)}
+                  onPress={() => onAuthenticated(item.user, true)}
                 >
                   <Text style={styles.demoChipRole}>{item.label}</Text>
                   <Text style={styles.demoChipSub}>{item.sub}</Text>
@@ -311,9 +596,9 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
           </View>
         </View>
       ) : (
-        /* REGISTRATION CARD */
+        /* PHONE REGISTRATION CARD WITH MANDATORY 6-TIER AREA */
         <View style={styles.card}>
-          <Text style={styles.sectionLabel}>নতুন কর্মী / নেতা রেজিস্ট্রেশন</Text>
+          <Text style={styles.sectionLabel}>নতুন কর্মী / নেতা নিবন্ধন আবেদন</Text>
 
           <Text style={styles.inputLabel}>আপনার পুরো নাম *</Text>
           <TextInput
@@ -324,108 +609,37 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             onChangeText={setRegName}
           />
 
-          <Text style={styles.inputLabel}>মোবাইল নম্বর *</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="017XXXXXXXX"
-            placeholderTextColor="#64748b"
-            keyboardType="phone-pad"
-            value={regPhone}
-            onChangeText={setRegPhone}
-          />
-
-          <Text style={styles.inputLabel}>আপনার সাংগঠনিক পদবি / রোল নির্বাচন করুন</Text>
-          <View style={styles.rolePillRow}>
-            {(
-              [
-                'CADRE_VILLAGE',
-                'PAGE_PRAMUKH',
-                'LEADER_UNION',
-                'LEADER_UPAZILA',
-                'LEADER_DISTRICT',
-              ] as UserRole[]
-            ).map((r) => (
-              <TouchableOpacity
-                key={r}
-                style={[styles.rolePill, regRole === r && styles.rolePillActive]}
-                onPress={() => setRegRole(r)}
-              >
-                <Text style={[styles.rolePillText, regRole === r && styles.rolePillTextActive]}>
-                  {ROLE_LABELS_BN[r]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           <View style={styles.twoCol}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>জেলা</Text>
+              <Text style={styles.inputLabel}>মোবাইল নম্বর *</Text>
               <TextInput
                 style={styles.input}
-                value={regDistrict}
-                onChangeText={setRegDistrict}
-                placeholder="ঢাকা"
+                placeholder="017XXXXXXXX"
                 placeholderTextColor="#64748b"
+                keyboardType="phone-pad"
+                value={regPhone}
+                onChangeText={setRegPhone}
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>উপজেলা / থানা</Text>
+              <Text style={styles.inputLabel}>ইমেইল (ঐচ্ছিক)</Text>
               <TextInput
                 style={styles.input}
-                value={regUpazila}
-                onChangeText={setRegUpazila}
-                placeholder="সাভার"
+                placeholder="name@gmail.com"
                 placeholderTextColor="#64748b"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={regEmail}
+                onChangeText={setRegEmail}
               />
             </View>
           </View>
 
-          <View style={styles.twoCol}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>ইউনিয়ন / ওয়ার্ড *</Text>
-              <TextInput
-                style={styles.input}
-                value={regUnion}
-                onChangeText={setRegUnion}
-                placeholder="তেঁতুলঝোড়া"
-                placeholderTextColor="#64748b"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>গ্রামের নাম</Text>
-              <TextInput
-                style={styles.input}
-                value={regVillage}
-                onChangeText={setRegVillage}
-                placeholder="ঝাউচর পশ্চিমপাড়া"
-                placeholderTextColor="#64748b"
-              />
-            </View>
-          </View>
-
-          <Text style={styles.inputLabel}>কোন নেতার অধীনে যুক্ত হবেন? (অনুমোদনকারী নেতা) *</Text>
-          <View style={styles.rolePillRow}>
-            {APPROVING_LEADERS.map((ldr) => (
-              <TouchableOpacity
-                key={ldr.id}
-                style={[styles.rolePill, selectedLeaderId === ldr.id && styles.rolePillActive]}
-                onPress={() => setSelectedLeaderId(ldr.id)}
-              >
-                <Text
-                  style={[
-                    styles.rolePillText,
-                    selectedLeaderId === ldr.id && styles.rolePillTextActive,
-                  ]}
-                >
-                  {ldr.name}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {renderAreaAndRoleFields()}
 
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 16 }]}
-            onPress={handleRegisterSubmit}
+            onPress={handlePhoneRegisterSubmit}
             disabled={loading}
           >
             {loading ? (
@@ -437,11 +651,11 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         </View>
       )}
 
-      {/* Server URL Toggle for APK Physical Device Testing */}
+      {/* Server URL Toggle */}
       <View style={{ marginTop: 14, alignItems: 'center' }}>
         <TouchableOpacity onPress={() => setShowServerConfig(!showServerConfig)}>
-          <Text style={{ color: '#64748b', fontSize: 11, fontWeight: '700' }}>
-            ⚙️ সার্ভার URL সেটিংস ({showServerConfig ? 'লুকান' : 'পরিবর্তন করুন'})
+          <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '700' }}>
+            ⚙️ সার্ভার URL সেটিংস ({getApiBase()})
           </Text>
         </TouchableOpacity>
         {showServerConfig && (
@@ -452,95 +666,147 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                 style={[styles.input, { flex: 1 }]}
                 value={serverUrlInput}
                 onChangeText={setServerUrlInput}
-                placeholder="http://192.168.0.100:4000/api"
+                autoCapitalize="none"
+                placeholder="https://... বা http://192.168.0.100:4000/api"
                 placeholderTextColor="#64748b"
               />
               <TouchableOpacity
                 style={styles.otpSendBtn}
-                onPress={() => {
+                onPress={async () => {
                   setApiBase(serverUrlInput);
-                  Alert.alert('সার্ভার সেভ হয়েছে', `বর্তমান সার্ভার: ${getApiBase()}`);
+                  const ok = await mobileApi.checkServerHealth();
+                  setServerOnline(ok);
+                  Alert.alert(
+                    ok ? '🟢 সার্ভার সংযুক্ত হয়েছে!' : '🔴 সংযোগ ব্যর্থ',
+                    ok
+                      ? `সার্ভার (${getApiBase()}) সফলভাবে কানেক্ট হয়েছে!`
+                      : `সার্ভার (${getApiBase()}) পাওয়া যায়নি। পিসি ও ফোন একই Wi-Fi তে আছে কিনা বা URL সঠিক কিনা যাচাই করুন।`
+                  );
                 }}
               >
-                <Text style={styles.otpSendBtnText}>সেভ</Text>
+                <Text style={styles.otpSendBtnText}>টেস্ট ও সেভ</Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
       </View>
 
-      {/* SOCIAL OAUTH ACCOUNT PICKER MODAL */}
+      {/* ===================================================================== */}
+      {/* 2-STEP GOOGLE / FACEBOOK REAL EMAIL + MANDATORY AREA ONBOARDING MODAL */}
+      {/* ===================================================================== */}
       <Modal
-        visible={socialModalProvider !== null}
+        visible={socialProvider !== null}
         transparent
         animationType="slide"
-        onRequestClose={() => setSocialModalProvider(null)}
+        onRequestClose={() => setSocialProvider(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalBox}>
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalBox}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.modalTitle}>
-              {socialModalProvider === 'google'
-                ? '🔵 Google একাউন্ট দিয়ে লগইন'
-                : '🔷 Facebook একাউন্ট দিয়ে লগইন'}
+              {socialProvider === 'google'
+                ? '🔵 Google একাউন্ট ভেরিফিকেশন'
+                : '🔷 Facebook একাউন্ট ভেরিফিকেশন'}
             </Text>
-            <Text style={styles.modalSub}>
-              আপনার প্রোফাইলের নাম, ইমেইল ও পদবি নিশ্চিত করে ১-ট্যাপে প্রবেশ করুন
+            <Text style={styles.stepIndicator}>
+              {socialStep === 1
+                ? 'ধাপ ১/২: আপনার আসল নাম ও ইমেইল দিন'
+                : 'ধাপ ২/২: আপনার সাংগঠনিক পর্যায় ও সম্পূর্ণ ঠিকানা (বাধ্যতামূলক)'}
             </Text>
 
-            <Text style={styles.inputLabel}>আপনার নাম</Text>
-            <TextInput
-              style={styles.input}
-              value={socialName}
-              onChangeText={setSocialName}
-              placeholder="আপনার পুরো নাম"
-              placeholderTextColor="#64748b"
-            />
+            {socialStep === 1 ? (
+              <View>
+                <Text style={styles.inputLabel}>আপনার আসল ইমেইল ঠিকানা *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={socialEmail}
+                  onChangeText={setSocialEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  placeholder={
+                    socialProvider === 'google'
+                      ? 'আপনার আসল জিমেইল লিখুন (যেমন: rahim@gmail.com)'
+                      : 'আপনার ফেসবুক ইমেইল লিখুন'
+                  }
+                  placeholderTextColor="#64748b"
+                />
 
-            <Text style={styles.inputLabel}>ইমেইল / একাউন্ট</Text>
-            <TextInput
-              style={styles.input}
-              value={socialEmail}
-              onChangeText={setSocialEmail}
-              keyboardType="email-address"
-              placeholderTextColor="#64748b"
-            />
+                <Text style={styles.inputLabel}>আপনার পুরো নাম *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={socialName}
+                  onChangeText={setSocialName}
+                  placeholder="আপনার আসল পুরো নাম লিখুন"
+                  placeholderTextColor="#64748b"
+                />
 
-            <Text style={styles.inputLabel}>আপনার পদবি নির্বাচন করুন</Text>
-            <View style={styles.rolePillRow}>
-              {(['CADRE_VILLAGE', 'LEADER_UNION', 'LEADER_UPAZILA'] as UserRole[]).map((r) => (
-                <TouchableOpacity
-                  key={r}
-                  style={[styles.rolePill, socialRole === r && styles.rolePillActive]}
-                  onPress={() => setSocialRole(r)}
-                >
-                  <Text style={[styles.rolePillText, socialRole === r && styles.rolePillTextActive]}>
-                    {ROLE_LABELS_BN[r]}
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={() => setSocialProvider(null)}
+                  >
+                    <Text style={styles.cancelBtnText}>বাতিল</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.confirmSocialBtn,
+                      socialProvider === 'facebook' && { backgroundColor: '#1877F2' },
+                    ]}
+                    onPress={handleSocialStep1Next}
+                    disabled={loading}
+                  >
+                    <Text style={styles.confirmSocialBtnText}>
+                      {loading ? 'যাচাই হচ্ছে...' : 'পরবর্তী: এলাকা নির্বাচন →'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View>
+                <View style={styles.verifiedEmailPill}>
+                  <Text style={styles.verifiedEmailText}>
+                    ✉️ {socialEmail.trim().toLowerCase()} • 👤 {socialName.trim()}
                   </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+                </View>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => setSocialModalProvider(null)}
-              >
-                <Text style={styles.cancelBtnText}>বাতিল</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.confirmSocialBtn,
-                  socialModalProvider === 'facebook' && { backgroundColor: '#1877F2' },
-                ]}
-                onPress={handleConfirmSocialLogin}
-                disabled={loading}
-              >
-                <Text style={styles.confirmSocialBtnText}>
-                  {loading ? 'লগইন হচ্ছে...' : 'নিশ্চিত করুন ও ঢুকুন'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+                <Text style={styles.inputLabel}>আপনার সক্রিয় মোবাইল নম্বর (১১ ডিজিট) *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={socialPhone}
+                  onChangeText={setSocialPhone}
+                  keyboardType="phone-pad"
+                  placeholder="017XXXXXXXX"
+                  placeholderTextColor="#64748b"
+                />
+
+                {renderAreaAndRoleFields()}
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={styles.cancelBtn}
+                    onPress={() => setSocialStep(1)}
+                  >
+                    <Text style={styles.cancelBtnText}>← পেছনে</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.confirmSocialBtn,
+                      socialProvider === 'facebook' && { backgroundColor: '#1877F2' },
+                    ]}
+                    onPress={handleSocialStep2Submit}
+                    disabled={loading}
+                  >
+                    <Text style={styles.confirmSocialBtnText}>
+                      {loading ? 'জমা হচ্ছে...' : 'আবেদন জমা দিন ✓'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </ScrollView>
         </View>
       </Modal>
     </ScrollView>
@@ -549,26 +815,31 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  hero: { alignItems: 'center', marginTop: 18, marginBottom: 20 },
+  scrollContent: { padding: 18, paddingBottom: 44 },
+  hero: { alignItems: 'center', marginTop: 12, marginBottom: 16 },
   logoBox: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 18,
     backgroundColor: '#10b981',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  logoText: { color: '#fff', fontSize: 32, fontWeight: '900' },
-  brandTitle: { color: '#f8fafc', fontSize: 22, fontWeight: '900' },
-  brandSubtitle: {
-    color: '#94a3b8',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
+  logoText: { color: '#fff', fontSize: 30, fontWeight: '900' },
+  brandTitle: { color: '#f8fafc', fontSize: 21, fontWeight: '900' },
+  brandSubtitle: { color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 4 },
+  statusPill: {
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 99,
+    borderWidth: 1,
   },
+  statusPillOnline: { backgroundColor: '#10b9811a', borderColor: '#10b98155' },
+  statusPillOffline: { backgroundColor: '#e11d4822', borderColor: '#e11d4866' },
+  statusPillChecking: { backgroundColor: '#1e293b', borderColor: '#334155' },
+  statusPillText: { color: '#e2e8f0', fontSize: 11, fontWeight: '800' },
   modeTabs: {
     flexDirection: 'row',
     backgroundColor: '#0f172a',
@@ -576,21 +847,21 @@ const styles = StyleSheet.create({
     padding: 4,
     borderWidth: 1,
     borderColor: '#1e293b',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   modeTab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
   modeTabActive: { backgroundColor: '#10b981' },
-  modeTabText: { color: '#94a3b8', fontSize: 13, fontWeight: '700' },
+  modeTabText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
   modeTabTextActive: { color: '#04120c', fontWeight: '900' },
   card: {
     backgroundColor: '#0f172a',
-    borderRadius: 24,
-    padding: 18,
+    borderRadius: 22,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#1e293b',
   },
   sectionLabel: { color: '#e2e8f0', fontSize: 13, fontWeight: '800', marginBottom: 12 },
-  socialSection: { marginBottom: 8 },
+  socialSection: { marginBottom: 6 },
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,56 +901,45 @@ const styles = StyleSheet.create({
   },
   fbIconText: { color: '#1877F2', fontWeight: '900', fontSize: 16 },
   facebookBtnText: { color: '#ffffff', fontWeight: '800', fontSize: 14 },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 16,
-    gap: 10,
-  },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 14, gap: 10 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#1e293b' },
   dividerText: { color: '#64748b', fontSize: 11, fontWeight: '700' },
-  phoneSection: {},
-  inputLabel: { color: '#94a3b8', fontSize: 11, fontWeight: '700', marginBottom: 6, marginTop: 8 },
+  inputLabel: { color: '#94a3b8', fontSize: 11, fontWeight: '700', marginBottom: 5, marginTop: 9 },
   phoneRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   input: {
     backgroundColor: '#080d1a',
     borderWidth: 1,
     borderColor: '#1e293b',
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     color: '#f8fafc',
     fontSize: 13,
   },
   otpSendBtn: {
     backgroundColor: '#0e7490',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     borderRadius: 12,
   },
   otpSendBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   primaryBtn: {
     backgroundColor: '#10b981',
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderRadius: 14,
     alignItems: 'center',
     marginTop: 14,
   },
-  primaryBtnText: { color: '#03150e', fontWeight: '900', fontSize: 14 },
-  demoSection: {
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-  },
-  demoTitle: { color: '#fbbf24', fontSize: 11, fontWeight: '800', marginBottom: 10 },
+  primaryBtnText: { color: '#03150e', fontWeight: '900', fontSize: 13 },
+  demoSection: { marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#1e293b' },
+  demoTitle: { color: '#fbbf24', fontSize: 11, fontWeight: '800', marginBottom: 8 },
   demoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   demoChip: {
     backgroundColor: '#080d1a',
     borderWidth: 1,
     borderColor: '#334155',
     borderRadius: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     minWidth: '47%',
     flexGrow: 1,
@@ -697,23 +957,55 @@ const styles = StyleSheet.create({
   },
   rolePillActive: { backgroundColor: '#10b98125', borderColor: '#10b981' },
   rolePillText: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
-  rolePillTextActive: { color: '#34d399', fontWeight: '800' },
+  rolePillTextActive: { color: '#34d399', fontWeight: '900' },
+  geoChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  geoChipActive: { backgroundColor: '#0e749033', borderColor: '#38bdf8' },
+  geoChipText: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
+  geoChipTextActive: { color: '#38bdf8', fontWeight: '900' },
   twoCol: { flexDirection: 'row', gap: 10 },
+  leaderMatchBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#064e3b33',
+    borderWidth: 1,
+    borderColor: '#10b98155',
+  },
+  leaderMatchTitle: { color: '#34d399', fontSize: 10, fontWeight: '900' },
+  leaderMatchName: { color: '#ffffff', fontSize: 12, fontWeight: '900', marginTop: 3 },
+  leaderMatchSub: { color: '#94a3b8', fontSize: 10, marginTop: 3, lineHeight: 15 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: 'rgba(0,0,0,0.88)',
     justifyContent: 'center',
-    padding: 20,
+    padding: 16,
   },
+  modalScroll: { maxHeight: '92%' },
   modalBox: {
     backgroundColor: '#0f172a',
     borderRadius: 24,
-    padding: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: '#334155',
   },
   modalTitle: { color: '#fff', fontSize: 16, fontWeight: '900' },
-  modalSub: { color: '#94a3b8', fontSize: 12, marginTop: 4, marginBottom: 10 },
+  stepIndicator: { color: '#34d399', fontSize: 11, fontWeight: '800', marginTop: 4, marginBottom: 10 },
+  verifiedEmailPill: {
+    backgroundColor: '#080d1a',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#10b98144',
+    marginBottom: 4,
+  },
+  verifiedEmailText: { color: '#34d399', fontSize: 11, fontWeight: '800' },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 18 },
   cancelBtn: {
     flex: 1,

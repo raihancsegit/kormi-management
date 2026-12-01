@@ -24,7 +24,12 @@ import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { PartyOperationsControl } from '@/components/PartyOperationsControl';
 import { RolePermissionManager } from '@/components/RolePermissionManager';
 import { SystemSettings } from '@/components/SystemSettings';
-import { supabaseInsertCadre, supabaseInsertDossier } from '@/lib/supabase';
+import {
+  supabaseGetCadres,
+  supabaseInsertCadre,
+  supabaseInsertDossier,
+  supabaseUpdateCadre
+} from '@/lib/supabase';
 import { Shield } from 'lucide-react';
 
 function DashboardInner() {
@@ -56,7 +61,15 @@ function DashboardInner() {
             api.getPosts()
           ]);
         if (liveKpis) setKpis(liveKpis);
-        if (liveCadres?.length) setCadres(liveCadres);
+
+        // Merge Backend API cadres + Supabase Cloud cadres so mobile signups appear live!
+        const sbCadres = await supabaseGetCadres();
+        const combinedMap = new Map<string, CadreUser>();
+        (liveCadres || []).forEach((c) => combinedMap.set(c.id, c));
+        (sbCadres || []).forEach((c) => {
+          if (!combinedMap.has(c.id)) combinedMap.set(c.id, c);
+        });
+        if (combinedMap.size > 0) setCadres(Array.from(combinedMap.values()));
 
         // Merge live dossiers with locally persisted custom complaints
         let mergedDossiers = liveDossiers?.length ? liveDossiers : dbStore.getDossiers();
@@ -84,6 +97,23 @@ function DashboardInner() {
       }
     }
     loadLiveData();
+
+    // Auto-poll every 6 seconds so new Mobile App registrations & pending approvals show up live!
+    const pollTimer = setInterval(async () => {
+      try {
+        const [liveCadres, sbCadres] = await Promise.all([api.getCadres(), supabaseGetCadres()]);
+        const combinedMap = new Map<string, CadreUser>();
+        (liveCadres || []).forEach((c) => combinedMap.set(c.id, c));
+        (sbCadres || []).forEach((c) => {
+          if (!combinedMap.has(c.id)) combinedMap.set(c.id, c);
+        });
+        if (combinedMap.size > 0) setCadres(Array.from(combinedMap.values()));
+      } catch {
+        // ignore poll error
+      }
+    }, 6000);
+
+    return () => clearInterval(pollTimer);
   }, []);
 
   // 1. Loading State
@@ -163,6 +193,17 @@ function DashboardInner() {
       approval_note: note
     });
     if (updated) {
+      await supabaseUpdateCadre(cadreId, {
+        approval_status: updated.approval_status,
+        is_verified: updated.is_verified,
+        is_active: updated.is_active,
+        approved_by_id: updated.approved_by_id,
+        approved_by_name: updated.approved_by_name,
+        approved_by_role: updated.approved_by_role,
+        approved_by_unit: updated.approved_by_unit,
+        approved_at: updated.approved_at,
+        approval_note: updated.approval_note
+      });
       setCadres((prev) => prev.map((c) => (c.id === cadreId ? updated : c)));
     }
   };

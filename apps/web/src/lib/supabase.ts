@@ -195,6 +195,18 @@ export async function supabaseInsertCadre(cadre: CadreUser): Promise<boolean> {
   }
 }
 
+export async function supabaseUpdateCadre(id: string, updates: Partial<CadreUser>): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+
+  try {
+    const { error } = await client.from('cadre_users').update(updates).eq('id', id);
+    return !error;
+  } catch (err) {
+    return false;
+  }
+}
+
 export async function supabaseGetDossiers(): Promise<AdverseDossier[] | null> {
   const client = getSupabaseClient();
   if (!client) return null;

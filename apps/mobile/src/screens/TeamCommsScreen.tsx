@@ -53,12 +53,38 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [approvalNoteInput, setApprovalNoteInput] = useState('সরেজমিনে পরিচয় যাচাই করে অনুমোদন দেওয়া হলো।');
 
-  const pendingApplicants = cadres.filter(
-    (c) =>
-      c.approval_status === 'PENDING' &&
-      (c.requested_leader_id === currentUser.id ||
-        (ROLE_RANK[currentUser.role] ?? 1) >= 4)
-  );
+  const norm = (s?: string) => (s || '').trim().toLowerCase();
+  const myLeaderRank = ROLE_RANK[currentUser.role] ?? 1;
+
+  // Area-matched hierarchical pending approvals:
+  // Leaders see ALL pending applicants strictly below their rank within their geographic jurisdiction!
+  const pendingApplicants = cadres.filter((c) => {
+    if (c.approval_status !== 'PENDING') return false;
+    if (c.id === currentUser.id) return false;
+    if (c.requested_leader_id === currentUser.id) return true;
+    const appRank = ROLE_RANK[c.role] ?? 1;
+    if (myLeaderRank <= appRank) return false;
+    if (currentUser.role === 'HIGH_COMMAND_CENTRAL') return true;
+    if (currentUser.role === 'LEADER_DIVISION') {
+      return norm(c.division_name_bn) === norm(currentUser.division_name_bn);
+    }
+    if (currentUser.role === 'LEADER_DISTRICT') {
+      return norm(c.district_name_bn) === norm(currentUser.district_name_bn);
+    }
+    if (currentUser.role === 'LEADER_UPAZILA') {
+      return (
+        norm(c.district_name_bn) === norm(currentUser.district_name_bn) &&
+        norm(c.upazila_name_bn).includes(norm(currentUser.upazila_name_bn))
+      );
+    }
+    if (currentUser.role === 'LEADER_UNION') {
+      return (
+        norm(c.district_name_bn) === norm(currentUser.district_name_bn) &&
+        norm(c.union_name_bn).includes(norm(currentUser.union_name_bn))
+      );
+    }
+    return false;
+  });
 
   const handleLeaderDecision = async (applicant: CadreUser, status: 'APPROVED' | 'REJECTED') => {
     const apiUpdated = await mobileApi.approveOrRejectCadre(applicant.id, {
@@ -487,13 +513,20 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                     }}
                   >
                     <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>
-                      {app.full_name}
+                      {app.full_name} ({app.designation_bn || app.role})
                     </Text>
                     <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>
-                      📱 {app.phone} • মাধ্যম: {app.auth_provider || 'phone'}
+                      📱 {app.phone} {app.email ? `• ✉️ ${app.email}` : ''} ({app.auth_provider || 'phone'})
                     </Text>
                     <Text style={{ color: '#38bdf8', fontSize: 11, marginTop: 2 }}>
-                      📍 {app.village_name_bn ? `${app.village_name_bn}, ` : ''}{app.union_name_bn || app.unit_name_bn}
+                      📍 {[
+                        app.village_name_bn && `গ্রাম: ${app.village_name_bn}`,
+                        app.union_name_bn && `ইউনিয়ন: ${app.union_name_bn}`,
+                        app.upazila_name_bn && `থানা: ${app.upazila_name_bn}`,
+                        app.district_name_bn && `জেলা: ${app.district_name_bn}`,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || app.unit_name_bn}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                       <TouchableOpacity

@@ -93,11 +93,16 @@ export default function App() {
         <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
         <MobileAuthScreen
           appConfig={appConfig}
-          onAuthenticated={async (user) => {
+          cadres={cadres}
+          onAuthenticated={async (user, syncedToServer) => {
             setCurrentUser(user);
             await saveUserSession(user);
             setActiveTab('home');
-            syncOfflineAndConfig();
+            if (syncedToServer === false) {
+              refreshPendingOfflineCount();
+            } else {
+              syncOfflineAndConfig();
+            }
           }}
         />
       </SafeAreaView>
@@ -139,12 +144,36 @@ export default function App() {
               আবেদনকারী: {currentUser.full_name}
             </Text>
             <Text style={{ color: '#94a3b8', fontSize: 11 }}>
-              মোবাইল: {currentUser.phone} • পদবি: {ROLE_LABELS_BN[currentUser.role]}
+              মোবাইল: {currentUser.phone} {currentUser.email ? `• ইমেইল: ${currentUser.email}` : ''}
+            </Text>
+            <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '700' }}>
+              পর্যায়: {ROLE_LABELS_BN[currentUser.role]}
             </Text>
             <Text style={{ color: '#34d399', fontSize: 11 }}>
-              এলাকা: {currentUser.village_name_bn ? `${currentUser.village_name_bn}, ` : ''}{currentUser.union_name_bn || currentUser.unit_name_bn}
+              ঠিকানা: {[
+                currentUser.village_name_bn && `গ্রাম: ${currentUser.village_name_bn}`,
+                currentUser.union_name_bn && `ইউনিয়ন: ${currentUser.union_name_bn}`,
+                currentUser.upazila_name_bn && `থানা: ${currentUser.upazila_name_bn}`,
+                currentUser.district_name_bn && `জেলা: ${currentUser.district_name_bn}`,
+                currentUser.division_name_bn && `বিভাগ: ${currentUser.division_name_bn}`,
+              ]
+                .filter(Boolean)
+                .join(', ') || currentUser.unit_name_bn}
             </Text>
           </View>
+
+          {offlinePendingCount > 0 && (
+            <TouchableOpacity
+              style={[styles.maintBtn, { width: '100%', alignItems: 'center', backgroundColor: '#d97706' }]}
+              onPress={async () => {
+                await syncOfflineAndConfig();
+              }}
+            >
+              <Text style={[styles.maintBtnText, { color: '#fff' }]}>
+                📤 আবেদনটি অ্যাডমিন সার্ভারে পুনরায় পাঠান ({offlinePendingCount} পেন্ডিং)
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {!isRejected && (
             <TouchableOpacity

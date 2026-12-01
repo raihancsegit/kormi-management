@@ -1,8 +1,101 @@
 import * as http from 'http';
+import * as fs from 'fs';
+import * as path from 'path';
 import { dbStore } from '@kormi/database';
-import { ReactionType, AdverseDossier } from '@kormi/shared-types';
+import { ReactionType, AdverseDossier, CadreUser, UserRole } from '@kormi/shared-types';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
+const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
+
+const ROLE_RANK: Record<UserRole, number> = {
+  HIGH_COMMAND_CENTRAL: 7,
+  LEADER_DIVISION: 6,
+  LEADER_DISTRICT: 5,
+  LEADER_UPAZILA: 4,
+  LEADER_UNION: 3,
+  PAGE_PRAMUKH: 2,
+  CADRE_VILLAGE: 1,
+  PUBLIC_CITIZEN: 0
+};
+
+// Load persisted cadres on startup so mobile registrations survive restarts
+try {
+  if (fs.existsSync(PERSIST_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(PERSIST_FILE, 'utf8'));
+    if (Array.isArray(saved) && saved.length > 0) {
+      const existingIds = new Set(dbStore.users.map((u) => u.id));
+      saved.forEach((u: CadreUser) => {
+        if (existingIds.has(u.id)) {
+          const idx = dbStore.users.findIndex((x) => x.id === u.id);
+          if (idx !== -1) dbStore.users[idx] = u;
+        } else {
+          dbStore.users.unshift(u);
+        }
+      });
+    }
+  }
+} catch (e) {
+  console.warn('[Persist] Could not load saved cadres:', e);
+}
+
+function saveCadresToDisk() {
+  try {
+    fs.writeFileSync(PERSIST_FILE, JSON.stringify(dbStore.users, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save cadres:', e);
+  }
+}
+
+// Find the closest matching superior leader for a new cadre's area & role
+function findAreaSuperiorLeader(applicant: {
+  role: UserRole;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+}): { id: string; name: string } {
+  const myRank = ROLE_RANK[applicant.role] ?? 1;
+  const approvedLeaders = dbStore.users.filter(
+    (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && (ROLE_RANK[u.role] ?? 0) > myRank
+  );
+
+  const norm = (s?: string) => (s || '').trim().toLowerCase();
+
+  // 1. Exact Union match (for Village / Booth cadres)
+  if (applicant.union_name_bn) {
+    const uniMatch = approvedLeaders.find(
+      (l) => l.role === 'LEADER_UNION' && norm(l.union_name_bn).includes(norm(applicant.union_name_bn))
+    );
+    if (uniMatch) return { id: uniMatch.id, name: `${uniMatch.full_name} (${uniMatch.designation_bn || 'ইউনিয়ন নেতা'})` };
+  }
+  // 2. Exact Thana / Upazila match
+  if (applicant.upazila_name_bn) {
+    const upzMatch = approvedLeaders.find(
+      (l) => l.role === 'LEADER_UPAZILA' && norm(l.upazila_name_bn).includes(norm(applicant.upazila_name_bn))
+    );
+    if (upzMatch) return { id: upzMatch.id, name: `${upzMatch.full_name} (${upzMatch.designation_bn || 'উপজেলা/থানা নেতা'})` };
+  }
+  // 3. Exact District match
+  if (applicant.district_name_bn) {
+    const distMatch = approvedLeaders.find(
+      (l) => l.role === 'LEADER_DISTRICT' && norm(l.district_name_bn).includes(norm(applicant.district_name_bn))
+    );
+    if (distMatch) return { id: distMatch.id, name: `${distMatch.full_name} (${distMatch.designation_bn || 'জেলা নেতা'})` };
+  }
+  // 4. Exact Division match
+  if (applicant.division_name_bn) {
+    const divMatch = approvedLeaders.find(
+      (l) => l.role === 'LEADER_DIVISION' && norm(l.division_name_bn).includes(norm(applicant.division_name_bn))
+    );
+    if (divMatch) return { id: divMatch.id, name: `${divMatch.full_name} (${divMatch.designation_bn || 'বিভাগীয় নেতা'})` };
+  }
+  // 5. Fallback to Central Administration
+  const central = dbStore.users.find((u) => u.role === 'HIGH_COMMAND_CENTRAL');
+  return {
+    id: central?.id || 'user-001',
+    name: `${central?.full_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'} (কেন্দ্রীয় হাই-কমান্ড)`
+  };
+}
 
 interface JsonResponse {
   success: boolean;
@@ -151,6 +244,7 @@ const server = http.createServer(async (req, res) => {
       if (!updated) {
         return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
       }
+      saveCadresToDisk();
       return sendJson(res, 200, {
         success: true,
         message: updated.approval_status === 'APPROVED' ? 'কর্মী সফলভাবে অনুমোদিত হয়েছে।' : 'আবেদন বাতিল করা হয়েছে।',
@@ -360,26 +454,43 @@ const server = http.createServer(async (req, res) => {
       const config = dbStore.getAppConfig();
       const needsApproval = Boolean(config.require_admin_approval_for_new_users);
       const randomDigits = Math.floor(10000 + Math.random() * 90000);
+      const applicantRole: UserRole = body.role || 'CADRE_VILLAGE';
+      const autoLeader = findAreaSuperiorLeader({
+        role: applicantRole,
+        division_name_bn: body.division_name_bn,
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn,
+        union_name_bn: body.union_name_bn
+      });
+      const fullAddressUnit = [
+        body.village_name_bn?.trim(),
+        body.union_name_bn?.trim(),
+        body.upazila_name_bn?.trim(),
+        body.district_name_bn?.trim()
+      ]
+        .filter(Boolean)
+        .join(' • ');
+
       const newCadre = {
         id: `user-${Date.now()}`,
         full_name: body.full_name.trim(),
         phone: body.phone.trim(),
-        email: body.email?.trim(),
+        email: body.email?.trim() || undefined,
         nid_number: body.nid_number.trim(),
         blood_group: body.blood_group || 'O+',
-        role: body.role || 'CADRE_VILLAGE',
+        role: applicantRole,
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
-        unit_id: body.unit_id || 'unit-general',
-        unit_name_bn: body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} সাংগঠনিক সেল`,
-        division_name_bn: body.division_name_bn || 'ঢাকা',
-        district_name_bn: body.district_name_bn || 'ঢাকা',
-        upazila_name_bn: body.upazila_name_bn || 'সাভার',
-        union_name_bn: body.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
-        village_name_bn: body.village_name_bn || 'পূর্বপাড়া',
-        requested_leader_id: body.requested_leader_id || 'user-005',
-        requested_leader_name: body.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
-        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || 'user-005'),
-        auth_provider: 'phone',
+        unit_id: body.unit_id || `unit-${Date.now()}`,
+        unit_name_bn: fullAddressUnit || body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} ইউনিট`,
+        division_name_bn: body.division_name_bn?.trim() || 'ঢাকা',
+        district_name_bn: body.district_name_bn?.trim() || 'ঢাকা',
+        upazila_name_bn: body.upazila_name_bn?.trim() || '',
+        union_name_bn: body.union_name_bn?.trim() || '',
+        village_name_bn: body.village_name_bn?.trim() || '',
+        requested_leader_id: body.requested_leader_id || autoLeader.id,
+        requested_leader_name: body.requested_leader_name || autoLeader.name,
+        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || autoLeader.id),
+        auth_provider: body.auth_provider || 'phone',
         approval_status: needsApproval ? 'PENDING' : 'APPROVED',
         approved_by_name: needsApproval ? undefined : 'অটো-অনুমোদিত',
         avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
@@ -391,6 +502,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       dbStore.users.unshift(newCadre as any);
+      saveCadresToDisk();
 
       return sendJson(res, 201, {
         success: true,
@@ -472,7 +584,24 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 22. Social Media Login (Google & Facebook) for Mobile App
+    // 22A. Check if Social Email already exists (for 2-Step Google/Facebook Onboarding)
+    if (pathname === '/api/auth/social-check' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const email = (body.email || '').trim().toLowerCase();
+      if (!email) {
+        return sendJson(res, 400, { success: false, error: 'সঠিক ইমেইল দিন।' });
+      }
+      const existing = dbStore.getUsers().find((u) => u.email?.toLowerCase() === email);
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          exists: Boolean(existing),
+          user: existing || null
+        }
+      });
+    }
+
+    // 22. Social Media Login / Registration (Google & Facebook) with Mandatory Area Info
     if (pathname === '/api/auth/social' && method === 'POST') {
       const body = await parseJsonBody(req);
       const provider: 'google' | 'facebook' = body.provider === 'facebook' ? 'facebook' : 'google';
@@ -492,8 +621,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       const email = (body.email || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'অনুগ্রহ করে আপনার সঠিক Google/Facebook ইমেইল প্রদান করুন।'
+        });
+      }
+
       const existing = dbStore.getUsers().find(
-        (u) => (email && u.email?.toLowerCase() === email) || (body.phone && u.phone === body.phone)
+        (u) => (email && u.email?.toLowerCase() === email) || (body.phone && u.phone === body.phone.trim())
       );
 
       if (existing) {
@@ -508,27 +644,52 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      // Enforce area & role info for brand new social users!
+      if (!body.district_name_bn || !body.upazila_name_bn) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'নতুন নিবন্ধনের জন্য আপনার পর্যায় এবং সম্পূর্ণ ঠিকানা (বিভাগ, জেলা, থানা/উপজেলা, ইউনিয়ন, গ্রাম) আবশ্যক।'
+        });
+      }
+
       const needsApproval = Boolean(config.require_admin_approval_for_new_users);
       const randomDigits = Math.floor(10000 + Math.random() * 90000);
+      const applicantRole: UserRole = body.role || 'CADRE_VILLAGE';
+      const autoLeader = findAreaSuperiorLeader({
+        role: applicantRole,
+        division_name_bn: body.division_name_bn,
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn,
+        union_name_bn: body.union_name_bn
+      });
+      const fullAddressUnit = [
+        body.village_name_bn?.trim(),
+        body.union_name_bn?.trim(),
+        body.upazila_name_bn?.trim(),
+        body.district_name_bn?.trim()
+      ]
+        .filter(Boolean)
+        .join(' • ');
+
       const newSocialCadre: any = {
         id: `user-${provider}-${Date.now()}`,
-        full_name: body.full_name || (provider === 'google' ? 'মো. রাকিবুল ইসলাম (Google)' : 'মো. তানভীর আহমেদ (Facebook)'),
-        phone: body.phone || `017${Math.floor(10000000 + Math.random() * 89999999)}`,
-        email: email || `cadre.${randomDigits}@${provider === 'google' ? 'gmail.com' : 'facebook.com'}`,
-        nid_number: `1996${randomDigits}0001`,
-        blood_group: 'O+',
-        role: body.role || 'CADRE_VILLAGE',
+        full_name: body.full_name?.trim() || email.split('@')[0],
+        phone: body.phone?.trim() || `017${Math.floor(10000000 + Math.random() * 89999999)}`,
+        email: email,
+        nid_number: body.nid_number?.trim() || `1996${randomDigits}0001`,
+        blood_group: body.blood_group || 'O+',
+        role: applicantRole,
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
-        unit_id: 'uni-savar-union',
-        unit_name_bn: body.unit_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-        division_name_bn: body.division_name_bn || 'ঢাকা',
-        district_name_bn: body.district_name_bn || 'ঢাকা',
-        upazila_name_bn: body.upazila_name_bn || 'সাভার',
-        union_name_bn: body.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
-        village_name_bn: body.village_name_bn || 'পূর্বপাড়া',
-        requested_leader_id: body.requested_leader_id || 'user-005',
-        requested_leader_name: body.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
-        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || 'user-005'),
+        unit_id: `unit-${Date.now()}`,
+        unit_name_bn: fullAddressUnit || `${body.district_name_bn} ইউনিট`,
+        division_name_bn: body.division_name_bn?.trim() || 'ঢাকা',
+        district_name_bn: body.district_name_bn?.trim(),
+        upazila_name_bn: body.upazila_name_bn?.trim(),
+        union_name_bn: body.union_name_bn?.trim() || '',
+        village_name_bn: body.village_name_bn?.trim() || '',
+        requested_leader_id: body.requested_leader_id || autoLeader.id,
+        requested_leader_name: body.requested_leader_name || autoLeader.name,
+        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || autoLeader.id),
         auth_provider: provider,
         approval_status: needsApproval ? 'PENDING' : 'APPROVED',
         avatar_url: body.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
@@ -540,6 +701,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       dbStore.users.unshift(newSocialCadre);
+      saveCadresToDisk();
 
       return sendJson(res, 201, {
         success: true,
