@@ -54,7 +54,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
         id: 'c-1',
         post_id: 'post-1',
         user_id: 'user-002',
-        user_name: 'সালাহউদ্দিন আহমেদ',
+        user_name: 'মো. আখতারুজ্জামান',
         user_role: 'বিভাগীয় সম্পাদক',
         comment: 'মাঠের শৃঙ্খলা বজায় রেখে প্রতিটি বুথ কমিটি চূড়ান্ত করুন। চট্টগ্রাম থেকে লাল সালাম!',
         created_at: '১০ মিনিট আগে'

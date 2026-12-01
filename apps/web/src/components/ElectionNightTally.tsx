@@ -126,7 +126,7 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
       invalid_votes: 42,
       is_verified: false,
       has_discrepancy: true,
-      agent_name: 'সালাহউদ্দিন আহমেদ',
+      agent_name: 'মো. আখতারুজ্জামান',
       reported_at: 'রাত ৮:৪০'
     }
   ]);

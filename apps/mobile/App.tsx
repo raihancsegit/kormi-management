@@ -34,6 +34,7 @@ import { WalkieTalkieScreen } from './src/screens/WalkieTalkieScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 
 type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'ptt' | 'profile';
+type ServiceSubTab = 'fund' | 'blood' | 'qr' | 'poster' | 'survey';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<CadreUser | null>(null);
@@ -41,7 +42,13 @@ export default function App() {
   const [appConfig, setAppConfig] = useState<MobileAppConfig>(DEFAULT_MOBILE_CONFIG);
   const [cadres, setCadres] = useState<CadreUser[]>(FALLBACK_CADRES);
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
+  const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('fund');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
+
+  const handleQuickNavigate = (tab: MobileTab, subTab?: ServiceSubTab) => {
+    if (subTab) setServiceSubTab(subTab);
+    setActiveTab(tab);
+  };
 
   const syncOfflineAndConfig = useCallback(async (userOverride?: CadreUser | null) => {
     const [cfg, team, queueRes] = await Promise.all([
@@ -267,23 +274,23 @@ export default function App() {
     );
   }
 
-  // 4. Build Dynamic Bottom Tabs strictly from Web Admin Role Permissions
+  // 4. Build Dynamic Bottom Tabs strictly from Web Admin Role Permissions (Plain Bengali Labels!)
   const allowedTabs: { id: MobileTab; icon: string; label: string }[] = [
     { id: 'home', icon: '🏠', label: 'হোম' },
   ];
 
   if (permissions.can_send_direct_message || permissions.can_voice_call || permissions.can_view_subordinates) {
-    allowedTabs.push({ id: 'comms', icon: '📞', label: 'টিম/কল' });
+    allowedTabs.push({ id: 'comms', icon: '📞', label: 'কথা/কল' });
   }
 
   if (permissions.can_submit_complaint) {
     allowedTabs.push({ id: 'complaint', icon: '🛡️', label: 'অভিযোগ' });
   }
 
-  allowedTabs.push({ id: 'services', icon: '⚡', label: 'সেবা/জরিপ' });
+  allowedTabs.push({ id: 'services', icon: '⛵', label: 'সেবা' });
 
   if (permissions.can_walkie_talkie) {
-    allowedTabs.push({ id: 'ptt', icon: '📻', label: 'SOS' });
+    allowedTabs.push({ id: 'ptt', icon: '🆘', label: 'বিপদ' });
   }
 
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
@@ -294,25 +301,25 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
+      <StatusBar barStyle="light-content" backgroundColor="#051a14" />
 
-      {/* Top Mobile Command Header */}
+      {/* Top Mobile Command Header — Awami League Green & Red Branding */}
       <View style={styles.topHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <View style={styles.miniLogo}>
-            <Text style={styles.miniLogoText}>ক</Text>
+            <Text style={styles.miniLogoText}>⛵</Text>
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.topUserName} numberOfLines={1}>
-              {currentUser.full_name}
+              জয় বাংলা • {currentUser.full_name}
             </Text>
             <Text style={styles.topUserRole} numberOfLines={1}>
-              {ROLE_LABELS_BN[currentUser.role]} • {currentUser.union_name_bn || currentUser.unit_name_bn}
+              {ROLE_LABELS_BN[currentUser.role]} • 🏅 {currentUser.loyalty_points} পয়েন্ট
             </Text>
           </View>
         </View>
         <TouchableOpacity style={styles.syncPill} onPress={() => syncOfflineAndConfig()}>
-          <Text style={styles.syncPillText}>● সিঙ্ক</Text>
+          <Text style={styles.syncPillText}>🔄 আপডেট</Text>
         </TouchableOpacity>
       </View>
 
@@ -337,7 +344,11 @@ export default function App() {
       {/* Active Screen Content */}
       <View style={{ flex: 1 }}>
         {safeActiveTab === 'home' && (
-          <FeedAndOpsScreen currentUser={currentUser} permissions={permissions} />
+          <FeedAndOpsScreen
+            currentUser={currentUser}
+            permissions={permissions}
+            onQuickNavigate={handleQuickNavigate}
+          />
         )}
 
         {safeActiveTab === 'comms' && (
@@ -365,6 +376,7 @@ export default function App() {
             currentUser={currentUser}
             permissions={permissions}
             cadres={cadres}
+            initialTab={serviceSubTab}
             onOfflineQueued={refreshPendingOfflineCount}
           />
         )}
@@ -425,10 +437,12 @@ const styles = StyleSheet.create({
     borderBottomColor: '#1e293b',
   },
   miniLogo: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 12,
-    backgroundColor: '#10b981',
+    backgroundColor: '#006A4E',
+    borderWidth: 1.5,
+    borderColor: '#DC143C',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -322,7 +322,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     { label: 'ইউনিয়ন নেতা', sub: 'রাশেদ (তেঁতুলঝোড়া)', user: FALLBACK_CADRES[3] },
     { label: 'উপজেলা নেতা', sub: 'শাকিল (সাভার)', user: FALLBACK_CADRES[2] },
     { label: 'জেলা নেতা', sub: 'সৈকত (বগুড়া)', user: FALLBACK_CADRES[1] },
-    { label: 'কেন্দ্রীয় নেতা', sub: 'মির্জা ফখরুল', user: FALLBACK_CADRES[0] },
+    { label: 'কেন্দ্রীয় নেতা', sub: 'মাহবুবউল আলম', user: FALLBACK_CADRES[0] },
   ];
 
   // Reusable 6-Tier Area & Role Selector Block
@@ -439,15 +439,23 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Top Brand Hero */}
+      {/* Top Brand Hero — Bangladesh Awami League */}
       <View style={styles.hero}>
-        <View style={styles.logoBox}>
-          <Text style={styles.logoText}>ক</Text>
+        <View style={[styles.logoBox, { backgroundColor: '#006A4E', borderWidth: 2, borderColor: '#DC143C' }]}>
+          <Text style={[styles.logoText, { fontSize: 28 }]}>⛵</Text>
         </View>
-        <Text style={styles.brandTitle}>কর্মীশক্তি মোবাইল অ্যাপ</Text>
-        <Text style={styles.brandSubtitle}>
-          গ্রাম কর্মী থেকে কেন্দ্রীয় নেতা — সবার জন্য নিরাপদ সাংগঠনিক অ্যাপ
+        <Text style={{ color: '#f87171', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 2 }}>
+          জয় বাংলা • জয় বঙ্গবন্ধু
         </Text>
+        <Text style={styles.brandTitle}>বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ</Text>
+        <Text style={styles.brandSubtitle}>
+          গ্রাম কর্মী থেকে কেন্দ্রীয় নেতা — সবার জন্য সহজ, পরিষ্কার ও নিরাপদ সাংগঠনিক অ্যাপ
+        </Text>
+        <View style={{ backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#1e293b', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 }}>
+          <Text style={{ color: '#cbd5e1', fontSize: 11, textAlign: 'center', lineHeight: 16 }}>
+            💡 <Text style={{ fontWeight: '900', color: '#34d399' }}>সহজ নিয়ম:</Text> নতুন কর্মী হলে Google/Facebook বা "নতুন কর্মী নিবন্ধন" দিয়ে আপনার গ্রাম-ইউনিয়ন-থানা-জেলা দিন। আপনার এলাকার নেতা অ্যাপ্রুভ করলেই অ্যাপ খুলে যাবে।
+          </Text>
+        </View>
 
         {/* Live Server Connectivity Pill */}
         <TouchableOpacity

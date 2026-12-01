@@ -27,6 +27,7 @@ interface PartyServicesHubScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   cadres: CadreUser[];
+  initialTab?: HubTab;
   onOfflineQueued: () => void;
 }
 
@@ -38,9 +39,14 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   currentUser,
   permissions,
   cadres,
+  initialTab,
   onOfflineQueued,
 }) => {
-  const [tab, setTab] = useState<HubTab>('fund');
+  const [tab, setTab] = useState<HubTab>(initialTab || 'fund');
+
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
 
   // 1. Party Fund State
   const [funds, setFunds] = useState<PartyFundTransaction[]>([]);
@@ -278,7 +284,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
     if (!selectedTpl) return;
     try {
       await Share.share({
-        message: `${selectedTpl.slogan_bn}\n${posterCustomLine ? posterCustomLine + '\n' : ''}\n— ${currentUser.full_name}\n${currentUser.designation_bn || ROLE_LABELS_BN[currentUser.role]}\n${currentUser.unit_name_bn || ''}\n#কর্মীশক্তি #পরিবর্তনের_ডাক`,
+        message: `⛵ জয় বাংলা, জয় বঙ্গবন্ধু!\n${selectedTpl.slogan_bn}\n${posterCustomLine ? posterCustomLine + '\n' : ''}\n— ${currentUser.full_name}\n${currentUser.designation_bn || ROLE_LABELS_BN[currentUser.role]}\n${currentUser.unit_name_bn || ''}\n#বাংলাদেশ_আওয়ামী_লীগ #জয়_বাংলা #নৌকা`,
       });
       await mobileApi.awardActionPoints({
         cadre_id: currentUser.id,

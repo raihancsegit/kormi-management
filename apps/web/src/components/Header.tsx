@@ -23,23 +23,23 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="sticky top-0 z-40 bg-obsidian-900/95 border-b border-slate-800/80 px-4 sm:px-6 py-3 flex items-center justify-between backdrop-blur-xl">
-      {/* Brand & Command Identity */}
+      {/* Brand & Command Identity — Bangladesh Awami League */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-emerald-600/30">
-          ক
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#006A4E] via-emerald-600 to-[#DC143C] border border-rose-500/40 flex items-center justify-center font-black text-white text-xl shadow-lg shadow-emerald-600/30">
+          ⛵
         </div>
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-base font-extrabold text-white tracking-tight">
-              কর্মী শক্তি ওএস
+              বাংলাদেশ আওয়ামী লীগ • কর্মী কমান্ড
             </h1>
             <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              লাইভ কমান্ড v3.0
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+              জয় বাংলা • লাইভ
             </span>
           </div>
           <p className="text-[11px] text-slate-400">
-            জাতীয় হাই-কমান্ড ও সাংগঠনিক ইন্টেলিজেন্স প্ল্যাটফর্ম
+            কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন, সাংগঠনিক মনিটরিং ও তৃণমূল কর্মী ব্যবস্থাপনা
           </p>
         </div>
       </div>

@@ -690,15 +690,15 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               {/* Card Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-xs">
-                    ক
+                  <div className="w-7 h-7 rounded-lg bg-[#006A4E] border border-rose-500/60 flex items-center justify-center font-black text-sm">
+                    ⛵
                   </div>
                   <div>
                     <div className="text-xs font-black tracking-wider uppercase">
-                      কর্মী শক্তি কেন্দ্রীয় পরিষদ
+                      বাংলাদেশ আওয়ামী লীগ
                     </div>
                     <div className="text-[9px] text-emerald-400">
-                      গণতান্ত্রিক মুক্তি কমান্ড
+                      জয় বাংলা • জয় বঙ্গবন্ধু
                     </div>
                   </div>
                 </div>

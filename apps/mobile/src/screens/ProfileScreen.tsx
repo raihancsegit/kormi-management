@@ -196,7 +196,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* Digital Smart ID Card with Live Avatar & Edit Profile CTA */}
       <View style={styles.idCard}>
         <View style={styles.idTopRow}>
-          <Text style={styles.idBrand}>কর্মীশক্তি ডিজিটাল স্মার্ট আইডি</Text>
+          <Text style={styles.idBrand}>⛵ বাংলাদেশ আওয়ামী লীগ • স্মার্ট আইডি</Text>
           <View style={styles.providerBadge}>
             <Text style={styles.providerText}>
               {currentUser.auth_provider === 'google'

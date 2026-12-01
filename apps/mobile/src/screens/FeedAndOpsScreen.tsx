@@ -16,6 +16,10 @@ import { getApiBase } from '../config/api';
 interface FeedAndOpsScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
+  onQuickNavigate?: (
+    tab: 'home' | 'comms' | 'complaint' | 'services' | 'ptt' | 'profile',
+    subTab?: 'fund' | 'blood' | 'qr' | 'poster' | 'survey'
+  ) => void;
 }
 
 const SAMPLE_VOTERS = [
@@ -27,18 +31,20 @@ const SAMPLE_VOTERS = [
 export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   currentUser,
   permissions,
+  onQuickNavigate,
 }) => {
-  const [subTab, setSubTab] = useState<'feed' | 'report' | 'voter' | 'e10' | 'legal'>('feed');
+  const [subTab, setSubTab] = useState<'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal'>('menu');
+  const [showEasyGuide, setShowEasyGuide] = useState(false);
 
   // Social Feed state
   const [posts, setPosts] = useState([
     {
       id: 'p1',
       author: 'রাশেদ চৌধুরী জীবন',
-      role: 'ইউনিয়ন সভাপতি',
+      role: 'ইউনিয়ন আওয়ামী লীগ সভাপতি',
       unit: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
       time: '২০ মিনিট আগে',
-      caption: 'আজ ঝাউচর ও তেঁতুলঝোড়া ৩নং ওয়ার্ডে ভোটার ডোর-টু-ডোর গণসংযোগ ও উঠান বৈঠক সম্পন্ন হয়েছে। সাধারণ মানুষ পরিবর্তনের পক্ষে ঐক্যবদ্ধ! ✊🇧🇩',
+      caption: 'জয় বাংলা! আজ ঝাউচর ও তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে নৌকা মার্কার গণসংযোগ ও উঠান বৈঠক সম্পন্ন হয়েছে। সাধারণ মানুষ উন্নয়ন ও মুক্তিযুদ্ধের চেতনায় ঐক্যবদ্ধ! ⛵🇧🇩',
       salutes: 94,
       saluted: false,
       image: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=600',
@@ -46,10 +52,10 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     {
       id: 'p2',
       author: 'তানভীর হাসান সৈকত',
-      role: 'জেলা সভাপতি',
+      role: 'জেলা আওয়ামী লীগ সভাপতি',
       unit: 'বগুড়া জেলা কমিটি',
       time: '১ ঘণ্টা আগে',
-      caption: 'প্রতিটি ভোটকেন্দ্রের বুথ কমিটি ও পোলিং এজেন্টদের চূড়ান্ত প্রশিক্ষণ সম্পন্ন। ভোটের রাতে E-10 শিট আপলোডে সবাই প্রস্তুত থাকুন।',
+      caption: 'প্রতিটি ভোটকেন্দ্রের বুথ কমিটি ও পোলিং এজেন্টদের চূড়ান্ত প্রশিক্ষণ সম্পন্ন। ভোটের দিন সবাই নিজ নিজ কেন্দ্রে ঐক্যবদ্ধভাবে দায়িত্ব পালন করুন। জয় বাংলা, জয় বঙ্গবন্ধু!',
       salutes: 162,
       saluted: true,
       image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=600',
@@ -88,8 +94,9 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     try {
       await fetch(`${getApiBase()}/posts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'bypass-tunnel-reminder': 'true' },
         body: JSON.stringify({
+          author_id: currentUser.id,
           author_name: item.author,
           author_role: item.role,
           author_unit_bn: item.unit,
@@ -136,7 +143,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Dynamic Role-Controlled Sub-Tab Strip */}
+      {/* Plain-Bengali Easy Sub-Tab Strip */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -144,11 +151,20 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
       >
         <TouchableOpacity
+          style={[styles.subTab, subTab === 'menu' && styles.subTabActive]}
+          onPress={() => setSubTab('menu')}
+        >
+          <Text style={[styles.subTabText, subTab === 'menu' && styles.subTabTextActive]}>
+            ⛵ সহজ মেনু
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[styles.subTab, subTab === 'feed' && styles.subTabActive]}
           onPress={() => setSubTab('feed')}
         >
           <Text style={[styles.subTabText, subTab === 'feed' && styles.subTabTextActive]}>
-            📰 সোশ্যাল ফিড
+            📰 দলের খবর
           </Text>
         </TouchableOpacity>
 
@@ -158,7 +174,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             onPress={() => setSubTab('report')}
           >
             <Text style={[styles.subTabText, subTab === 'report' && styles.subTabTextActive]}>
-              📍 GPS রিপোর্ট
+              📍 বৈঠক রিপোর্ট
             </Text>
           </TouchableOpacity>
         )}
@@ -169,7 +185,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             onPress={() => setSubTab('voter')}
           >
             <Text style={[styles.subTabText, subTab === 'voter' && styles.subTabTextActive]}>
-              🎫 ভোটার স্লিপ
+              🎫 ভোটার খুঁজুন
             </Text>
           </TouchableOpacity>
         )}
@@ -180,7 +196,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             onPress={() => setSubTab('e10')}
           >
             <Text style={[styles.subTabText, subTab === 'e10' && styles.subTabTextActive]}>
-              🗳️ E-10 ফলাফল
+              🗳️ কেন্দ্রের ভোট
             </Text>
           </TouchableOpacity>
         )}
@@ -191,13 +207,262 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             onPress={() => setSubTab('legal')}
           >
             <Text style={[styles.subTabText, subTab === 'legal' && styles.subTabTextActive]}>
-              ⚖️ আইন সহায়তা
+              ⚖️ উকিল ও আইন
             </Text>
           </TouchableOpacity>
         )}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 44, gap: 14 }}>
+        {/* 0. ULTRA-SIMPLE 1-TAP VISUAL HOME MENU FOR EVERY AWAMI LEAGUE CADRE */}
+        {subTab === 'menu' && (
+          <>
+            {/* Welcome & Easy Guide Card */}
+            <View
+              style={{
+                backgroundColor: '#052e16',
+                borderRadius: 20,
+                padding: 16,
+                borderWidth: 1.5,
+                borderColor: '#10b98166',
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#f87171', fontSize: 11, fontWeight: '900' }}>
+                    ⛵ বাংলাদেশ আওয়ামী লীগ • জয় বাংলা
+                  </Text>
+                  <Text style={{ color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 2 }}>
+                    স্বাগতম, {currentUser.full_name}
+                  </Text>
+                  <Text style={{ color: '#a7f3d0', fontSize: 11, marginTop: 2 }}>
+                    📍 {currentUser.unit_name_bn || `${currentUser.upazila_name_bn || ''} ${currentUser.district_name_bn || ''}`}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => onQuickNavigate && onQuickNavigate('profile')}
+                  style={{
+                    backgroundColor: '#451a03',
+                    borderWidth: 1,
+                    borderColor: '#fbbf2466',
+                    borderRadius: 14,
+                    paddingHorizontal: 11,
+                    paddingVertical: 6,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#fbbf24', fontSize: 16, fontWeight: '900' }}>
+                    🏅 {currentUser.loyalty_points}
+                  </Text>
+                  <Text style={{ color: '#fde68a', fontSize: 9, fontWeight: '800' }}>দলীয় পয়েন্ট</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setShowEasyGuide(!showEasyGuide)}
+                style={{
+                  marginTop: 12,
+                  backgroundColor: '#064e3b',
+                  borderRadius: 12,
+                  paddingVertical: 8,
+                  paddingHorizontal: 12,
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#ecfdf5', fontSize: 12, fontWeight: '800' }}>
+                  ❓ অ্যাপ ব্যবহারের সহজ নিয়ম (না বুঝলে এখানে চাপ দিন)
+                </Text>
+                <Text style={{ color: '#34d399', fontWeight: '900' }}>{showEasyGuide ? '▲' : '▼'}</Text>
+              </TouchableOpacity>
+
+              {showEasyGuide && (
+                <View style={{ marginTop: 10, gap: 6, backgroundColor: '#022c22', borderRadius: 12, padding: 12 }}>
+                  <Text style={{ color: '#d1fae5', fontSize: 11, lineHeight: 17 }}>
+                    ১. <Text style={{ fontWeight: '900', color: '#fff' }}>অভিযোগ করতে:</Text> "মিথ্যা মামলা / অভিযোগ" বক্সে চাপ দিয়ে ঘটনার বিবরণ ও ছবি দিন (+৪০ পয়েন্ট)।
+                  </Text>
+                  <Text style={{ color: '#d1fae5', fontSize: 11, lineHeight: 17 }}>
+                    ২. <Text style={{ fontWeight: '900', color: '#fff' }}>নেতার সাথে কথা বলতে:</Text> "নেতার সাথে কথা ও কল" বক্সে চাপ দিয়ে মেসেজ, ভয়েস বা সরাসরি কল করুন।
+                  </Text>
+                  <Text style={{ color: '#d1fae5', fontSize: 11, lineHeight: 17 }}>
+                    ৩. <Text style={{ fontWeight: '900', color: '#fff' }}>ছবি ও তথ্য বদলাতে:</Text> "আমার আইডি ও ছবি" বক্সে গিয়ে নিজের ছবি, ফোন ও ঠিকানা বদলাতে পারবেন।
+                  </Text>
+                  <Text style={{ color: '#d1fae5', fontSize: 11, lineHeight: 17 }}>
+                    ৪. <Text style={{ fontWeight: '900', color: '#fff' }}>পয়েন্ট বাড়াতে:</Text> দলের মিটিং হাজিরা, পোস্ট, রক্তদান, চাঁদা, পোস্টার ও জরিপ করলেই পয়েন্ট বাড়বে!
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Big 2-Column 1-Tap Visual Action Grid */}
+            <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900', marginLeft: 2 }}>
+              👇 আপনি এখন কী করতে চান? (যেকোনো বক্সে চাপ দিন)
+            </Text>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {[
+                {
+                  icon: '🛡️',
+                  title: 'মিথ্যা মামলা ও অভিযোগ',
+                  desc: 'নির্যাতন বা দলের ক্ষতি হলে ছবিসহ জানান',
+                  pts: '+৪০ পয়েন্ট',
+                  bg: '#3f0f1d',
+                  border: '#e11d4866',
+                  onPress: () => onQuickNavigate && onQuickNavigate('complaint'),
+                },
+                {
+                  icon: '📞',
+                  title: 'নেতার সাথে কথা ও কল',
+                  desc: 'নেতা ও টিমের সাথে মেসেজ, ভয়েস ও কল',
+                  pts: 'সরাসরি',
+                  bg: '#082f49',
+                  border: '#0284c766',
+                  onPress: () => onQuickNavigate && onQuickNavigate('comms'),
+                },
+                {
+                  icon: '📰',
+                  title: 'মাঠের খবর ও ছবি দিন',
+                  desc: 'মিছিল, বৈঠক বা কাজের ছবি পোস্ট করুন',
+                  pts: '+২৫ পয়েন্ট',
+                  bg: '#052e16',
+                  border: '#10b98166',
+                  onPress: () => setSubTab('feed'),
+                },
+                {
+                  icon: '📍',
+                  title: 'মিটিং-মিছিলে হাজিরা',
+                  desc: 'কোড দিয়ে মিটিংয়ে উপস্থিতি নিশ্চিত করুন',
+                  pts: '+৫০ পয়েন্ট',
+                  bg: '#172554',
+                  border: '#3b82f666',
+                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'qr'),
+                },
+                {
+                  icon: '🩸',
+                  title: 'জরুরি রক্ত ও চিকিৎসা',
+                  desc: 'রক্ত চাই বা আশপাশের রক্তদাতা খুঁজুন',
+                  pts: '+৬০ পয়েন্ট',
+                  bg: '#450a0a',
+                  border: '#f43f5e66',
+                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'blood'),
+                },
+                {
+                  icon: '💰',
+                  title: 'দলীয় চাঁদা ও রশিদ',
+                  desc: 'বিকাশ/নগদে চাঁদা দিয়ে রশিদ নিন',
+                  pts: '+৩০ পয়েন্ট',
+                  bg: '#422006',
+                  border: '#f59e0b66',
+                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'fund'),
+                },
+                {
+                  icon: '🎨',
+                  title: 'নৌকার পোস্টার বানান',
+                  desc: 'নিজের ছবি দিয়ে ১ চাপে দলীয় পোস্টার',
+                  pts: '+১৫ পয়েন্ট',
+                  bg: '#042f2e',
+                  border: '#14b8a666',
+                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'poster'),
+                },
+                {
+                  icon: '📊',
+                  title: 'ভোটার ও জনমত জরিপ',
+                  desc: 'এলাকার ভোটারদের মতামত জমা দিন',
+                  pts: '+২০ পয়েন্ট',
+                  bg: '#2e1065',
+                  border: '#8b5cf666',
+                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'survey'),
+                },
+                {
+                  icon: '⚖️',
+                  title: 'উকিল ও আইনি সাহায্য',
+                  desc: 'মামলায় জরুরি আইনজীবীর সাহায্য নিন',
+                  pts: '২৪ ঘণ্টা',
+                  bg: '#1e293b',
+                  border: '#64748b66',
+                  onPress: () => setSubTab('legal'),
+                },
+                {
+                  icon: '🪪',
+                  title: 'আমার আইডি, ছবি ও পয়েন্ট',
+                  desc: 'নিজের ছবি/তথ্য বদলান ও পয়েন্ট দেখুন',
+                  pts: 'প্রোফাইল',
+                  bg: '#0f172a',
+                  border: '#34d39966',
+                  onPress: () => onQuickNavigate && onQuickNavigate('profile'),
+                },
+              ].map((tile, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={tile.onPress}
+                  style={{
+                    width: '48%',
+                    backgroundColor: tile.bg,
+                    borderWidth: 1.2,
+                    borderColor: tile.border,
+                    borderRadius: 18,
+                    padding: 13,
+                    justifyContent: 'space-between',
+                    minHeight: 118,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 26 }}>{tile.icon}</Text>
+                    <Text
+                      style={{
+                        fontSize: 9,
+                        fontWeight: '900',
+                        color: '#fde68a',
+                        backgroundColor: 'rgba(0,0,0,0.35)',
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 99,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {tile.pts}
+                    </Text>
+                  </View>
+                  <View style={{ marginTop: 8 }}>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{tile.title}</Text>
+                    <Text style={{ color: '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
+                      {tile.desc}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Quick Emergency Help Strip */}
+            {permissions.can_walkie_talkie && (
+              <TouchableOpacity
+                onPress={() => onQuickNavigate && onQuickNavigate('ptt')}
+                style={{
+                  backgroundColor: '#7f1d1d',
+                  borderWidth: 1.5,
+                  borderColor: '#ef4444',
+                  borderRadius: 16,
+                  padding: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '900' }}>
+                    🆘 জরুরি বিপদে পড়েছেন? এক চাপে হেল্প অ্যালার্ট পাঠান
+                  </Text>
+                  <Text style={{ color: '#fecaca', fontSize: 11, marginTop: 2 }}>
+                    আপনার এলাকার নেতা ও কেন্দ্রীয় সেলে সাথে সাথে লোকেশনসহ খবর যাবে
+                  </Text>
+                </View>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>→</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
+
         {/* 1. SOCIAL FEED */}
         {subTab === 'feed' && (
           <>

@@ -175,20 +175,20 @@ export const AuthScreen: React.FC = () => {
         {/* Top Header & Brand */}
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-5 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 flex items-center justify-center font-black text-white text-2xl shadow-lg shadow-emerald-600/30">
-              ক
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#006A4E] via-emerald-600 to-[#DC143C] border border-rose-500/40 flex items-center justify-center font-black text-white text-2xl shadow-lg shadow-emerald-600/30">
+              ⛵
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-black text-white tracking-tight">
-                  কর্মীশক্তি ওএস
+                  বাংলাদেশ আওয়ামী লীগ
                 </h1>
                 <span className="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
-                  ADMIN PORTAL ONLY
+                  অ্যাডমিন প্যানেল
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                শুধুমাত্র অ্যাডমিনিস্ট্রেশন ও হাই-কমান্ড কন্ট্রোল প্যানেল
+                জয় বাংলা • কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন ও সাংগঠনিক কন্ট্রোল ড্যাশবোর্ড
               </p>
             </div>
           </div>
