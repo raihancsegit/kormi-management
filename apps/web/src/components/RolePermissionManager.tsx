@@ -57,6 +57,11 @@ const PERMISSION_META: {
   { key: 'can_generate_voter_slip', labelBn: 'ভোটার স্লিপ ও কেন্দ্র ক্যাম্প ডেস্ক', descBn: 'ভোটার তল্লাশি ও ভোটকেন্দ্রের কক্ষ নম্বর দেখা', icon: Vote },
   { key: 'can_submit_e10_tally', labelBn: 'ভোটের ফলাফল ও ফর্ম E-10 আপলোড', descBn: 'ভোটের রাতে কেন্দ্রভিত্তিক ফলাফল শিট পাঠানো', icon: Vote },
   { key: 'can_access_legal_cell', labelBn: 'আইন সহায়তা ও বন্দি সেল অ্যাক্সেস', descBn: 'মামলা, আটক কর্মী তথ্য ও লিগ্যাল হটলাইন দেখা', icon: Scale },
+  { key: 'can_access_fund', labelBn: 'দলীয় তহবিল ও চাঁদা রশিদ জমা', descBn: 'বিকাশ/নগদে মাসিক চাঁদা ও নির্বাচনী অনুদান পাঠানো', icon: ShieldCheck },
+  { key: 'can_access_blood_medical', labelBn: 'রক্তদান (Blood SOS) ও মেডিকেল সেল', descBn: 'জরুরি রক্তের আবেদন ও দলীয় রক্তদাতা খোঁজা', icon: AlertTriangle },
+  { key: 'can_manage_events_qr', labelBn: 'QR মিটিং/মিছিল ইভেন্ট কোড তৈরি', descBn: 'কর্মসূচির হাজিরা নেওয়ার জন্য নতুন QR কোড বানানো', icon: Users },
+  { key: 'can_create_poster', labelBn: '১-ক্লিকে দলীয় পোস্টার স্টুডিও', descBn: 'নিজের ছবি ও নামসহ দলীয় ব্যানার বানিয়ে শেয়ার করা', icon: Megaphone },
+  { key: 'can_submit_survey', labelBn: 'ডোর-টু-ডোর জনমত জরিপ জমা', descBn: 'বাড়ি বাড়ি গিয়ে ভোটার মনোভাব ও সুইং সার্ভে এন্ট্রি', icon: Globe },
   { key: 'can_review_dossiers', labelBn: 'অভিযোগ তদন্ত ও শাস্তিমূলক ব্যবস্থা', descBn: 'দাখিলকৃত ডসিয়ারের স্ট্যাটাস পরিবর্তন ও বিচার', icon: ShieldCheck, isAdminOnly: true },
   { key: 'can_access_web_admin', labelBn: 'ওয়েব অ্যাডমিন ড্যাশবোর্ডে প্রবেশ', descBn: 'ওয়েব অ্যাডমিনিস্ট্রেশন পোর্টালে লগইনের অনুমতি (শুধু অ্যাডমিন)', icon: Lock, isAdminOnly: true },
 ];
@@ -360,7 +365,7 @@ export const RolePermissionManager: React.FC = () => {
                     </div>
                   </div>
                   <span className="text-[11px] font-mono font-bold text-emerald-400 shrink-0">
-                    {count}/13
+                    {count}/{PERMISSION_META.length}
                   </span>
                 </button>
               );

@@ -292,4 +292,69 @@ BEGIN
     CREATE POLICY "Public write app_config" ON public.app_config FOR ALL USING (true) WITH CHECK (true);
 END $$;
 
+-- ==============================================================================
+-- 10. GRASSROOTS POWER TABLES: FUNDS, BLOOD SOS, QR EVENTS, POSTERS & SURVEYS
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.party_funds (
+    id TEXT PRIMARY KEY,
+    receipt_no TEXT NOT NULL,
+    cadre_id TEXT NOT NULL,
+    cadre_name TEXT NOT NULL,
+    unit_name_bn TEXT NOT NULL,
+    tx_type TEXT NOT NULL,
+    payment_method TEXT NOT NULL,
+    trx_id TEXT NOT NULL,
+    amount_bdt INTEGER NOT NULL,
+    purpose_bn TEXT NOT NULL,
+    screenshot_url TEXT,
+    status TEXT DEFAULT 'PENDING',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.blood_sos_requests (
+    id TEXT PRIMARY KEY,
+    patient_name TEXT NOT NULL,
+    blood_group TEXT NOT NULL,
+    bags_needed INTEGER DEFAULT 1,
+    hospital_name TEXT NOT NULL,
+    district_bn TEXT NOT NULL,
+    union_bn TEXT,
+    contact_phone TEXT NOT NULL,
+    requester_name TEXT NOT NULL,
+    urgency TEXT DEFAULT 'CRITICAL',
+    is_injured_cadre BOOLEAN DEFAULT false,
+    injury_note TEXT,
+    status TEXT DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.party_events (
+    id TEXT PRIMARY KEY,
+    event_code TEXT NOT NULL UNIQUE,
+    title_bn TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    unit_name_bn TEXT NOT NULL,
+    organizer_name TEXT NOT NULL,
+    scheduled_at TEXT NOT NULL,
+    points_reward INTEGER DEFAULT 50,
+    attendees JSONB DEFAULT '[]'::jsonb,
+    status TEXT DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.voter_surveys (
+    id TEXT PRIMARY KEY,
+    surveyor_id TEXT NOT NULL,
+    surveyor_name TEXT NOT NULL,
+    district_bn TEXT NOT NULL,
+    upazila_bn TEXT NOT NULL,
+    union_bn TEXT NOT NULL,
+    village_bn TEXT NOT NULL,
+    voter_age_group TEXT NOT NULL,
+    sentiment TEXT NOT NULL,
+    top_issue_bn TEXT NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Master Schema Complete

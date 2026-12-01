@@ -1,10 +1,16 @@
 import {
+  BloodSosRequest,
   CadreUser,
   MobileAppConfig,
+  PartyEventItem,
+  PartyFundTransaction,
+  PosterTemplate,
   RolePermissions,
   TeamMessage,
   UserRole,
+  VoterSurveyEntry,
 } from '@kormi/shared-types';
+import { enqueueOfflineRequest } from '../utils/offlineQueue';
 
 let activeApiBase = 'http://localhost:4000/api';
 
@@ -54,6 +60,11 @@ export const PERMISSION_LABELS_BN: { key: keyof RolePermissions; label: string }
   { key: 'can_submit_e10_tally', label: 'ভোটের ফলাফল ও E-10 শিট' },
   { key: 'can_access_legal_cell', label: 'আইন সহায়তা ও লিগ্যাল হটলাইন' },
   { key: 'can_review_dossiers', label: 'অভিযোগ তদন্ত ও পর্যালোচনা' },
+  { key: 'can_access_fund', label: 'দলীয় তহবিল ও চাঁদা রশিদ' },
+  { key: 'can_access_blood_medical', label: 'রক্তদান (Blood SOS) ও মেডিকেল সেল' },
+  { key: 'can_manage_events_qr', label: 'QR মিটিং/মিছিল ইভেন্ট তৈরি' },
+  { key: 'can_create_poster', label: '১-ক্লিকে দলীয় পোস্টার স্টুডিও' },
+  { key: 'can_submit_survey', label: 'ডোর-টু-ডোর জনমত জরিপ' },
 ];
 
 export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
@@ -510,17 +521,24 @@ export const mobileApi = {
     });
   },
 
-  submitComplaint: async (payload: any): Promise<boolean> => {
+  submitComplaint: async (payload: any): Promise<{ synced: boolean }> => {
     try {
       const res = await fetch(`${activeApiBase}/dossiers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      return res.ok;
+      if (res.ok) return { synced: true };
     } catch {
-      return true;
+      // Queue for offline auto-sync
     }
+    await enqueueOfflineRequest({
+      endpoint: '/dossiers',
+      method: 'POST',
+      body: payload,
+      labelBn: `অভিযোগ: ${payload.accused_person_name || 'নতুন ডসিয়ার'}`,
+    });
+    return { synced: false };
   },
 
   logCall: async (payload: any): Promise<void> => {
@@ -533,5 +551,220 @@ export const mobileApi = {
     } catch {
       // ignore offline
     }
+  },
+
+  // Party Fund & Subscriptions
+  getFunds: async (): Promise<PartyFundTransaction[]> => {
+    return safeRequest<PartyFundTransaction[]>('/funds', [
+      {
+        id: 'fund-local-1',
+        receipt_no: 'KS-FUND-2026-001',
+        cadre_id: 'user-005',
+        cadre_name: 'রাশেদ চৌধুরী জীবন',
+        unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+        tx_type: 'MONTHLY_FEE',
+        payment_method: 'BKASH',
+        trx_id: 'BK98234KL01',
+        amount_bdt: 2500,
+        purpose_bn: 'নভেম্বর মাসের ইউনিয়ন সাংগঠনিক চাঁদা',
+        status: 'VERIFIED',
+        created_at: '২০২৬-১১-২৯',
+      },
+    ]);
+  },
+
+  submitFund: async (
+    payload: Omit<PartyFundTransaction, 'id' | 'receipt_no' | 'created_at'>
+  ): Promise<{ item: PartyFundTransaction; synced: boolean }> => {
+    const fallback: PartyFundTransaction = {
+      ...payload,
+      id: `fund-${Date.now()}`,
+      receipt_no: `KS-FUND-${Math.floor(1000 + Math.random() * 9000)}`,
+      created_at: 'এইমাত্র',
+    };
+    try {
+      const res = await fetch(`${activeApiBase}/funds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { item: json.data || fallback, synced: true };
+      }
+    } catch {
+      // queue offline
+    }
+    await enqueueOfflineRequest({
+      endpoint: '/funds',
+      method: 'POST',
+      body: payload,
+      labelBn: `চাঁদা রশিদ: ৳${payload.amount_bdt}`,
+    });
+    return { item: fallback, synced: false };
+  },
+
+  // Blood SOS & Medical Cell
+  getBloodRequests: async (): Promise<BloodSosRequest[]> => {
+    return safeRequest<BloodSosRequest[]>('/blood', [
+      {
+        id: 'bld-local-1',
+        patient_name: 'মো. আরিফুর রহমান (আহত ওয়ার্ড কর্মী)',
+        blood_group: 'O+',
+        bags_needed: 2,
+        hospital_name: 'ঢাকা মেডিকেল কলেজ হাসপাতাল',
+        district_bn: 'ঢাকা',
+        contact_phone: '01711000001',
+        requester_name: 'রাশেদ চৌধুরী জীবন',
+        urgency: 'CRITICAL',
+        is_injured_cadre: true,
+        injury_note: 'শান্তিপূর্ণ মিছিলে আহত, জরুরি O+ রক্ত প্রয়োজন।',
+        status: 'ACTIVE',
+        created_at: '৩০ মিনিট আগে',
+      },
+    ]);
+  },
+
+  submitBloodRequest: async (
+    payload: Omit<BloodSosRequest, 'id' | 'status' | 'created_at'>
+  ): Promise<{ item: BloodSosRequest; synced: boolean }> => {
+    const fallback: BloodSosRequest = {
+      ...payload,
+      id: `bld-${Date.now()}`,
+      status: 'ACTIVE',
+      created_at: 'এইমাত্র',
+    };
+    try {
+      const res = await fetch(`${activeApiBase}/blood`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { item: json.data || fallback, synced: true };
+      }
+    } catch {
+      // queue offline
+    }
+    await enqueueOfflineRequest({
+      endpoint: '/blood',
+      method: 'POST',
+      body: payload,
+      labelBn: `রক্তের SOS: ${payload.blood_group}`,
+    });
+    return { item: fallback, synced: false };
+  },
+
+  // QR Events & Merit Attendance
+  getEvents: async (): Promise<PartyEventItem[]> => {
+    return safeRequest<PartyEventItem[]>('/events', [
+      {
+        id: 'evt-101',
+        event_code: 'KS-SAVAR-2026',
+        title_bn: 'সাভার উপজেলা ও ইউনিয়ন বুথ কমান্ডার প্রস্তুতি সমাবেশ',
+        event_type: 'MEETING',
+        unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+        organizer_name: 'মাহমুদুল হক শাকিল',
+        scheduled_at: 'আজ বিকাল ০৪:০০',
+        points_reward: 50,
+        attendees: [],
+        status: 'ACTIVE',
+      },
+    ]);
+  },
+
+  createEvent: async (
+    payload: Omit<PartyEventItem, 'id' | 'event_code' | 'attendees' | 'status'>
+  ): Promise<PartyEventItem> => {
+    const fallback: PartyEventItem = {
+      ...payload,
+      id: `evt-${Date.now()}`,
+      event_code: `KS-${Math.floor(1000 + Math.random() * 9000)}`,
+      attendees: [],
+      status: 'ACTIVE',
+    };
+    return safeRequest<PartyEventItem>('/events', fallback, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  checkInEvent: async (payload: {
+    event_code: string;
+    cadre_id: string;
+    cadre_name: string;
+    unit_name_bn: string;
+    gps_verified: boolean;
+  }): Promise<{ event: PartyEventItem | null; synced: boolean }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/events/checkin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { event: json.data, synced: true };
+      }
+      return { event: null, synced: true };
+    } catch {
+      await enqueueOfflineRequest({
+        endpoint: '/events/checkin',
+        method: 'POST',
+        body: payload,
+        labelBn: `QR হাজিরা: ${payload.event_code}`,
+      });
+      return { event: null, synced: false };
+    }
+  },
+
+  // Central Poster Templates
+  getPosterTemplates: async (): Promise<PosterTemplate[]> => {
+    return safeRequest<PosterTemplate[]>('/posters', [
+      {
+        id: 'tpl-01',
+        title_bn: 'জাতীয় নির্বাচনী প্রচারণা পোস্টার',
+        category: 'ELECTION',
+        slogan_bn: 'গণতন্ত্র ও ভোটাধিকার পুনরুদ্ধারে ঐক্যবদ্ধ হোন — পরিবর্তনের পক্ষে ভোট দিন!',
+        leader_line_bn: 'জাতীয় হাই-কমান্ড অনুমোদিত কেন্দ্রীয় প্রচার সেল',
+        accent_color: '#10b981',
+        bg_color: '#064e3b',
+        is_active: true,
+      },
+      {
+        id: 'tpl-02',
+        title_bn: 'মিথ্যা মামলা ও নির্যাতনের প্রতিবাদ ব্যানার',
+        category: 'PROTEST',
+        slogan_bn: 'রাজনৈতিক মিথ্যা মামলা প্রত্যাহার ও বন্দি নেতাকর্মীদের নিঃশর্ত মুক্তি চাই!',
+        leader_line_bn: 'প্রতিবাদী তৃণমূল ও আইন সহায়তা আন্দোলন',
+        accent_color: '#f43f5e',
+        bg_color: '#4c0519',
+        is_active: true,
+      },
+    ]);
+  },
+
+  // Door-to-Door Voter Survey
+  submitSurvey: async (
+    payload: Omit<VoterSurveyEntry, 'id' | 'created_at'>
+  ): Promise<{ synced: boolean }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/surveys`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return { synced: true };
+    } catch {
+      // queue offline
+    }
+    await enqueueOfflineRequest({
+      endpoint: '/surveys',
+      method: 'POST',
+      body: payload,
+      labelBn: `জনমত জরিপ: ${payload.village_bn}`,
+    });
+    return { synced: false };
   },
 };

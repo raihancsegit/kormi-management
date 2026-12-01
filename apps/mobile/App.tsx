@@ -6,41 +6,85 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+  Alert,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, RolePermissions } from '@kormi/shared-types';
 import {
   DEFAULT_MOBILE_CONFIG,
   FALLBACK_CADRES,
+  getApiBase,
   mobileApi,
   ROLE_LABELS_BN,
 } from './src/config/api';
+import {
+  clearUserSession,
+  flushOfflineQueue,
+  getOfflineQueue,
+  loadUserSession,
+  saveUserSession,
+} from './src/utils/offlineQueue';
 import { MobileAuthScreen } from './src/screens/MobileAuthScreen';
 import { FeedAndOpsScreen } from './src/screens/FeedAndOpsScreen';
 import { TeamCommsScreen } from './src/screens/TeamCommsScreen';
 import { ComplaintScreen } from './src/screens/ComplaintScreen';
+import { PartyServicesHubScreen } from './src/screens/PartyServicesHubScreen';
 import { WalkieTalkieScreen } from './src/screens/WalkieTalkieScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 
-type MobileTab = 'home' | 'comms' | 'complaint' | 'ptt' | 'profile';
+type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'ptt' | 'profile';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<CadreUser | null>(null);
+  const [restoringSession, setRestoringSession] = useState(true);
   const [appConfig, setAppConfig] = useState<MobileAppConfig>(DEFAULT_MOBILE_CONFIG);
   const [cadres, setCadres] = useState<CadreUser[]>(FALLBACK_CADRES);
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
+  const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
-  const refreshConfigAndTeam = useCallback(async () => {
-    const [cfg, team] = await Promise.all([
+  const syncOfflineAndConfig = useCallback(async () => {
+    const [cfg, team, queueRes] = await Promise.all([
       mobileApi.getAppConfig(),
       mobileApi.getCadres(),
+      flushOfflineQueue(getApiBase()),
     ]);
     if (cfg && cfg.role_permissions) setAppConfig(cfg);
     if (team && team.length > 0) setCadres(team);
+    setOfflinePendingCount(queueRes.remainingCount);
+    if (queueRes.syncedCount > 0) {
+      Alert.alert(
+        '✅ অফলাইন ডেটা অটো-সিঙ্ক সম্পন্ন',
+        `${queueRes.syncedCount}টি অফলাইন রিপোর্ট/অভিযোগ কেন্দ্রীয় সার্ভারে আপলোড হয়ে গেছে!`
+      );
+    }
+  }, []);
+
+  const refreshPendingOfflineCount = useCallback(async () => {
+    const list = await getOfflineQueue();
+    setOfflinePendingCount(list.length);
   }, []);
 
   useEffect(() => {
-    refreshConfigAndTeam();
-  }, [refreshConfigAndTeam]);
+    (async () => {
+      const saved = await loadUserSession();
+      if (saved) setCurrentUser(saved);
+      setRestoringSession(false);
+      await syncOfflineAndConfig();
+    })();
+  }, [syncOfflineAndConfig]);
+
+  if (restoringSession) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { alignItems: 'center', justifyContent: 'center' }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
+        <View style={[styles.miniLogo, { width: 56, height: 56, borderRadius: 18, marginBottom: 12 }]}>
+          <Text style={[styles.miniLogoText, { fontSize: 28 }]}>ক</Text>
+        </View>
+        <Text style={{ color: '#34d399', fontWeight: '800', fontSize: 13 }}>
+          কর্মীশক্তি মোবাইল অ্যাপ লোড হচ্ছে...
+        </Text>
+      </SafeAreaView>
+    );
+  }
 
   // 1. Unauthenticated -> Easy Universal Login (Google, Facebook, Phone/OTP, Register)
   if (!currentUser) {
@@ -49,10 +93,11 @@ export default function App() {
         <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
         <MobileAuthScreen
           appConfig={appConfig}
-          onAuthenticated={(user) => {
+          onAuthenticated={async (user) => {
             setCurrentUser(user);
+            await saveUserSession(user);
             setActiveTab('home');
-            refreshConfigAndTeam();
+            syncOfflineAndConfig();
           }}
         />
       </SafeAreaView>
@@ -75,7 +120,7 @@ export default function App() {
           <Text style={styles.maintSub}>
             কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন থেকে নিরাপত্তা আপডেট চলছে। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।
           </Text>
-          <TouchableOpacity style={styles.maintBtn} onPress={refreshConfigAndTeam}>
+          <TouchableOpacity style={styles.maintBtn} onPress={syncOfflineAndConfig}>
             <Text style={styles.maintBtnText}>পুনরায় যাচাই করুন</Text>
           </TouchableOpacity>
         </View>
@@ -85,19 +130,21 @@ export default function App() {
 
   // 4. Build Dynamic Bottom Tabs strictly from Web Admin Role Permissions
   const allowedTabs: { id: MobileTab; icon: string; label: string }[] = [
-    { id: 'home', icon: '🏠', label: 'হোম ও মাঠ' },
+    { id: 'home', icon: '🏠', label: 'হোম' },
   ];
 
   if (permissions.can_send_direct_message || permissions.can_voice_call || permissions.can_view_subordinates) {
-    allowedTabs.push({ id: 'comms', icon: '📞', label: 'টিম ও কল' });
+    allowedTabs.push({ id: 'comms', icon: '📞', label: 'টিম/কল' });
   }
 
   if (permissions.can_submit_complaint) {
     allowedTabs.push({ id: 'complaint', icon: '🛡️', label: 'অভিযোগ' });
   }
 
+  allowedTabs.push({ id: 'services', icon: '⚡', label: 'সেবা/জরিপ' });
+
   if (permissions.can_walkie_talkie) {
-    allowedTabs.push({ id: 'ptt', icon: '📻', label: 'SOS / PTT' });
+    allowedTabs.push({ id: 'ptt', icon: '📻', label: 'SOS' });
   }
 
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
@@ -125,10 +172,19 @@ export default function App() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.syncPill} onPress={refreshConfigAndTeam}>
-          <Text style={styles.syncPillText}>● লাইভ</Text>
+        <TouchableOpacity style={styles.syncPill} onPress={syncOfflineAndConfig}>
+          <Text style={styles.syncPillText}>● সিঙ্ক</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Offline Auto-Sync Pending Banner */}
+      {offlinePendingCount > 0 && (
+        <TouchableOpacity style={styles.offlineBar} onPress={syncOfflineAndConfig}>
+          <Text style={styles.offlineText}>
+            📴 অফলাইন কিউ: {offlinePendingCount}টি রিপোর্ট অপেক্ষমাণ — নেট পেলেই অটো-সিঙ্ক হবে (ট্যাপ করে সিঙ্ক করুন)
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Central Admin Live Announcement Ticker */}
       {Boolean(appConfig.app_announcement_bn) && (
@@ -155,7 +211,20 @@ export default function App() {
         )}
 
         {safeActiveTab === 'complaint' && (
-          <ComplaintScreen currentUser={currentUser} appConfig={appConfig} />
+          <ComplaintScreen
+            currentUser={currentUser}
+            appConfig={appConfig}
+            onOfflineQueued={refreshPendingOfflineCount}
+          />
+        )}
+
+        {safeActiveTab === 'services' && (
+          <PartyServicesHubScreen
+            currentUser={currentUser}
+            permissions={permissions}
+            cadres={cadres}
+            onOfflineQueued={refreshPendingOfflineCount}
+          />
         )}
 
         {safeActiveTab === 'ptt' && <WalkieTalkieScreen currentUser={currentUser} />}
@@ -164,8 +233,11 @@ export default function App() {
           <ProfileScreen
             currentUser={currentUser}
             permissions={permissions}
-            onRefreshPermissions={refreshConfigAndTeam}
-            onLogout={() => setCurrentUser(null)}
+            onRefreshPermissions={syncOfflineAndConfig}
+            onLogout={async () => {
+              await clearUserSession();
+              setCurrentUser(null);
+            }}
           />
         )}
       </View>
@@ -224,6 +296,14 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   syncPillText: { color: '#34d399', fontSize: 10, fontWeight: '900' },
+  offlineBar: {
+    backgroundColor: '#1e1b4b',
+    borderBottomWidth: 1,
+    borderBottomColor: '#6366f155',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  offlineText: { color: '#c7d2fe', fontSize: 10, fontWeight: '800', textAlign: 'center' },
   noticeBar: {
     backgroundColor: '#451a03',
     borderBottomWidth: 1,
@@ -238,18 +318,18 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
     paddingVertical: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
   },
   navBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
   navBtnActive: { backgroundColor: '#10b98122' },
-  navIcon: { fontSize: 18 },
-  navLabel: { color: '#94a3b8', fontSize: 10, fontWeight: '700', marginTop: 2 },
+  navIcon: { fontSize: 17 },
+  navLabel: { color: '#94a3b8', fontSize: 9, fontWeight: '700', marginTop: 2 },
   navLabelActive: { color: '#34d399', fontWeight: '900' },
   maintenanceBox: {
     flex: 1,

@@ -515,6 +515,138 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 23. Party Fund & Welfare Ledger
+    if (pathname === '/api/funds' && method === 'GET') {
+      return sendJson(res, 200, { success: true, data: dbStore.getFunds() });
+    }
+    if (pathname === '/api/funds' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.addFund({
+        cadre_id: body.cadre_id || 'user-007',
+        cadre_name: body.cadre_name || 'কর্মী',
+        unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
+        tx_type: body.tx_type || 'MONTHLY_FEE',
+        payment_method: body.payment_method || 'BKASH',
+        trx_id: body.trx_id || `TRX-${Date.now()}`,
+        amount_bdt: Number(body.amount_bdt) || 500,
+        purpose_bn: body.purpose_bn || 'মাসিক দলীয় চাঁদা',
+        screenshot_url: body.screenshot_url,
+        status: body.status || 'PENDING'
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/funds/') && (method === 'PATCH' || method === 'POST')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateFundStatus(id, body.status || 'VERIFIED');
+      if (!updated) return sendJson(res, 404, { success: false, error: 'রশিদ পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // 24. Emergency Blood SOS & Medical Cell
+    if (pathname === '/api/blood' && method === 'GET') {
+      return sendJson(res, 200, { success: true, data: dbStore.getBloodRequests() });
+    }
+    if (pathname === '/api/blood' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.addBloodRequest({
+        patient_name: body.patient_name || 'দলীয় কর্মী',
+        blood_group: body.blood_group || 'O+',
+        bags_needed: Number(body.bags_needed) || 1,
+        hospital_name: body.hospital_name || 'সদর হাসপাতাল',
+        district_bn: body.district_bn || 'ঢাকা',
+        union_bn: body.union_bn,
+        contact_phone: body.contact_phone || '01711000001',
+        requester_name: body.requester_name || 'মাঠ কর্মী',
+        urgency: body.urgency || 'CRITICAL',
+        is_injured_cadre: Boolean(body.is_injured_cadre),
+        injury_note: body.injury_note
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/blood/') && (method === 'PATCH' || method === 'POST')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateBloodStatus(id, body.status || 'FULFILLED');
+      if (!updated) return sendJson(res, 404, { success: false, error: 'রিকোয়েস্ট পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // 25. QR Event Attendance & Merit Leaderboard
+    if (pathname === '/api/events' && method === 'GET') {
+      return sendJson(res, 200, { success: true, data: dbStore.getPartyEvents() });
+    }
+    if (pathname === '/api/events' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.createPartyEvent({
+        title_bn: body.title_bn || 'সাংগঠনিক প্রস্তুতি সভা',
+        event_type: body.event_type || 'MEETING',
+        unit_name_bn: body.unit_name_bn || 'কেন্দ্রীয় ইউনিট',
+        organizer_name: body.organizer_name || 'নেতা',
+        scheduled_at: body.scheduled_at || 'আজ বিকাল ৪:০০',
+        latitude: body.latitude,
+        longitude: body.longitude,
+        points_reward: Number(body.points_reward) || 50
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname === '/api/events/checkin' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const updated = dbStore.checkInEvent(body.event_code || body.event_id || '', {
+        cadre_id: body.cadre_id || 'user-007',
+        cadre_name: body.cadre_name || 'কর্মী',
+        unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
+        gps_verified: body.gps_verified ?? true
+      });
+      if (!updated) return sendJson(res, 404, { success: false, error: 'সঠিক ইভেন্ট QR কোড পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // 26. Campaign Poster Templates (Controlled by Web Admin)
+    if (pathname === '/api/posters' && method === 'GET') {
+      return sendJson(res, 200, { success: true, data: dbStore.getPosterTemplates() });
+    }
+    if (pathname === '/api/posters' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.addPosterTemplate({
+        title_bn: body.title_bn || 'দলীয় প্রচারণা পোস্টার',
+        category: body.category || 'ELECTION',
+        slogan_bn: body.slogan_bn || 'পরিবর্তনের পক্ষে ঐক্যবদ্ধ হোন!',
+        leader_line_bn: body.leader_line_bn || 'কেন্দ্রীয় প্রচার সেল',
+        accent_color: body.accent_color || '#10b981',
+        bg_color: body.bg_color || '#064e3b',
+        is_active: true
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/posters/') && pathname.endsWith('/toggle') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const updated = dbStore.togglePosterTemplate(id);
+      if (!updated) return sendJson(res, 404, { success: false, error: 'টেমপ্লেট পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // 27. Door-to-Door Public Opinion & Swing Voter Survey
+    if (pathname === '/api/surveys' && method === 'GET') {
+      return sendJson(res, 200, { success: true, data: dbStore.getVoterSurveys() });
+    }
+    if (pathname === '/api/surveys' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.addVoterSurvey({
+        surveyor_id: body.surveyor_id || 'user-007',
+        surveyor_name: body.surveyor_name || 'মাঠ কর্মী',
+        district_bn: body.district_bn || 'ঢাকা',
+        upazila_bn: body.upazila_bn || 'সাভার',
+        union_bn: body.union_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
+        village_bn: body.village_bn || 'পূর্বপাড়া',
+        voter_age_group: body.voter_age_group || '18-30',
+        sentiment: body.sentiment || 'STRONG_SUPPORTER',
+        top_issue_bn: body.top_issue_bn || 'দ্রব্যমূল্য ও কর্মসংস্থান',
+        notes: body.notes
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
     // Fallthrough 404
     return sendJson(res, 404, {
       success: false,

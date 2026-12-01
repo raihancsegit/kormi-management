@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { CadreUser, ComplaintCategory, MobileAppConfig } from '@kormi/shared-types';
 import { mobileApi } from '../config/api';
+import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
 
 interface ComplaintScreenProps {
   currentUser: CadreUser;
   appConfig: MobileAppConfig;
+  onOfflineQueued?: () => void;
 }
 
 const SAMPLE_EVIDENCE_PHOTOS = [
@@ -28,7 +30,11 @@ const SAMPLE_EVIDENCE_PHOTOS = [
   },
 ];
 
-export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, appConfig }) => {
+export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
+  currentUser,
+  appConfig,
+  onOfflineQueued,
+}) => {
   const [category, setCategory] = useState<ComplaintCategory>('FALSE_CASE_OPPRESSION');
   const [district, setDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
   const [upazila, setUpazila] = useState(currentUser.upazila_name_bn || 'সাভার');
@@ -44,13 +50,21 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, a
   const [audioAttached, setAudioAttached] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleAttachPhoto = () => {
+  const handleAttachPhoto = async (useCamera = false) => {
+    const picked = useCamera
+      ? await takePhotoWithCamera()
+      : await pickPhotoFromGallery();
+    if (picked) {
+      setAttachedPhotos((prev) => [...prev, { name: picked.name, url: picked.uri }]);
+      Alert.alert('ছবি যুক্ত হয়েছে ✓', `${picked.name} আপনার ডিভাইস থেকে সংযুক্ত হয়েছে।`);
+      return;
+    }
     const nextPhoto = SAMPLE_EVIDENCE_PHOTOS[attachedPhotos.length % SAMPLE_EVIDENCE_PHOTOS.length];
     setAttachedPhotos((prev) => [
       ...prev,
       { name: `প্রমাণ_ছবি_${prev.length + 1}.jpg`, url: nextPhoto.url },
     ]);
-    Alert.alert('ছবি যুক্ত হয়েছে', 'ক্যামেরা/গ্যালারি থেকে প্রমাণের ছবি সংযুক্ত করা হয়েছে।');
+    Alert.alert('ছবি যুক্ত হয়েছে', 'নমুনা প্রমাণের ছবি সংযুক্ত করা হয়েছে।');
   };
 
   const handleSubmit = async () => {
@@ -61,7 +75,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, a
 
     setSubmitting(true);
     try {
-      await mobileApi.submitComplaint({
+      const result = await mobileApi.submitComplaint({
         complaint_category: category,
         unit_id: currentUser.unit_id,
         unit_name_bn: [villageName, unionName, upazila, district].filter(Boolean).join(' • '),
@@ -105,10 +119,13 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, a
       setDescription('');
       setAttachedPhotos([]);
       setAudioAttached(false);
+      if (!result.synced && onOfflineQueued) onOfflineQueued();
 
       Alert.alert(
-        '🛡️ অভিযোগ সফলভাবে দাখিল হয়েছে',
-        'আপনার গ্রাম/ইউনিয়ন ভিত্তিক অভিযোগ ও ছবিসহ প্রমাণ সরাসরি কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ডে পৌঁছে গেছে!'
+        result.synced ? '🛡️ অভিযোগ সফলভাবে দাখিল হয়েছে' : '📴 অফলাইন কিউতে সংরক্ষিত',
+        result.synced
+          ? 'আপনার গ্রাম/ইউনিয়ন ভিত্তিক অভিযোগ ও ছবিসহ প্রমাণ সরাসরি কেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ডে পৌঁছে গেছে!'
+          : 'ইন্টারনেট সংযোগ না থাকায় অভিযোগটি ফোনে নিরাপদে সেভ রাখা হয়েছে। নেট পাওয়া মাত্রই অটো-সিঙ্ক হয়ে যাবে!'
       );
     } finally {
       setSubmitting(false);
@@ -243,8 +260,11 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, a
         {/* Photo & Audio Proof Attachment */}
         <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ ও অডিও যুক্ত করুন</Text>
         <View style={styles.twoCol}>
-          <TouchableOpacity style={styles.proofBtn} onPress={handleAttachPhoto}>
-            <Text style={styles.proofBtnText}>📷 ছবি / এজাহার যুক্ত</Text>
+          <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(true)}>
+            <Text style={styles.proofBtnText}>📸 ক্যামেরা</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(false)}>
+            <Text style={styles.proofBtnText}>🖼️ গ্যালারি ছবি</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.proofBtn, audioAttached && { borderColor: '#06b6d4', backgroundColor: '#06b6d422' }]}
@@ -254,7 +274,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({ currentUser, a
             }}
           >
             <Text style={styles.proofBtnText}>
-              {audioAttached ? '✓ অডিও যুক্ত আছে' : '🎙️ অডিও রেকর্ড'}
+              {audioAttached ? '✓ অডিও' : '🎙️ অডিও'}
             </Text>
           </TouchableOpacity>
         </View>

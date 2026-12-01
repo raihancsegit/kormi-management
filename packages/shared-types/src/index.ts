@@ -253,6 +253,12 @@ export interface RolePermissions {
   can_access_legal_cell: boolean;
   can_review_dossiers: boolean;
   can_access_web_admin: boolean;
+  // Extended Grassroots Power Features
+  can_access_fund?: boolean;
+  can_access_blood_medical?: boolean;
+  can_manage_events_qr?: boolean;
+  can_create_poster?: boolean;
+  can_submit_survey?: boolean;
 }
 
 export interface MobileAppConfig {
@@ -266,4 +272,89 @@ export interface MobileAppConfig {
   app_announcement_bn: string;
   role_permissions: Record<UserRole, RolePermissions>;
   updated_at?: string;
+}
+
+// 10. Party Fund, Subscriptions & Welfare Ledger
+export interface PartyFundTransaction {
+  id: string;
+  receipt_no: string;
+  cadre_id: string;
+  cadre_name: string;
+  unit_name_bn: string;
+  tx_type: 'MONTHLY_FEE' | 'ELECTION_DONATION' | 'WELFARE_PAYOUT';
+  payment_method: 'BKASH' | 'NAGAD' | 'ROCKET' | 'BANK' | 'CASH';
+  trx_id: string;
+  amount_bdt: number;
+  purpose_bn: string;
+  screenshot_url?: string;
+  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  created_at: string;
+}
+
+// 11. Emergency Blood SOS & Injured Cadre Medical Cell
+export interface BloodSosRequest {
+  id: string;
+  patient_name: string;
+  blood_group: string;
+  bags_needed: number;
+  hospital_name: string;
+  district_bn: string;
+  union_bn?: string;
+  contact_phone: string;
+  requester_name: string;
+  urgency: 'CRITICAL' | 'URGENT' | 'NORMAL';
+  is_injured_cadre: boolean;
+  injury_note?: string;
+  status: 'ACTIVE' | 'FULFILLED';
+  created_at: string;
+}
+
+// 12. QR Event Attendance & Cadre Merit Evaluation
+export interface PartyEventItem {
+  id: string;
+  event_code: string;
+  title_bn: string;
+  event_type: 'MEETING' | 'RALLY' | 'PROTEST' | 'TRAINING';
+  unit_name_bn: string;
+  organizer_name: string;
+  scheduled_at: string;
+  latitude?: number;
+  longitude?: number;
+  points_reward: number;
+  attendees: {
+    cadre_id: string;
+    cadre_name: string;
+    unit_name_bn: string;
+    checked_in_at: string;
+    gps_verified: boolean;
+  }[];
+  status: 'ACTIVE' | 'CLOSED';
+}
+
+// 13. Central Campaign Poster Templates (Admin-controlled, Mobile-generated)
+export interface PosterTemplate {
+  id: string;
+  title_bn: string;
+  category: 'ELECTION' | 'PROTEST' | 'GREETING' | 'ANNOUNCEMENT';
+  slogan_bn: string;
+  leader_line_bn: string;
+  accent_color: string;
+  bg_color: string;
+  is_active: boolean;
+}
+
+// 14. Door-to-Door Public Opinion & Swing Voter Survey
+export interface VoterSurveyEntry {
+  id: string;
+  surveyor_id: string;
+  surveyor_name: string;
+  district_bn: string;
+  upazila_bn: string;
+  union_bn: string;
+  village_bn: string;
+  voter_age_group: '18-30' | '31-45' | '46-60' | '60+';
+  sentiment: 'STRONG_SUPPORTER' | 'SWING_UNDECIDED' | 'OPPONENT';
+  top_issue_bn: string;
+  notes?: string;
+  created_at: string;
 }

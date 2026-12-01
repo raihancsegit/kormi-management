@@ -21,6 +21,7 @@ import { PublicMediaShield } from '@/components/PublicMediaShield';
 import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
+import { PartyOperationsControl } from '@/components/PartyOperationsControl';
 import { RolePermissionManager } from '@/components/RolePermissionManager';
 import { SystemSettings } from '@/components/SystemSettings';
 import { supabaseInsertCadre, supabaseInsertDossier } from '@/lib/supabase';
@@ -302,6 +303,10 @@ function DashboardInner() {
 
           {activeTab === 'legal' && (
             <LegalDefenseCell currentUser={user} />
+          )}
+
+          {activeTab === 'partyops' && (
+            <PartyOperationsControl currentUser={user} cadres={cadres} />
           )}
 
           {activeTab === 'permissions' && <RolePermissionManager />}

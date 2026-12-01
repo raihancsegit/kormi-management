@@ -6,7 +6,12 @@ import {
   DashboardKPIs,
   TeamMessage,
   CallLogEntry,
-  MobileAppConfig
+  MobileAppConfig,
+  PartyFundTransaction,
+  BloodSosRequest,
+  PartyEventItem,
+  PosterTemplate,
+  VoterSurveyEntry
 } from '@kormi/shared-types';
 
 export const INITIAL_KPIS: DashboardKPIs = {
@@ -564,6 +569,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     PAGE_PRAMUKH: {
       can_post_feed: true,
@@ -579,6 +589,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_UNION: {
       can_post_feed: true,
@@ -594,6 +609,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_UPAZILA: {
       can_post_feed: true,
@@ -609,6 +629,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_DISTRICT: {
       can_post_feed: true,
@@ -624,6 +649,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_DIVISION: {
       can_post_feed: true,
@@ -639,6 +669,11 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     HIGH_COMMAND_CENTRAL: {
       can_post_feed: true,
@@ -654,6 +689,232 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
   },
 };
+
+export const SEED_FUND_TRANSACTIONS: PartyFundTransaction[] = [
+  {
+    id: 'fund-101',
+    receipt_no: 'KS-FUND-2026-001',
+    cadre_id: 'user-005',
+    cadre_name: 'রাশেদ চৌধুরী জীবন',
+    unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+    tx_type: 'MONTHLY_FEE',
+    payment_method: 'BKASH',
+    trx_id: 'BK98234KL01',
+    amount_bdt: 2500,
+    purpose_bn: 'নভেম্বর মাসের ইউনিয়ন সাংগঠনিক চাঁদা (২৫ জন কর্মী)',
+    status: 'VERIFIED',
+    created_at: '২০২৬-১১-২৯'
+  },
+  {
+    id: 'fund-102',
+    receipt_no: 'KS-FUND-2026-002',
+    cadre_id: 'user-003',
+    cadre_name: 'তানভীর হাসান সৈকত',
+    unit_name_bn: 'বগুড়া জেলা কমিটি',
+    tx_type: 'ELECTION_DONATION',
+    payment_method: 'NAGAD',
+    trx_id: 'NG77412MN89',
+    amount_bdt: 50000,
+    purpose_bn: 'বগুড়া সদর ও শিবগঞ্জ নির্বাচনী ক্যাম্প ও পোলিং এজেন্ট তহবিল',
+    status: 'VERIFIED',
+    created_at: '২০২৬-১১-৩০'
+  },
+  {
+    id: 'fund-103',
+    receipt_no: 'KS-FUND-2026-003',
+    cadre_id: 'user-007',
+    cadre_name: 'কামরুল ইসলাম বাবু',
+    unit_name_bn: 'ঝাউচর পশ্চিমপাড়া • সাভার',
+    tx_type: 'MONTHLY_FEE',
+    payment_method: 'BKASH',
+    trx_id: 'BK55190XZ42',
+    amount_bdt: 500,
+    purpose_bn: 'ডিসেম্বর মাসের কর্মী চাঁদা ও আহত সহায়তা',
+    status: 'PENDING',
+    created_at: '২০২৬-১২-০১'
+  },
+  {
+    id: 'fund-104',
+    receipt_no: 'KS-AID-2026-004',
+    cadre_id: 'user-001',
+    cadre_name: 'কেন্দ্রীয় কল্যাণ তহবিল',
+    unit_name_bn: 'তেজগাঁও শিল্পাঞ্চল • ঢাকা',
+    tx_type: 'WELFARE_PAYOUT',
+    payment_method: 'BANK',
+    trx_id: 'AID-JAIL-094',
+    amount_bdt: 25000,
+    purpose_bn: 'কারাবন্দি নেতা তৌহিদুল ইসলামের পরিবার ও চিকিৎসা সহায়তা প্রদান',
+    status: 'VERIFIED',
+    created_at: '২০২৬-১১-৩০'
+  }
+];
+
+export const SEED_BLOOD_REQUESTS: BloodSosRequest[] = [
+  {
+    id: 'bld-01',
+    patient_name: 'মো. আরিফুর রহমান (আহত ওয়ার্ড কর্মী)',
+    blood_group: 'O+',
+    bags_needed: 2,
+    hospital_name: 'ঢাকা মেডিকেল কলেজ হাসপাতাল (জরুরি ওয়ার্ড-১০২)',
+    district_bn: 'ঢাকা',
+    union_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    contact_phone: '01711000001',
+    requester_name: 'রাশেদ চৌধুরী জীবন',
+    urgency: 'CRITICAL',
+    is_injured_cadre: true,
+    injury_note: 'গতকালের শান্তিপূর্ণ মিছিলে প্রতিপক্ষের হামলায় গুরুতর আহত হয়েছেন। জরুরি রক্ত প্রয়োজন।',
+    status: 'ACTIVE',
+    created_at: '৩০ মিনিট আগে'
+  },
+  {
+    id: 'bld-02',
+    patient_name: 'মোসাম্মৎ রাহেলা বেগম (কর্মীর মাতা)',
+    blood_group: 'B+',
+    bags_needed: 1,
+    hospital_name: 'শহীদ জিয়াউর রহমান মেডিকেল কলেজ, বগুড়া',
+    district_bn: 'বগুড়া',
+    union_bn: 'দেউলি ইউনিয়ন',
+    contact_phone: '01712000003',
+    requester_name: 'মো. শফিকুল আলম সুমন',
+    urgency: 'URGENT',
+    is_injured_cadre: false,
+    status: 'ACTIVE',
+    created_at: '২ ঘণ্টা আগে'
+  }
+];
+
+export const SEED_PARTY_EVENTS: PartyEventItem[] = [
+  {
+    id: 'evt-101',
+    event_code: 'KS-SAVAR-2026',
+    title_bn: 'সাভার উপজেলা ও ইউনিয়ন বুথ কমান্ডার প্রস্তুতি সমাবেশ',
+    event_type: 'MEETING',
+    unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার, ঢাকা',
+    organizer_name: 'মাহমুদুল হক শাকিল',
+    scheduled_at: 'আজ বিকাল ০৪:০০',
+    latitude: 23.8447,
+    longitude: 90.2605,
+    points_reward: 50,
+    attendees: [
+      { cadre_id: 'user-005', cadre_name: 'রাশেদ চৌধুরী জীবন', unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন', checked_in_at: '০৩:৫২', gps_verified: true },
+      { cadre_id: 'user-007', cadre_name: 'কামরুল ইসলাম বাবু', unit_name_bn: 'ঝাউচর পশ্চিমপাড়া', checked_in_at: '০৩:৫৮', gps_verified: true }
+    ],
+    status: 'ACTIVE'
+  },
+  {
+    id: 'evt-102',
+    event_code: 'KS-BOGURA-99',
+    title_bn: 'বগুড়া জেলা বিক্ষোভ ও গণমিছিল কর্মসূচি',
+    event_type: 'RALLY',
+    unit_name_bn: 'বগুড়া সদর ও শিবগঞ্জ',
+    organizer_name: 'তানভীর হাসান সৈকত',
+    scheduled_at: 'আগামীকাল সকাল ১০:০০',
+    latitude: 24.8465,
+    longitude: 89.3777,
+    points_reward: 75,
+    attendees: [
+      { cadre_id: 'user-008', cadre_name: 'মো. শফিকুল আলম সুমন', unit_name_bn: 'দেউলি ইউনিয়ন', checked_in_at: '০৯:৪৫', gps_verified: true }
+    ],
+    status: 'ACTIVE'
+  }
+];
+
+export const SEED_POSTER_TEMPLATES: PosterTemplate[] = [
+  {
+    id: 'tpl-01',
+    title_bn: 'জাতীয় নির্বাচনী প্রচারণা পোস্টার',
+    category: 'ELECTION',
+    slogan_bn: 'গণতন্ত্র ও ভোটাধিকার পুনরুদ্ধারে ঐক্যবদ্ধ হোন — পরিবর্তনের পক্ষে ভোট দিন!',
+    leader_line_bn: 'জাতীয় হাই-কমান্ড অনুমোদিত কেন্দ্রীয় প্রচার সেল',
+    accent_color: '#10b981',
+    bg_color: '#064e3b',
+    is_active: true
+  },
+  {
+    id: 'tpl-02',
+    title_bn: 'মিথ্যা মামলা ও নির্যাতনের প্রতিবাদ ব্যানার',
+    category: 'PROTEST',
+    slogan_bn: 'রাজনৈতিক মিথ্যা মামলা প্রত্যাহার ও বন্দি নেতাকর্মীদের নিঃশর্ত মুক্তি চাই!',
+    leader_line_bn: 'প্রতিবাদী তৃণমূল ও আইন সহায়তা আন্দোলন',
+    accent_color: '#f43f5e',
+    bg_color: '#4c0519',
+    is_active: true
+  },
+  {
+    id: 'tpl-03',
+    title_bn: 'বিজয় দিবস ও জাতীয় শুভেচ্ছা ফ্রেম',
+    category: 'GREETING',
+    slogan_bn: 'সর্বস্তরের দেশবাসীকে জানাই সংগ্রামী শুভেচ্ছা ও ভালোবাসা।',
+    leader_line_bn: 'কর্মীশক্তি তৃণমূল ইউনিট',
+    accent_color: '#06b6d4',
+    bg_color: '#083344',
+    is_active: true
+  }
+];
+
+export const SEED_VOTER_SURVEYS: VoterSurveyEntry[] = [
+  {
+    id: 'srv-01',
+    surveyor_id: 'user-007',
+    surveyor_name: 'কামরুল ইসলাম বাবু',
+    district_bn: 'ঢাকা',
+    upazila_bn: 'সাভার',
+    union_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_bn: 'ঝাউচর পশ্চিমপাড়া',
+    voter_age_group: '18-30',
+    sentiment: 'STRONG_SUPPORTER',
+    top_issue_bn: 'দ্রব্যমূল্যের ঊর্ধ্বগতি ও কর্মসংস্থান',
+    notes: 'তরুণ ভোটাররা পরিবর্তনের পক্ষে অত্যন্ত আগ্রহী।',
+    created_at: 'আজ সকাল ০৯:৩০'
+  },
+  {
+    id: 'srv-02',
+    surveyor_id: 'user-005',
+    surveyor_name: 'রাশেদ চৌধুরী জীবন',
+    district_bn: 'ঢাকা',
+    upazila_bn: 'সাভার',
+    union_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_bn: 'হেমায়েতপুর পূর্বপাড়া',
+    voter_age_group: '31-45',
+    sentiment: 'SWING_UNDECIDED',
+    top_issue_bn: 'স্থানীয় রাস্তাঘাট ও জলাবদ্ধতা নিরসন',
+    notes: 'এলাকার রাস্তা সংস্কারের প্রতিশ্রুতি দিলে ভোট আমাদের দিকে আসবে।',
+    created_at: 'আজ সকাল ০৯:৪৫'
+  },
+  {
+    id: 'srv-03',
+    surveyor_id: 'user-008',
+    surveyor_name: 'মো. শফিকুল আলম সুমন',
+    district_bn: 'বগুড়া',
+    upazila_bn: 'শিবগঞ্জ',
+    union_bn: 'দেউলি ইউনিয়ন',
+    village_bn: 'দেউলি মধ্যপাড়া',
+    voter_age_group: '46-60',
+    sentiment: 'STRONG_SUPPORTER',
+    top_issue_bn: 'কৃষি পণ্যের ন্যায্যমূল্য ও সার সরবরাহ',
+    notes: 'কৃষক পরিবারগুলো দৃঢ়ভাবে আমাদের প্রার্থীর পক্ষে।',
+    created_at: 'গতকাল বিকাল ০৫:২০'
+  },
+  {
+    id: 'srv-04',
+    surveyor_id: 'user-006',
+    surveyor_name: 'আব্দুর রহমান নোমান',
+    district_bn: 'ঢাকা',
+    upazila_bn: 'মিরপুর',
+    union_bn: '১৪ নং মিরপুর ওয়ার্ড',
+    village_bn: 'সেনপাড়া পর্বতা',
+    voter_age_group: '31-45',
+    sentiment: 'OPPONENT',
+    top_issue_bn: 'নিরাপত্তা ও চাঁদাবাজি বন্ধ',
+    notes: 'ব্যবসায়ী ভোটারদের সাথে পুনরায় মতবিনিময় প্রয়োজন।',
+    created_at: 'গতকাল সন্ধ্যা ০৭:১০'
+  }
+];

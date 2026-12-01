@@ -10,7 +10,12 @@ import {
   ReactionType,
   TeamMessage,
   CallLogEntry,
-  MobileAppConfig
+  MobileAppConfig,
+  PartyFundTransaction,
+  BloodSosRequest,
+  PartyEventItem,
+  PosterTemplate,
+  VoterSurveyEntry
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -284,5 +289,109 @@ export const api = {
       // fallback
     }
     return dbStore.updateAppConfig(nextConfig);
-  }
+  },
+
+  // 10. Grassroots Operations Admin Controls (Funds, Blood, QR Events, Posters, Surveys)
+  getFunds: (): Promise<PartyFundTransaction[]> =>
+    safeFetch('/funds', () => dbStore.getFunds()),
+
+  createFund: async (
+    data: Omit<PartyFundTransaction, 'id' | 'receipt_no' | 'created_at'>
+  ): Promise<PartyFundTransaction> => {
+    try {
+      const res = await fetch(`${API_BASE}/funds`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addFund(data);
+  },
+
+  updateFundStatus: async (
+    id: string,
+    status: PartyFundTransaction['status']
+  ): Promise<PartyFundTransaction | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/funds/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.updateFundStatus(id, status);
+  },
+
+  getBloodRequests: (): Promise<BloodSosRequest[]> =>
+    safeFetch('/blood', () => dbStore.getBloodRequests()),
+
+  updateBloodStatus: async (
+    id: string,
+    status: BloodSosRequest['status']
+  ): Promise<BloodSosRequest | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/blood/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.updateBloodStatus(id, status);
+  },
+
+  getPartyEvents: (): Promise<PartyEventItem[]> =>
+    safeFetch('/events', () => dbStore.getPartyEvents()),
+
+  createPartyEvent: async (
+    data: Omit<PartyEventItem, 'id' | 'event_code' | 'attendees' | 'status'>
+  ): Promise<PartyEventItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.createPartyEvent(data);
+  },
+
+  getPosterTemplates: (): Promise<PosterTemplate[]> =>
+    safeFetch('/posters', () => dbStore.getPosterTemplates()),
+
+  createPosterTemplate: async (
+    data: Omit<PosterTemplate, 'id'>
+  ): Promise<PosterTemplate> => {
+    try {
+      const res = await fetch(`${API_BASE}/posters`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addPosterTemplate(data);
+  },
+
+  togglePosterTemplate: async (id: string): Promise<PosterTemplate | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/posters/${id}/toggle`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.togglePosterTemplate(id);
+  },
+
+  getVoterSurveys: (): Promise<VoterSurveyEntry[]> =>
+    safeFetch('/surveys', () => dbStore.getVoterSurveys())
 };

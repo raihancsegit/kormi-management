@@ -1,0 +1,105 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CadreUser } from '@kormi/shared-types';
+
+const SESSION_KEY = 'kormi_mobile_user_session_v1';
+const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';
+
+export interface OfflineQueuedItem {
+  id: string;
+  endpoint: string;
+  method: 'POST' | 'PATCH' | 'PUT';
+  body: any;
+  labelBn: string;
+  createdAt: string;
+}
+
+export async function saveUserSession(user: CadreUser): Promise<void> {
+  try {
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(user));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function loadUserSession(): Promise<CadreUser | null> {
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.id ? (parsed as CadreUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearUserSession(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function getOfflineQueue(): Promise<OfflineQueuedItem[]> {
+  try {
+    const raw = await AsyncStorage.getItem(OFFLINE_QUEUE_KEY);
+    return raw ? (JSON.parse(raw) as OfflineQueuedItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function enqueueOfflineRequest(
+  item: Omit<OfflineQueuedItem, 'id' | 'createdAt'>
+): Promise<number> {
+  const existing = await getOfflineQueue();
+  const next: OfflineQueuedItem[] = [
+    ...existing,
+    {
+      ...item,
+      id: `off-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      createdAt: new Date().toISOString(),
+    },
+  ];
+  try {
+    await AsyncStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next.length;
+}
+
+export async function flushOfflineQueue(
+  apiBase: string
+): Promise<{ syncedCount: number; remainingCount: number }> {
+  const queue = await getOfflineQueue();
+  if (queue.length === 0) return { syncedCount: 0, remainingCount: 0 };
+
+  const remaining: OfflineQueuedItem[] = [];
+  let syncedCount = 0;
+
+  for (const item of queue) {
+    try {
+      const res = await fetch(`${apiBase}${item.endpoint}`, {
+        method: item.method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item.body),
+      });
+      if (res.ok) {
+        syncedCount += 1;
+      } else {
+        remaining.push(item);
+      }
+    } catch {
+      remaining.push(item);
+    }
+  }
+
+  try {
+    await AsyncStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+  } catch {
+    // ignore
+  }
+
+  return { syncedCount, remainingCount: remaining.length };
+}
