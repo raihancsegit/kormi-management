@@ -212,15 +212,24 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 13. Create Adverse Dossier (Whistleblower & Adversary Report)
+    // 13. Create Adverse Dossier (Village/Union Oppression, False Case & Anti-Party Report)
     if (pathname === '/api/dossiers' && method === 'POST') {
       const body = await parseJsonBody(req);
       if (!body.accused_person_name || !body.description) {
         return sendJson(res, 400, { success: false, error: 'অভিযুক্তের নাম ও ঘটনার বিবরণ আবশ্যক।' });
       }
       const newDossier = dbStore.createDossier({
+        complaint_category: body.complaint_category || 'ANTI_PARTY_SABOTAGE',
         unit_id: body.unit_id || 'dist-dhaka',
         unit_name_bn: body.unit_name_bn || 'কেন্দ্রীয় মনিটরিং সেল',
+        division_name_bn: body.division_name_bn,
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn,
+        union_name_bn: body.union_name_bn,
+        village_name_bn: body.village_name_bn,
+        victim_name: body.victim_name,
+        fir_or_gd_number: body.fir_or_gd_number,
+        perpetrator_identity: body.perpetrator_identity,
         accused_person_name: body.accused_person_name,
         accused_person_role: body.accused_person_role || 'অজ্ঞাত',
         incident_type: body.incident_type || 'শৃঙ্খলাভঙ্গ',
@@ -229,16 +238,18 @@ const server = http.createServer(async (req, res) => {
         description: body.description,
         evidence_urls: body.evidence_urls || [],
         evidence_types: body.evidence_types || ['image'],
+        evidence_files: body.evidence_files || [],
         witness_info: body.witness_info || '',
         severity: body.severity || 'HIGH',
         is_anonymous: body.is_anonymous ?? true,
         reporter_hash: body.is_anonymous ? `HASH-SHA256-${Date.now().toString(16).toUpperCase()}` : undefined,
         reporter_id: body.is_anonymous ? undefined : body.reporter_id,
-        internal_notes: 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
+        reporter_name: body.is_anonymous ? undefined : body.reporter_name,
+        internal_notes: body.internal_notes || 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
       });
       return sendJson(res, 201, {
         success: true,
-        message: 'গোপন ডসিয়ার সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
+        message: 'অভিযোগ ও প্রমাণ সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
         data: newDossier
       });
     }
@@ -356,6 +367,58 @@ const server = http.createServer(async (req, res) => {
           token: `token-${newCadre.id}-${Date.now()}`
         }
       });
+    }
+
+    // 19. Team Messages (Leader <-> Subordinates)
+    if (pathname === '/api/messages' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getTeamMessages()
+      });
+    }
+
+    if (pathname === '/api/messages' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.sender_id || (!body.text && !body.image_data_url && !body.audio_data_url)) {
+        return sendJson(res, 400, { success: false, error: 'মেসেজ বা মিডিয়া আবশ্যক।' });
+      }
+      const created = dbStore.addTeamMessage({
+        sender_id: body.sender_id,
+        sender_name: body.sender_name || 'নেতাকর্মী',
+        sender_role: body.sender_role || 'কর্মী',
+        receiver_id: body.receiver_id || 'GROUP_ALL',
+        receiver_name: body.receiver_name,
+        is_broadcast: Boolean(body.is_broadcast),
+        text: body.text || '',
+        image_data_url: body.image_data_url,
+        audio_data_url: body.audio_data_url,
+        audio_duration_sec: body.audio_duration_sec,
+        read_count: body.read_count || 1
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
+    // 20. Voice & Conference Call Logs
+    if (pathname === '/api/calls' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getCallLogs()
+      });
+    }
+
+    if (pathname === '/api/calls' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const created = dbStore.addCallLog({
+        caller_id: body.caller_id || 'user-001',
+        caller_name: body.caller_name || 'নেতা',
+        target_ids: body.target_ids || [],
+        target_names: body.target_names || [],
+        call_type: body.call_type || 'DIRECT_VOICE',
+        duration_seconds: Number(body.duration_seconds) || 0,
+        status: body.status || 'COMPLETED',
+        started_at: body.started_at || 'এইমাত্র'
+      });
+      return sendJson(res, 201, { success: true, data: created });
     }
 
     // Fallthrough 404

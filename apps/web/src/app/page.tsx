@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState, useEffect } from 'react';
 import { dbStore } from '@kormi/database';
-import { CadreUser, CaseStatus, SocialPost } from '@kormi/shared-types';
+import { AdverseDossier, CadreUser, CaseStatus, SocialPost } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/Auth/AuthScreen';
@@ -13,6 +13,7 @@ import { Sidebar, WebTabType } from '@/components/Sidebar';
 import { OverviewCockpit } from '@/components/OverviewCockpit';
 import { CadreDirectory } from '@/components/CadreDirectory';
 import { VigilanceKanban } from '@/components/VigilanceKanban';
+import { TeamCommandComms } from '@/components/TeamCommandComms';
 import { SocialFeed } from '@/components/SocialFeed';
 import { GisWarRoom } from '@/components/GisWarRoom';
 import { WalkieTalkieBroadcast } from '@/components/WalkieTalkieBroadcast';
@@ -21,7 +22,7 @@ import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { SystemSettings } from '@/components/SystemSettings';
-import { supabaseInsertCadre } from '@/lib/supabase';
+import { supabaseInsertCadre, supabaseInsertDossier } from '@/lib/supabase';
 import { Shield } from 'lucide-react';
 
 function DashboardInner() {
@@ -54,7 +55,24 @@ function DashboardInner() {
           ]);
         if (liveKpis) setKpis(liveKpis);
         if (liveCadres?.length) setCadres(liveCadres);
-        if (liveDossiers?.length) setDossiers(liveDossiers);
+
+        // Merge live dossiers with locally persisted custom complaints
+        let mergedDossiers = liveDossiers?.length ? liveDossiers : dbStore.getDossiers();
+        if (typeof window !== 'undefined') {
+          const savedRaw = localStorage.getItem('kormi_custom_dossiers_v1');
+          if (savedRaw) {
+            try {
+              const savedCustom = JSON.parse(savedRaw) as AdverseDossier[];
+              const existingIds = new Set(mergedDossiers.map((d) => d.id));
+              const extra = savedCustom.filter((d) => !existingIds.has(d.id));
+              if (extra.length > 0) mergedDossiers = [...extra, ...mergedDossiers];
+            } catch {
+              // ignore
+            }
+          }
+        }
+        setDossiers(mergedDossiers);
+
         if (liveDivs?.length) setDivisions(liveDivs);
         if (liveDistricts?.length) setDistricts(liveDistricts);
         if (liveTasks?.length) setFieldTasks(liveTasks);
@@ -122,12 +140,47 @@ function DashboardInner() {
 
   const handleUpdateCadreStatus = async (id: string, updates: Partial<CadreUser>) => {
     await api.updateCadre(id, updates);
-    setCadres([...dbStore.getUsers()]);
+    setCadres((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
+  };
+
+  const handleAssignSupervisor = async (cadreId: string, supervisorId: string) => {
+    await handleUpdateCadreStatus(cadreId, { supervisor_id: supervisorId });
+  };
+
+  const handleCreateDossier = async (
+    data: Omit<AdverseDossier, 'id' | 'case_number' | 'status' | 'created_at'>
+  ) => {
+    const created = await api.createDossier(data);
+    await supabaseInsertDossier(created);
+
+    setDossiers((prev) => {
+      const next = [created, ...prev.filter((d) => d.id !== created.id)];
+      if (typeof window !== 'undefined') {
+        try {
+          const existingCustom = JSON.parse(localStorage.getItem('kormi_custom_dossiers_v1') || '[]') as AdverseDossier[];
+          localStorage.setItem('kormi_custom_dossiers_v1', JSON.stringify([created, ...existingCustom].slice(0, 30)));
+        } catch {
+          // quota ignore
+        }
+      }
+      return next;
+    });
+
+    setKpis((prev) => ({
+      ...prev,
+      pending_dossiers: prev.pending_dossiers + 1,
+      critical_red_alerts:
+        created.severity === 'CRITICAL_EMERGENCY' ? prev.critical_red_alerts + 1 : prev.critical_red_alerts,
+    }));
   };
 
   const handleUpdateDossierStatus = async (id: string, status: CaseStatus, notes?: string) => {
     await api.updateDossierStatus(id, status, notes);
-    setDossiers([...dbStore.getDossiers()]);
+    setDossiers((prev) =>
+      prev.map((d) =>
+        d.id === id ? { ...d, status, internal_notes: notes || d.internal_notes } : d
+      )
+    );
     setKpis({ ...dbStore.getKPIs() });
   };
 
@@ -199,8 +252,21 @@ function DashboardInner() {
           {activeTab === 'dossiers' && (
             <VigilanceKanban
               dossiers={dossiers}
+              currentUser={user}
+              divisions={divisions}
+              districts={districts}
               selectedDossierId={selectedDossierId}
               onUpdateStatus={handleUpdateDossierStatus}
+              onCreateDossier={handleCreateDossier}
+            />
+          )}
+
+          {activeTab === 'teamcomms' && (
+            <TeamCommandComms
+              currentUser={user}
+              cadres={cadres}
+              onAddCadre={handleAddCadre}
+              onAssignSupervisor={handleAssignSupervisor}
             />
           )}
 

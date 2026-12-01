@@ -3,7 +3,9 @@ import {
   SocialPost,
   AdverseDossier,
   FieldTaskReport,
-  DashboardKPIs
+  DashboardKPIs,
+  TeamMessage,
+  CallLogEntry
 } from '@kormi/shared-types';
 
 export const INITIAL_KPIS: DashboardKPIs = {
@@ -50,6 +52,7 @@ export const SEED_USERS: CadreUser[] = [
     unit_name_bn: 'চট্টগ্রাম বিভাগীয় কার্যালয়',
     division_name_bn: 'চট্টগ্রাম',
     district_name_bn: 'চট্টগ্রাম',
+    supervisor_id: 'user-001',
     is_verified: true,
     is_active: true,
     loyalty_points: 875,
@@ -69,6 +72,7 @@ export const SEED_USERS: CadreUser[] = [
     unit_name_bn: 'বগুড়া জেলা কমিটি',
     division_name_bn: 'রাজশাহী',
     district_name_bn: 'বগুড়া',
+    supervisor_id: 'user-001',
     is_verified: true,
     is_active: true,
     loyalty_points: 790,
@@ -89,6 +93,7 @@ export const SEED_USERS: CadreUser[] = [
     division_name_bn: 'ঢাকা',
     district_name_bn: 'ঢাকা',
     upazila_name_bn: 'সাভার',
+    supervisor_id: 'user-001',
     is_verified: true,
     is_active: true,
     loyalty_points: 620,
@@ -109,6 +114,9 @@ export const SEED_USERS: CadreUser[] = [
     division_name_bn: 'ঢাকা',
     district_name_bn: 'ঢাকা',
     upazila_name_bn: 'সাভার',
+    union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_name_bn: 'হেমায়েতপুর পূর্বপাড়া',
+    supervisor_id: 'user-004',
     is_verified: true,
     is_active: true,
     loyalty_points: 490,
@@ -129,11 +137,60 @@ export const SEED_USERS: CadreUser[] = [
     division_name_bn: 'ঢাকা',
     district_name_bn: 'ঢাকা',
     upazila_name_bn: 'মিরপুর',
+    union_name_bn: '১৪ নং মিরপুর ওয়ার্ড',
+    village_name_bn: 'সেনপাড়া পর্বতা',
+    supervisor_id: 'user-005',
     is_verified: true,
     is_active: true,
     loyalty_points: 340,
     qr_code_token: 'QR-KS-00006-MIRPUR-CADRE',
     joined_at: '2024-01-10'
+  },
+  {
+    id: 'user-007',
+    full_name: 'কামরুল ইসলাম বাবু',
+    phone: '01722000007',
+    nid_number: '19962692500007',
+    avatar_url: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150',
+    blood_group: 'A+',
+    role: 'CADRE_VILLAGE',
+    designation_bn: 'গ্রাম সাংগঠনিক সম্পাদক (তেঁতুলঝোড়া)',
+    unit_id: 'uni-savar-union',
+    unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • ৩নং ওয়ার্ড',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'সাভার',
+    union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_name_bn: 'ঝাউচর পশ্চিমপাড়া',
+    supervisor_id: 'user-005',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 410,
+    qr_code_token: 'QR-KS-00007-JHAUCHAR-VIL',
+    joined_at: '2024-02-12'
+  },
+  {
+    id: 'user-008',
+    full_name: 'মো. শফিকুল আলম সুমন',
+    phone: '01822000008',
+    nid_number: '19932692500008',
+    avatar_url: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?w=150',
+    blood_group: 'B+',
+    role: 'LEADER_UNION',
+    designation_bn: 'ইউনিয়ন সাধারণ সম্পাদক',
+    unit_id: 'upz-shibganj',
+    unit_name_bn: 'দেউলি ইউনিয়ন • শিবগঞ্জ',
+    division_name_bn: 'রাজশাহী',
+    district_name_bn: 'বগুড়া',
+    upazila_name_bn: 'শিবগঞ্জ',
+    union_name_bn: 'দেউলি ইউনিয়ন',
+    village_name_bn: 'দেউলি মধ্যপাড়া',
+    supervisor_id: 'user-003',
+    is_verified: true,
+    is_active: true,
+    loyalty_points: 530,
+    qr_code_token: 'QR-KS-00008-DEULI-UNI',
+    joined_at: '2023-06-18'
   }
 ];
 
@@ -212,22 +269,82 @@ export const SEED_POSTS: SocialPost[] = [
 
 export const SEED_DOSSIERS: AdverseDossier[] = [
   {
+    id: 'dos-915',
+    case_number: '#CASE-915',
+    complaint_category: 'FALSE_CASE_OPPRESSION',
+    unit_id: 'uni-savar-union',
+    unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার, ঢাকা',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'সাভার',
+    union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_name_bn: 'ঝাউচর পশ্চিমপাড়া',
+    victim_name: 'কামরুল ইসলাম বাবু (গ্রাম সাংগঠনিক সম্পাদক)',
+    accused_person_name: 'মফিজুল ইসলাম ও স্থানীয় প্রতিপক্ষ ক্যাডার বাহিনী',
+    accused_person_role: 'প্রতিপক্ষ ওয়ার্ড নেতা ও চিহ্নিত সন্ত্রাসী',
+    perpetrator_identity: 'স্থানীয় প্রতিপক্ষ নেতা ও কতিপয় পুলিশ সদস্যের যোগসাজশ',
+    fir_or_gd_number: 'সাভার মডেল থানা জিআর মামলা নং- ১০৪/২৬',
+    incident_type: 'মিথ্যা মামলা, বাড়িঘর ভাঙচুর ও দলীয় কর্মীর ওপর হামলা',
+    incident_location: 'ঝাউচর পশ্চিমপাড়া বাজার সংলগ্ন',
+    incident_date: '2026-11-30',
+    description: 'গতকাল রাতে আমাদের ঝাউচর গ্রামের কর্মী কামরুল ইসলাম বাবুর বাড়িতে পরিকল্পিত হামলা চালানো হয় এবং কোনো কারণ ছাড়াই বিস্ফোরক আইনে মিথ্যা মামলায় জড়ানো হয়েছে। প্রত্যক্ষদর্শী গ্রামবাসী ও সিসিটিভি ফুটেজে হামলাকারীদের স্পষ্ট শনাক্ত করা গেছে।',
+    evidence_urls: [
+      'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600',
+      'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=600'
+    ],
+    evidence_types: ['image', 'document'],
+    evidence_files: [
+      {
+        name: 'মিথ্যা_মামলার_এজাহার_কপি.jpg',
+        type: 'image',
+        dataUrl: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600'
+      },
+      {
+        name: 'বাড়িঘর_হামলার_ছবি_প্রমাণ.jpg',
+        type: 'image',
+        dataUrl: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=600'
+      }
+    ],
+    witness_info: 'তেঁতুলঝোড়া ৩নং ওয়ার্ডের ৫ জন স্থানীয় গ্রামবাসী ও ইউনিয়ন সভাপতি',
+    severity: 'CRITICAL_EMERGENCY',
+    is_anonymous: false,
+    reporter_id: 'user-005',
+    reporter_name: 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
+    status: 'NEW',
+    internal_notes: 'জরুরি ভিত্তিতে কেন্দ্রীয় লিগ্যাল সেল ও মানবাধিকার ডেস্ককে ফাইল ফরোয়ার্ড করা হয়েছে।',
+    created_at: '2026-11-30 21:15:00'
+  },
+  {
     id: 'dos-891',
     case_number: '#CASE-891',
+    complaint_category: 'ANTI_PARTY_SABOTAGE',
     unit_id: 'dist-bogura',
-    unit_name_bn: 'শিবগঞ্জ উপজেলা • বগুড়া',
+    unit_name_bn: 'দেউলি ইউনিয়ন • শিবগঞ্জ, বগুড়া',
+    division_name_bn: 'রাজশাহী',
+    district_name_bn: 'বগুড়া',
+    upazila_name_bn: 'শিবগঞ্জ',
+    union_name_bn: 'দেউলি ইউনিয়ন',
+    village_name_bn: 'দেউলি মধ্যপাড়া',
     accused_person_name: 'মোঃ আজহারুল ইসলাম মিন্টু',
     accused_person_role: 'সহ-সাংগঠনিক সম্পাদক (উপজেলা শাখা)',
+    perpetrator_identity: 'দলের ভেতরের বিশ্বাসঘাতক / বিপক্ষের হয়ে কাজকারী',
     incident_type: 'বিপক্ষ দলের সাথে গোপন আঁতাত ও অর্থ লেনদেন',
     incident_location: 'শিবগঞ্জ ডাকবাংলো মোড়, রেস্তোরাঁ ভিআইপি রুম',
     incident_date: '2026-11-26',
     description: 'গত ২৬ নভেম্বর রাত ৯টা ১৫ মিনিটে অভিযুক্ত ব্যক্তি স্থানীয় বিপক্ষ দলের পৌর আহ্বায়কের সাথে দেড় ঘণ্টাব্যাপী রুদ্ধদ্বার বৈঠক করেন। নির্ভরযোগ্য তথ্যানুযায়ী আসন্ন উপজেলা কর্মসূচির গোপন পরিকল্পনা ও বুথ এজেন্টদের খসড়া তালিকা তাদের কাছে হস্তান্তর করা হয়েছে।',
     evidence_urls: [
       'https://assets.kormishakti.internal/evidence/dos-891/audio_meeting_record.mp3',
-      'https://assets.kormishakti.internal/evidence/dos-891/restaurant_cctv_photo.jpg',
+      'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=600',
       'https://assets.kormishakti.internal/evidence/dos-891/bkash_transaction_slip.png'
     ],
     evidence_types: ['audio', 'image', 'document'],
+    evidence_files: [
+      {
+        name: 'গোপন_বৈঠকের_ছবি_প্রমাণ.jpg',
+        type: 'image',
+        dataUrl: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=600'
+      }
+    ],
     witness_info: '২ জন স্থানীয় ওয়ার্ড সদস্য ও রেস্তোরাঁ সার্ভিস স্টাফ (নাম সুরক্ষার স্বার্থে এনক্রিপ্টেড)',
     severity: 'CRITICAL_EMERGENCY',
     is_anonymous: true,
@@ -339,5 +456,69 @@ export const SEED_FIELD_TASKS: FieldTaskReport[] = [
     longitude: 90.3687,
     timestamp: '2026-11-30 09:45',
     verified_status: 'VERIFIED'
+  }
+];
+
+export const SEED_TEAM_MESSAGES: TeamMessage[] = [
+  {
+    id: 'msg-101',
+    sender_id: 'user-001',
+    sender_name: 'মির্জা ফখরুল ইসলাম',
+    sender_role: 'মহাসচিব ও কেন্দ্রীয় কোঅর্ডিনেটর',
+    receiver_id: 'GROUP_ALL',
+    receiver_name: 'সকল অধীনস্থ নেতাকর্মী (টিম ব্রডকাস্ট)',
+    is_broadcast: true,
+    text: 'আসসালামু আলাইকুম। প্রতিটি গ্রাম ও ইউনিয়নের কোনো কর্মীর ওপর মিথ্যা মামলা বা হামলা হলে সাথে সাথে ছবিসহ অভিযোগ পোর্টালে জমা দিন। আমাদের আইন সহায়তা সেল ২৪ ঘণ্টা প্রস্তুত।',
+    created_at: 'সকাল ০৯:০০',
+    read_count: 14
+  },
+  {
+    id: 'msg-102',
+    sender_id: 'user-004',
+    sender_name: 'মাহমুদুল হক শাকিল',
+    sender_role: 'উপজেলা সাধারণ সম্পাদক',
+    receiver_id: 'user-001',
+    receiver_name: 'মির্জা ফখরুল ইসলাম',
+    is_broadcast: false,
+    text: 'স্যার, সাভারের তেঁতুলঝোড়া ইউনিয়নের ঝাউচর গ্রামের কর্মীদের ওপর মিথ্যা মামলার এজাহার ও হামলার ছবি অভিযোগ সেলে আপলোড করেছি।',
+    created_at: 'সকাল ০৯:১২',
+    read_count: 1
+  },
+  {
+    id: 'msg-103',
+    sender_id: 'user-003',
+    sender_name: 'তানভীর হাসান সৈকত',
+    sender_role: 'জেলা সভাপতি ও মনিটরিং প্রধান',
+    receiver_id: 'user-001',
+    receiver_name: 'মির্জা ফখরুল ইসলাম',
+    is_broadcast: false,
+    text: 'বগুড়ার শিবগঞ্জ ও দেউলি ইউনিয়নের সকল ওয়ার্ড কর্মীরা অনলাইনে আছেন। সন্ধ্যা ৭টায় টিম ভয়েস কনফারেন্সের জন্য সবাই প্রস্তুত।',
+    created_at: 'সকাল ০৯:২৫',
+    read_count: 1
+  }
+];
+
+export const SEED_CALL_LOGS: CallLogEntry[] = [
+  {
+    id: 'call-01',
+    caller_id: 'user-001',
+    caller_name: 'মির্জা ফখরুল ইসলাম',
+    target_ids: ['user-002', 'user-003', 'user-004'],
+    target_names: ['সালাহউদ্দিন আহমেদ', 'তানভীর হাসান সৈকত', 'মাহমুদুল হক শাকিল'],
+    call_type: 'GROUP_CONFERENCE',
+    duration_seconds: 845,
+    status: 'COMPLETED',
+    started_at: 'গতকাল রাত ০৯:৩০'
+  },
+  {
+    id: 'call-02',
+    caller_id: 'user-001',
+    caller_name: 'মির্জা ফখরুল ইসলাম',
+    target_ids: ['user-004'],
+    target_names: ['মাহমুদুল হক শাকিল'],
+    call_type: 'DIRECT_VOICE',
+    duration_seconds: 214,
+    status: 'COMPLETED',
+    started_at: 'আজ সকাল ০৮:৪৫'
   }
 ];

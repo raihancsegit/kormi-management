@@ -14,7 +14,8 @@ import {
   Radio,
   Vote,
   FileText,
-  Scale
+  Scale,
+  PhoneCall
 } from 'lucide-react';
 import { CadreUser } from '@kormi/shared-types';
 
@@ -22,6 +23,7 @@ export type WebTabType =
   | 'overview'
   | 'cadres'
   | 'dossiers'
+  | 'teamcomms'
   | 'feed'
   | 'gismap'
   | 'radio'
@@ -55,30 +57,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'cadres', label: '২. কর্মী ও স্মার্ট আইডি', icon: Users },
     {
       id: 'dossiers',
-      label: '৩. অন্তর্ঘাত ডসিয়ার কানবান',
+      label: '৩. অভিযোগ, মামলা ও অন্তর্ঘাত',
       icon: ShieldAlert,
       badge: pendingDossierCount,
       color: 'text-rose-400'
     },
-    { id: 'feed', label: '৪. মাঠ সোশ্যাল বুলেটিন', icon: MessageSquare, color: 'text-emerald-400' },
-    { id: 'gismap', label: '৫. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
-    { id: 'radio', label: '৬. ওয়াকি-টকি ও ব্রডকাস্টার', icon: Radio, color: 'text-amber-400' },
-    { id: 'media', label: '৭. মিডিয়া ও ডিপফেক শিল্ড', icon: Megaphone, color: 'text-teal-400' },
+    {
+      id: 'teamcomms',
+      label: '৪. টিম মেসেঞ্জার ও ভয়েস কল',
+      icon: PhoneCall,
+      badge: 'কল',
+      color: 'text-emerald-400'
+    },
+    { id: 'feed', label: '৫. মাঠ সোশ্যাল বুলেটিন', icon: MessageSquare, color: 'text-emerald-400' },
+    { id: 'gismap', label: '৬. জিআইএস ওয়ার-রুম ও বুথ', icon: MapPin, color: 'text-cyan-400' },
+    { id: 'radio', label: '৭. ওয়াকি-টকি ও ব্রডকাস্টার', icon: Radio, color: 'text-amber-400' },
+    { id: 'media', label: '৮. মিডিয়া ও ডিপফেক শিল্ড', icon: Megaphone, color: 'text-teal-400' },
     {
       id: 'tally',
-      label: '৮. ফলাফল ও E-10 ট্যালি',
+      label: '৯. ফলাফল ও E-10 ট্যালি',
       icon: Vote,
       color: 'text-emerald-400',
       badge: 'লাইভ'
     },
-    { id: 'voters', label: '৯. ভোটার স্লিপ ও ক্যাম্প', icon: FileText, color: 'text-cyan-400' },
+    { id: 'voters', label: '১০. ভোটার স্লিপ ও ক্যাম্প', icon: FileText, color: 'text-cyan-400' },
     {
       id: 'legal',
-      label: '১০. আইন সহায়তা ও বন্দি সেল',
+      label: '১১. আইন সহায়তা ও বন্দি সেল',
       icon: Scale,
       color: 'text-rose-400'
     },
-    { id: 'settings', label: '১১. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
+    { id: 'settings', label: '১২. সিকিউরিটি ও ক্লাউড সিঙ্ক', icon: Settings }
   ];
 
   const getClearanceLevel = () => {
@@ -144,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {item.badge !== undefined && (
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                      item.id === 'tally'
+                      item.id === 'tally' || item.id === 'teamcomms'
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                     }`}

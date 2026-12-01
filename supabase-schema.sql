@@ -229,4 +229,48 @@ VALUES
     ('task-03', 'সাভার উপজেলার ১২টি ইউনিয়নের মোটরসাইকেল জরুরি স্কোয়াড মহড়া', 'MEDIUM', 'VERIFIED_COMPLETED', 'সাভার উপজেলা কমান্ড', 'মাহমুদুল হক শাকিল', 'সম্পন্ন', 100, 36, 36)
 ON CONFLICT (id) DO NOTHING;
 
+-- ==============================================================================
+-- 9. UPGRADE: VILLAGE/UNION COMPLAINTS + LEADER-TEAM MESSENGER & CALL LOGS
+-- ==============================================================================
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS supervisor_id TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS union_name_bn TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS village_name_bn TEXT;
+
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS complaint_category TEXT DEFAULT 'ANTI_PARTY_SABOTAGE';
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS victim_name TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS division_name_bn TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS district_name_bn TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS upazila_name_bn TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS union_name_bn TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS village_name_bn TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS fir_or_gd_number TEXT;
+ALTER TABLE public.adverse_dossiers ADD COLUMN IF NOT EXISTS evidence_files JSONB DEFAULT '[]'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.team_messages (
+    id TEXT PRIMARY KEY DEFAULT ('msg-' || floor(random() * 899999 + 100000)::text),
+    sender_id TEXT NOT NULL,
+    sender_name TEXT NOT NULL,
+    sender_role TEXT NOT NULL,
+    receiver_id TEXT NOT NULL,
+    receiver_name TEXT,
+    is_broadcast BOOLEAN DEFAULT false,
+    text TEXT NOT NULL,
+    image_data_url TEXT,
+    audio_data_url TEXT,
+    audio_duration_sec INTEGER DEFAULT 0,
+    read_count INTEGER DEFAULT 1,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.team_messages ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Public read team_messages" ON public.team_messages;
+    CREATE POLICY "Public read team_messages" ON public.team_messages FOR SELECT USING (true);
+
+    DROP POLICY IF EXISTS "Public insert team_messages" ON public.team_messages;
+    CREATE POLICY "Public insert team_messages" ON public.team_messages FOR INSERT WITH CHECK (true);
+END $$;
+
 -- Master Schema Complete

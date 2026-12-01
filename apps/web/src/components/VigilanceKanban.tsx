@@ -1,45 +1,65 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   ShieldAlert,
-  AlertTriangle,
   FileText,
   Volume2,
   ImageIcon,
-  Eye,
-  CheckCircle2,
-  XCircle,
-  Clock,
   Play,
   Pause,
   Lock,
-  UserX,
-  FileCheck,
   ChevronRight,
   X,
-  Send,
-  Download
+  Download,
+  Plus,
+  Upload,
+  MapPin,
+  Search,
+  Scale,
+  UserX,
+  CheckCircle2,
+  Eye,
+  Trash2,
+  Camera
 } from 'lucide-react';
-import { AdverseDossier, CaseStatus } from '@kormi/shared-types';
+import {
+  AdverseDossier,
+  AdverseSeverity,
+  CadreUser,
+  CaseStatus,
+  ComplaintCategory,
+  EvidenceFile,
+  GeoUnit
+} from '@kormi/shared-types';
 
 interface VigilanceKanbanProps {
   dossiers: AdverseDossier[];
+  currentUser: CadreUser;
+  divisions: GeoUnit[];
+  districts: GeoUnit[];
   selectedDossierId?: string | null;
   onUpdateStatus: (id: string, status: CaseStatus, notes?: string) => void;
+  onCreateDossier: (
+    data: Omit<AdverseDossier, 'id' | 'case_number' | 'status' | 'created_at'>
+  ) => Promise<void> | void;
 }
 
 const COLUMNS: { id: CaseStatus; title: string; color: string; badgeColor: string }[] = [
   { id: 'NEW', title: '১. নতুন অভিযোগ', color: 'border-cyan-500/30', badgeColor: 'bg-cyan-500/20 text-cyan-400' },
-  { id: 'UNDER_INVESTIGATION', title: '২. তদন্তাধীন', color: 'border-amber-500/30', badgeColor: 'bg-amber-500/20 text-amber-400' },
-  { id: 'SHOW_CAUSE_ISSUED', title: '৩. শোকজ নোটিশ জারি', color: 'border-purple-500/30', badgeColor: 'bg-purple-500/20 text-purple-400' },
-  { id: 'ACTION_TAKEN', title: '৪. শাস্তিমূলক ব্যবস্থা / বহিষ্কার', color: 'border-rose-500/30', badgeColor: 'bg-rose-500/20 text-rose-400' },
+  { id: 'UNDER_INVESTIGATION', title: '২. তদন্ত ও যাচাই', color: 'border-amber-500/30', badgeColor: 'bg-amber-500/20 text-amber-400' },
+  { id: 'SHOW_CAUSE_ISSUED', title: '৩. শোকজ / আইনি নোটিশ', color: 'border-purple-500/30', badgeColor: 'bg-purple-500/20 text-purple-400' },
+  { id: 'ACTION_TAKEN', title: '৪. চূড়ান্ত ব্যবস্থা / মামলা লড়াই', color: 'border-rose-500/30', badgeColor: 'bg-rose-500/20 text-rose-400' },
 ];
 
 export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
   dossiers,
+  currentUser,
+  divisions,
+  districts,
   selectedDossierId,
   onUpdateStatus,
+  onCreateDossier,
 }) => {
   const [activeInspectorDossier, setActiveInspectorDossier] = useState<AdverseDossier | null>(() => {
     if (selectedDossierId) {
@@ -48,40 +68,230 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     return null;
   });
 
+  const [lightboxImage, setLightboxImage] = useState<{ url: string; name: string } | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [newNoteText, setNewNoteText] = useState('');
   const [filterSeverity, setFilterSeverity] = useState<string>('ALL');
+  const [filterCategory, setFilterCategory] = useState<'ALL' | ComplaintCategory>('ALL');
+  const [locationQuery, setLocationQuery] = useState('');
+
+  // New Complaint Modal State
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitSuccessToast, setSubmitSuccessToast] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [formCategory, setFormCategory] = useState<ComplaintCategory>('FALSE_CASE_OPPRESSION');
+  const [formDivisionId, setFormDivisionId] = useState<string>(divisions[0]?.id || 'div-dhaka');
+  const [formDistrictId, setFormDistrictId] = useState<string>('dist-dhaka');
+  const [formUpazila, setFormUpazila] = useState<string>(currentUser.upazila_name_bn || 'সাভার');
+  const [formUnion, setFormUnion] = useState<string>(currentUser.union_name_bn || '');
+  const [formVillage, setFormVillage] = useState<string>(currentUser.village_name_bn || '');
+  const [formVictimName, setFormVictimName] = useState<string>('');
+  const [formFirNumber, setFormFirNumber] = useState<string>('');
+  const [formAccusedName, setFormAccusedName] = useState<string>('');
+  const [formAccusedRole, setFormAccusedRole] = useState<string>('');
+  const [formIncidentType, setFormIncidentType] = useState<string>('মিথ্যা মামলা ও পুলিশি হয়রানি');
+  const [formIncidentDate, setFormIncidentDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [formIncidentLocation, setFormIncidentLocation] = useState<string>('');
+  const [formDescription, setFormDescription] = useState<string>('');
+  const [formWitness, setFormWitness] = useState<string>('');
+  const [formSeverity, setFormSeverity] = useState<AdverseSeverity>('HIGH');
+  const [formIsAnonymous, setFormIsAnonymous] = useState<boolean>(false);
+  const [uploadedFiles, setUploadedFiles] = useState<EvidenceFile[]>([]);
+
+  const availableDistricts = districts.filter((d) => d.parent_id === formDivisionId);
+
+  const handleDivisionChange = (divId: string) => {
+    setFormDivisionId(divId);
+    const firstDist = districts.find((d) => d.parent_id === divId);
+    if (firstDist) setFormDistrictId(firstDist.id);
+  };
+
+  const handleCategorySwitch = (cat: ComplaintCategory) => {
+    setFormCategory(cat);
+    if (cat === 'FALSE_CASE_OPPRESSION') {
+      setFormIncidentType('মিথ্যা মামলা, হামলা ও অত্যাচার');
+      setFormIsAnonymous(false);
+    } else {
+      setFormIncidentType('বিপক্ষের হয়ে কাজ ও দলবিরোধী অন্তর্ঘাত');
+      setFormIsAnonymous(true);
+    }
+  };
+
+  const handleEvidenceFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    Array.from(files).forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result as string;
+        if (!result) return;
+        let fileType: EvidenceFile['type'] = 'document';
+        if (file.type.startsWith('image/')) fileType = 'image';
+        else if (file.type.startsWith('audio/')) fileType = 'audio';
+        else if (file.type.startsWith('video/')) fileType = 'video';
+
+        setUploadedFiles((prev) => [
+          ...prev,
+          {
+            name: file.name,
+            type: fileType,
+            dataUrl: result,
+          },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Reset input so same file can be re-selected if removed
+    e.target.value = '';
+  };
+
+  const handleRemoveUploadedFile = (index: number) => {
+    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmitComplaint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formAccusedName.trim() || !formDescription.trim() || !formUnion.trim()) return;
+
+    setIsSubmitting(true);
+    try {
+      const divObj = divisions.find((d) => d.id === formDivisionId);
+      const distObj = districts.find((d) => d.id === formDistrictId);
+
+      const divName = divObj?.bn_name || 'ঢাকা';
+      const distName = distObj?.bn_name || 'ঢাকা';
+      const upzName = formUpazila.trim() || 'সদর';
+      const uniName = formUnion.trim();
+      const vilName = formVillage.trim();
+
+      const fullUnitLabel = [vilName, uniName, upzName, distName].filter(Boolean).join(' • ');
+      const evidenceTypesSet = new Set<EvidenceFile['type']>();
+      uploadedFiles.forEach((f) => evidenceTypesSet.add(f.type));
+      if (evidenceTypesSet.size === 0) evidenceTypesSet.add('document');
+
+      await onCreateDossier({
+        complaint_category: formCategory,
+        unit_id: formDistrictId || 'dist-dhaka',
+        unit_name_bn: fullUnitLabel,
+        division_name_bn: divName,
+        district_name_bn: distName,
+        upazila_name_bn: upzName,
+        union_name_bn: uniName,
+        village_name_bn: vilName || undefined,
+        victim_name: formCategory === 'FALSE_CASE_OPPRESSION' ? formVictimName.trim() || undefined : undefined,
+        fir_or_gd_number: formCategory === 'FALSE_CASE_OPPRESSION' ? formFirNumber.trim() || undefined : undefined,
+        accused_person_name: formAccusedName.trim(),
+        accused_person_role:
+          formAccusedRole.trim() ||
+          (formCategory === 'FALSE_CASE_OPPRESSION' ? 'অত্যাচারকারী / মামলার বাদী বা মদদদাতা' : 'সন্দেহভাজন দলবিরোধী ব্যক্তি'),
+        perpetrator_identity: formAccusedRole.trim() || undefined,
+        incident_type: formIncidentType,
+        incident_location: formIncidentLocation.trim() || `${vilName ? vilName + ', ' : ''}${uniName}, ${upzName}`,
+        incident_date: formIncidentDate,
+        description: formDescription.trim(),
+        evidence_urls: uploadedFiles.map((f) => f.dataUrl),
+        evidence_types: Array.from(evidenceTypesSet),
+        evidence_files: uploadedFiles,
+        witness_info: formWitness.trim() || undefined,
+        severity: formSeverity,
+        is_anonymous: formIsAnonymous,
+        reporter_id: formIsAnonymous ? undefined : currentUser.id,
+        reporter_name: formIsAnonymous ? undefined : `${currentUser.full_name} (${currentUser.designation_bn || currentUser.role})`,
+        reporter_hash: formIsAnonymous ? `HASH-SHA256-${Date.now().toString(16).toUpperCase()}` : undefined,
+        internal_notes:
+          formCategory === 'FALSE_CASE_OPPRESSION'
+            ? 'গ্রাম/ইউনিয়ন পর্যায় থেকে মিথ্যা মামলা ও নির্যাতনের অভিযোগ ছবিসহ প্রমাণসহ জমা হয়েছে। লিগ্যাল সেলে ফরোয়ার্ডের জন্য প্রস্তুত।'
+            : 'গ্রাম/ইউনিয়ন পর্যায় থেকে দলবিরোধী কর্মকাণ্ডের প্রমাণসহ অভিযোগ কেন্দ্রীয় ট্রাইব্যুনালে দাখিল হয়েছে।',
+      });
+
+      // Reset form
+      setFormVictimName('');
+      setFormFirNumber('');
+      setFormAccusedName('');
+      setFormAccusedRole('');
+      setFormIncidentLocation('');
+      setFormDescription('');
+      setFormWitness('');
+      setUploadedFiles([]);
+      setShowSubmitModal(false);
+      setSubmitSuccessToast(
+        formCategory === 'FALSE_CASE_OPPRESSION'
+          ? 'মিথ্যা মামলা ও অত্যাচারের অভিযোগ প্রমাণসহ সফলভাবে দাখিল হয়েছে!'
+          : 'দলবিরোধী কর্মকাণ্ডের অভিযোগ প্রমাণসহ সফলভাবে গোপন ট্রাইব্যুনালে জমা হয়েছে!'
+      );
+      setTimeout(() => setSubmitSuccessToast(null), 5000);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const filteredDossiers = dossiers.filter((d) => {
     if (filterSeverity !== 'ALL' && d.severity !== filterSeverity) return false;
+    const cat: ComplaintCategory = d.complaint_category || 'ANTI_PARTY_SABOTAGE';
+    if (filterCategory !== 'ALL' && cat !== filterCategory) return false;
+    const q = locationQuery.trim().toLowerCase();
+    if (q) {
+      const hay = [
+        d.case_number,
+        d.unit_name_bn,
+        d.division_name_bn,
+        d.district_name_bn,
+        d.upazila_name_bn,
+        d.union_name_bn,
+        d.village_name_bn,
+        d.accused_person_name,
+        d.victim_name,
+        d.incident_location,
+        d.incident_type,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
+
+  const oppressionCount = dossiers.filter((d) => d.complaint_category === 'FALSE_CASE_OPPRESSION').length;
+  const sabotageCount = dossiers.filter((d) => (d.complaint_category || 'ANTI_PARTY_SABOTAGE') === 'ANTI_PARTY_SABOTAGE').length;
 
   const handleExportDossiersCsv = () => {
     const headers = [
       'কেস নম্বর',
-      'অভিযুক্তের নাম',
-      'অভিযুক্তের পদবী',
-      'সাংগঠনিক ইউনিট',
+      'অভিযোগের ধরন',
+      'গ্রাম',
+      'ইউনিয়ন',
+      'উপজেলা ও জেলা',
+      'ভুক্তভোগী কর্মী',
+      'অভিযুক্ত (কে করেছে)',
+      'অভিযুক্তের পরিচয়/পদবি',
+      'মামলা/জিডি নম্বর',
       'ঘটনার তারিখ',
       'ঘটনার স্থান',
       'ঝুঁকির মাত্রা',
       'বর্তমান অবস্থা',
       'বর্ণনা',
-      'দাখিলের তারিখ'
     ];
 
     const rows = filteredDossiers.map((d) => [
       `"${d.case_number}"`,
+      `"${d.complaint_category === 'FALSE_CASE_OPPRESSION' ? 'মিথ্যা মামলা ও অত্যাচার' : 'দলের বিপক্ষে কাজ ও অন্তর্ঘাত'}"`,
+      `"${d.village_name_bn || ''}"`,
+      `"${d.union_name_bn || ''}"`,
+      `"${d.unit_name_bn || ''}"`,
+      `"${d.victim_name || ''}"`,
       `"${d.accused_person_name}"`,
       `"${d.accused_person_role || ''}"`,
-      `"${d.unit_name_bn || ''}"`,
+      `"${d.fir_or_gd_number || ''}"`,
       `"${d.incident_date}"`,
       `"${d.incident_location}"`,
       `"${d.severity}"`,
       `"${d.status}"`,
       `"${(d.description || '').replace(/"/g, '""')}"`,
-      `"${d.created_at}"`
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -89,7 +299,7 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `kormishakti-dossiers-${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `kormishakti-complaints-${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -99,51 +309,133 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
   const handleStatusChange = (dossierId: string, newStatus: CaseStatus) => {
     onUpdateStatus(dossierId, newStatus, newNoteText || undefined);
     if (activeInspectorDossier && activeInspectorDossier.id === dossierId) {
-      setActiveInspectorDossier({ ...activeInspectorDossier, status: newStatus });
+      setActiveInspectorDossier({
+        ...activeInspectorDossier,
+        status: newStatus,
+        internal_notes: newNoteText || activeInspectorDossier.internal_notes,
+      });
     }
     setNewNoteText('');
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header & Filter Controls */}
-      <div className="glass-card p-5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-rose-400" />
-            <h2 className="text-base font-extrabold text-white">
-              বিপক্ষের অন্তর্ঘাত ও শৃঙ্খলাভঙ্গ তদন্ত কানবান
-            </h2>
-            <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded-full font-bold">
-              ক্লিয়ারেন্স: টপ-সিক্রেট
-            </span>
+    <div className="space-y-5">
+      {/* Success Toast */}
+      {submitSuccessToast && (
+        <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center justify-between shadow-lg">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span>{submitSuccessToast}</span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি কেন্দ্রীয় কমান্ড ট্রাইব্যুনালে দাখিলকৃত কেস ফাইলসমূহ
-          </p>
+          <button onClick={() => setSubmitSuccessToast(null)} className="text-emerald-400 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Top Header & Prominent Submit CTA */}
+      <div className="p-5 rounded-3xl bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-950/35 border border-rose-500/25 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-black text-white">
+                গ্রাম/ইউনিয়ন অভিযোগ, মিথ্যা মামলা ও দলবিরোধী ট্রাইব্যুনাল
+              </h2>
+              <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2.5 py-0.5 rounded-full font-bold">
+                ছবি ও প্রমাণসহ অভিযোগ পোর্টাল
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              গ্রাম বা ইউনিয়ন পর্যায়ে আমাদের কর্মীদের ওপর মিথ্যা মামলা/অত্যাচার কে করেছে এবং কে দলের বিপক্ষে কাজ করছে — ছবিসহ প্রমাণ আপলোড করে সরাসরি অভিযোগ করুন
+            </p>
+          </div>
         </div>
 
-        {/* Severity Filter and Export */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
-            onClick={handleExportDossiersCsv}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
-            title="ডসিয়ার তদন্ত কেস রিপোর্ট CSV ডাউনলোড করুন"
+            onClick={() => {
+              handleCategorySwitch('FALSE_CASE_OPPRESSION');
+              setShowSubmitModal(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white text-xs font-black shadow-lg shadow-rose-600/25 transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-rose-400" />
-            <span>কেস রিপোর্ট ডাউনলোড</span>
+            <Plus className="w-4 h-4" />
+            <span>নতুন অভিযোগ ও প্রমাণ জমা দিন</span>
           </button>
 
-          <span className="text-xs text-slate-400 font-medium hidden sm:inline">ঝুঁকির মাত্রা:</span>
+          <button
+            onClick={handleExportDossiersCsv}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
+            title="অভিযোগ রিপোর্ট CSV ডাউনলোড করুন"
+          >
+            <Download className="w-3.5 h-3.5 text-rose-400" />
+            <span>CSV রিপোর্ট</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Category Filter Tabs + Village/Union Search + Severity Filter */}
+      <div className="p-4 rounded-2xl bg-obsidian-900/80 border border-slate-800/80 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        {/* Category Switcher */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-obsidian-950 border border-slate-800">
+          <button
+            onClick={() => setFilterCategory('ALL')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              filterCategory === 'ALL'
+                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            সব অভিযোগ ({dossiers.length})
+          </button>
+          <button
+            onClick={() => setFilterCategory('FALSE_CASE_OPPRESSION')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              filterCategory === 'FALSE_CASE_OPPRESSION'
+                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Scale className="w-3.5 h-3.5" />
+            <span>মিথ্যা মামলা ও অত্যাচার ({oppressionCount})</span>
+          </button>
+          <button
+            onClick={() => setFilterCategory('ANTI_PARTY_SABOTAGE')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              filterCategory === 'ANTI_PARTY_SABOTAGE'
+                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <UserX className="w-3.5 h-3.5" />
+            <span>দলের বিপক্ষে কাজ ও অন্তর্ঘাত ({sabotageCount})</span>
+          </button>
+        </div>
+
+        {/* Village/Union Search + Severity */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:max-w-lg">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={locationQuery}
+              onChange={(e) => setLocationQuery(e.target.value)}
+              placeholder="গ্রাম, ইউনিয়ন, উপজেলা, অভিযুক্ত বা ভুক্তভোগীর নাম খুঁজুন..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
+            />
+          </div>
           <select
             value={filterSeverity}
             onChange={(e) => setFilterSeverity(e.target.value)}
             className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-rose-500"
           >
-            <option value="ALL">সকল কেস ({dossiers.length})</option>
-            <option value="CRITICAL_EMERGENCY">🚨 ক্রিটিক্যাল রেড অ্যালার্ট</option>
-            <option value="HIGH">উচ্চ ঝুঁকি (High)</option>
-            <option value="MEDIUM">মাঝারি (Medium)</option>
+            <option value="ALL">সকল ঝুঁকি</option>
+            <option value="CRITICAL_EMERGENCY">🚨 জরুরি রেড অ্যালার্ট</option>
+            <option value="HIGH">উচ্চ ঝুঁকি</option>
+            <option value="MEDIUM">মাঝারি</option>
           </select>
         </div>
       </div>
@@ -169,50 +461,82 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
               <div className="space-y-3 flex-1 min-h-[350px]">
                 {colDossiers.length === 0 ? (
                   <div className="h-full flex items-center justify-center text-xs text-slate-600 font-medium py-10">
-                    কোনো কেস নেই
+                    কোনো অভিযোগ নেই
                   </div>
                 ) : (
                   colDossiers.map((dossier) => {
                     const isCrit = dossier.severity === 'CRITICAL_EMERGENCY';
+                    const isOppression = dossier.complaint_category === 'FALSE_CASE_OPPRESSION';
+                    const previewPhoto =
+                      dossier.evidence_files?.find((f) => f.type === 'image')?.dataUrl ||
+                      dossier.evidence_urls.find((u) => u.startsWith('data:image') || u.includes('unsplash.com'));
+
                     return (
                       <div
                         key={dossier.id}
                         onClick={() => setActiveInspectorDossier(dossier)}
-                        className={`p-3.5 rounded-xl bg-obsidian-900 border transition-all cursor-pointer group hover:shadow-lg ${
+                        className={`p-3.5 rounded-xl bg-obsidian-900 border transition-all cursor-pointer group hover:shadow-lg space-y-2 ${
                           isCrit
                             ? 'border-rose-500/40 hover:border-rose-500 shadow-rose-950/20'
                             : 'border-slate-800 hover:border-slate-700'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-mono font-bold text-rose-400">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-mono font-bold text-rose-400">
                             {dossier.case_number}
                           </span>
                           <span
                             className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                              isCrit
-                                ? 'bg-rose-500 text-white animate-pulse'
-                                : 'bg-amber-500/20 text-amber-300'
+                              isOppression
+                                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30'
+                                : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                             }`}
                           >
-                            {isCrit ? 'CRITICAL' : dossier.severity}
+                            {isOppression ? 'মিথ্যা মামলা/অত্যাচার' : 'দলের বিপক্ষে কাজ'}
                           </span>
                         </div>
 
-                        <div className="mt-2">
-                          <h4 className="text-xs font-bold text-white group-hover:text-rose-300 transition-colors">
-                            {dossier.accused_person_name}
-                          </h4>
-                          <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
-                            {dossier.accused_person_role}
-                          </div>
+                        {/* Village / Union Badge */}
+                        <div className="flex items-center gap-1 text-[10px] text-cyan-400 font-semibold">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            {dossier.village_name_bn ? `${dossier.village_name_bn}, ` : ''}
+                            {dossier.union_name_bn || dossier.unit_name_bn}
+                          </span>
                         </div>
 
-                        <p className="text-[11px] text-slate-300 mt-2 line-clamp-2 bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
+                        <div>
+                          <div className="text-[10px] text-slate-500">অভিযুক্ত (কে করেছে):</div>
+                          <h4 className="text-xs font-bold text-white group-hover:text-rose-300 transition-colors line-clamp-1">
+                            {dossier.accused_person_name}
+                          </h4>
+                          {dossier.victim_name && (
+                            <div className="text-[10px] text-amber-300 mt-0.5 line-clamp-1">
+                              ভুক্তভোগী: {dossier.victim_name}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Photo Evidence Thumbnail Preview on Card */}
+                        {previewPhoto && (
+                          <div className="relative rounded-lg overflow-hidden border border-slate-800 h-24 bg-slate-950">
+                            <img
+                              src={previewPhoto}
+                              alt="প্রমাণের ছবি"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <span className="absolute bottom-1 right-1 text-[9px] font-bold bg-black/75 text-emerald-300 px-1.5 py-0.5 rounded flex items-center gap-1">
+                              <Camera className="w-2.5 h-2.5" />
+                              ছবিসহ প্রমাণ
+                            </span>
+                          </div>
+                        )}
+
+                        <p className="text-[11px] text-slate-300 line-clamp-2 bg-slate-950/60 p-2 rounded-lg border border-slate-800/80">
                           {dossier.incident_type}
                         </p>
 
-                        <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
+                        <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400">
                           <div className="flex items-center gap-1.5">
                             {dossier.evidence_types?.includes('audio') && (
                               <span title="অডিও রেকর্ড">
@@ -220,19 +544,22 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                               </span>
                             )}
                             {dossier.evidence_types?.includes('image') && (
-                              <span title="ফটো/চ্যাট">
+                              <span title="ফটো/স্ক্রিনশট প্রমাণ">
                                 <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
                               </span>
                             )}
                             {dossier.evidence_types?.includes('document') && (
-                              <span title="নথিপত্র">
+                              <span title="এজাহার / নথিপত্র">
                                 <FileText className="w-3.5 h-3.5 text-amber-400" />
                               </span>
                             )}
+                            <span className="text-[10px] text-slate-500">
+                              ({dossier.evidence_files?.length || dossier.evidence_urls.length} প্রমাণ)
+                            </span>
                           </div>
 
                           <span className="text-emerald-400 font-bold group-hover:underline flex items-center gap-0.5">
-                            তদন্ত <ChevronRight className="w-3 h-3" />
+                            বিস্তারিত <ChevronRight className="w-3 h-3" />
                           </span>
                         </div>
                       </div>
@@ -245,10 +572,396 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
         })}
       </div>
 
-      {/* Evidence Inspector Side Drawer / Modal */}
+      {/* ==================================================================== */}
+      {/* MODAL 1: SUBMIT NEW VILLAGE / UNION COMPLAINT WITH REAL PHOTO UPLOAD */}
+      {/* ==================================================================== */}
+      {showSubmitModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-2xl rounded-3xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div>
+                <h3 className="text-base font-black text-white flex items-center gap-2">
+                  <ShieldAlert className="w-5 h-5 text-rose-400" />
+                  <span>গ্রাম/ইউনিয়ন ভিত্তিক অভিযোগ ও প্রমাণ দাখিল ফর্ম</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  মিথ্যা মামলা/নির্যাতনকারী অথবা দলের বিপক্ষে কাজকারীর বিরুদ্ধে ছবি, স্ক্রিনশট বা অডিও প্রমাণসহ অভিযোগ করুন
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSubmitModal(false)}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitComplaint} className="space-y-4 text-xs">
+              {/* Step 1: Complaint Category Cards */}
+              <div>
+                <label className="block text-slate-300 font-bold mb-2">
+                  ১. অভিযোগের ধরন নির্বাচন করুন *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleCategorySwitch('FALSE_CASE_OPPRESSION')}
+                    className={`p-3.5 rounded-2xl border text-left transition-all ${
+                      formCategory === 'FALSE_CASE_OPPRESSION'
+                        ? 'bg-orange-500/15 border-orange-500 text-white shadow-lg shadow-orange-500/10'
+                        : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-black text-xs text-orange-300">
+                      <Scale className="w-4 h-4" />
+                      <span>মিথ্যা মামলা, হামলা বা অত্যাচার</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      আমাদের কর্মীদের ওপর কে মিথ্যা মামলা, হামলা, হুমকি বা নির্যাতন করেছে — ছবিসহ প্রমাণ
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCategorySwitch('ANTI_PARTY_SABOTAGE')}
+                    className={`p-3.5 rounded-2xl border text-left transition-all ${
+                      formCategory === 'ANTI_PARTY_SABOTAGE'
+                        ? 'bg-rose-500/15 border-rose-500 text-white shadow-lg shadow-rose-500/10'
+                        : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-black text-xs text-rose-300">
+                      <UserX className="w-4 h-4" />
+                      <span>দলের বিপক্ষে কাজ ও অন্তর্ঘাত</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      কে আমাদের দলের বা প্রার্থীর বিপক্ষে গোপনে কাজ করছে / আঁতাত করছে — ছবি ও অডিও প্রমাণ
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2: 6-Tier Village & Union Location */}
+              <div className="p-4 rounded-2xl bg-obsidian-950 border border-slate-800 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-cyan-400 text-xs">
+                  <MapPin className="w-4 h-4" />
+                  <span>২. গ্রাম ও ইউনিয়ন ভিত্তিক এলাকা নির্ধারণ *</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">বিভাগ</label>
+                    <select
+                      value={formDivisionId}
+                      onChange={(e) => handleDivisionChange(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                    >
+                      {divisions.map((div) => (
+                        <option key={div.id} value={div.id}>
+                          {div.bn_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">জেলা</label>
+                    <select
+                      value={formDistrictId}
+                      onChange={(e) => setFormDistrictId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                    >
+                      {availableDistricts.map((dist) => (
+                        <option key={dist.id} value={dist.id}>
+                          {dist.bn_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="block text-[11px] text-slate-400 mb-1">উপজেলা / থানা *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formUpazila}
+                      onChange={(e) => setFormUpazila(e.target.value)}
+                      placeholder="যেমন: সাভার / শিবগঞ্জ"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-emerald-400 font-bold mb-1">
+                      ইউনিয়ন / পৌর ওয়ার্ডের নাম *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formUnion}
+                      onChange={(e) => setFormUnion(e.target.value)}
+                      placeholder="যেমন: তেঁতুলঝোড়া ইউনিয়ন / ৫নং ওয়ার্ড"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-emerald-400 font-bold mb-1">
+                      গ্রামের নাম / পাড়া *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formVillage}
+                      onChange={(e) => setFormVillage(e.target.value)}
+                      placeholder="যেমন: ঝাউচর পশ্চিমপাড়া"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 3: Victim (if Oppression) & Perpetrator ("কে করেছে") */}
+              <div className="space-y-3">
+                {formCategory === 'FALSE_CASE_OPPRESSION' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-orange-950/20 border border-orange-500/25">
+                    <div>
+                      <label className="block text-[11px] text-orange-300 font-bold mb-1">
+                        নির্যাতিত / ভুক্তভোগী কর্মীর নাম *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formVictimName}
+                        onChange={(e) => setFormVictimName(e.target.value)}
+                        placeholder="যার ওপর মিথ্যা মামলা বা হামলা হয়েছে"
+                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-orange-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-orange-300 font-bold mb-1">
+                        মিথ্যা মামলা / জিডি নম্বর (যদি থাকে)
+                      </label>
+                      <input
+                        type="text"
+                        value={formFirNumber}
+                        onChange={(e) => setFormFirNumber(e.target.value)}
+                        placeholder="যেমন: সাভার থানা মামলা নং- ১০৪/২৬"
+                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-orange-500"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      {formCategory === 'FALSE_CASE_OPPRESSION'
+                        ? 'অভিযুক্ত ব্যক্তির নাম (কে অত্যাচার/মামলা করেছে) *'
+                        : 'অভিযুক্তের নাম (কে আমাদের বিপক্ষে কাজ করছে) *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formAccusedName}
+                      onChange={(e) => setFormAccusedName(e.target.value)}
+                      placeholder="অভিযুক্ত ব্যক্তি বা চক্রের নাম লিখুন"
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      অভিযুক্তের পরিচয় / পদবি
+                    </label>
+                    <input
+                      type="text"
+                      value={formAccusedRole}
+                      onChange={(e) => setFormAccusedRole(e.target.value)}
+                      placeholder={
+                        formCategory === 'FALSE_CASE_OPPRESSION'
+                          ? 'যেমন: প্রতিপক্ষ নেতা / পুলিশ কর্মকর্তা / সন্ত্রাসী'
+                          : 'যেমন: ইউনিয়ন সহ-সভাপতি / ওয়ার্ড সদস্য'
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-1">
+                    <label className="block text-slate-400 font-bold mb-1">ঘটনার তারিখ</label>
+                    <input
+                      type="date"
+                      value={formIncidentDate}
+                      onChange={(e) => setFormIncidentDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="block text-slate-400 font-bold mb-1">অভিযোগের শিরোনাম</label>
+                    <input
+                      type="text"
+                      value={formIncidentType}
+                      onChange={(e) => setFormIncidentType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div className="sm:col-span-1">
+                    <label className="block text-slate-400 font-bold mb-1">ঝুঁকির মাত্রা</label>
+                    <select
+                      value={formSeverity}
+                      onChange={(e) => setFormSeverity(e.target.value as AdverseSeverity)}
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
+                    >
+                      <option value="CRITICAL_EMERGENCY">🚨 ক্রিটিক্যাল (জরুরি)</option>
+                      <option value="HIGH">উচ্চ ঝুঁকি</option>
+                      <option value="MEDIUM">মাঝারি</option>
+                      <option value="LOW">সাধারণ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-bold mb-1">
+                    ঘটনার বিস্তারিত বিবরণ *
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="কখন, কোথায়, কীভাবে মিথ্যা মামলা/হামলা হয়েছে বা কীভাবে বিপক্ষের হয়ে কাজ করছে — বিস্তারিত লিখুন..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500 resize-none leading-relaxed"
+                  />
+                </div>
+              </div>
+
+              {/* Step 4: REAL Photo / Document / Audio Evidence Upload */}
+              <div className="p-4 rounded-2xl bg-obsidian-950 border-2 border-dashed border-emerald-500/35 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-emerald-400 flex items-center gap-1.5">
+                      <Upload className="w-4 h-4" />
+                      <span>৩. ছবিসহ প্রমাণ, এজাহার কপি বা অডিও আপলোড করুন</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      হামলার ছবি, মিথ্যা মামলার এজাহার, বিপক্ষের সাথে বৈঠকের ছবি, চ্যাট স্ক্রিনশট বা কল রেকর্ড যুক্ত করুন
+                    </p>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,audio/*,.pdf"
+                    multiple
+                    onChange={handleEvidenceFileUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 shadow-md"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>ছবি / ফাইল নির্বাচন</span>
+                  </button>
+                </div>
+
+                {/* Preview of Uploaded Files */}
+                {uploadedFiles.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+                    {uploadedFiles.map((file, idx) => (
+                      <div
+                        key={idx}
+                        className="relative rounded-xl overflow-hidden border border-slate-700 bg-slate-900 p-1.5"
+                      >
+                        {file.type === 'image' ? (
+                          <img
+                            src={file.dataUrl}
+                            alt={file.name}
+                            className="w-full h-24 object-cover rounded-lg"
+                          />
+                        ) : (
+                          <div className="w-full h-24 rounded-lg bg-slate-950 flex flex-col items-center justify-center text-cyan-400 p-2 text-center">
+                            {file.type === 'audio' ? (
+                              <Volume2 className="w-6 h-6 mb-1" />
+                            ) : (
+                              <FileText className="w-6 h-6 mb-1 text-amber-400" />
+                            )}
+                            <span className="text-[10px] text-slate-300 truncate w-full">{file.name}</span>
+                          </div>
+                        )}
+                        <div className="text-[10px] text-slate-400 truncate mt-1 px-1">{file.name}</div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveUploadedFile(idx)}
+                          className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow"
+                          title="মুছুন"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Witness & Anonymous Protection */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-slate-400 font-bold mb-1">প্রত্যক্ষদর্শী / সাক্ষীর তথ্য (ঐচ্ছিক)</label>
+                  <input
+                    type="text"
+                    value={formWitness}
+                    onChange={(e) => setFormWitness(e.target.value)}
+                    placeholder="যেমন: গ্রামের ২ জন ওয়ার্ড কর্মী"
+                    className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-obsidian-950 border border-slate-800 cursor-pointer mt-4 sm:mt-5">
+                  <input
+                    type="checkbox"
+                    checked={formIsAnonymous}
+                    onChange={(e) => setFormIsAnonymous(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-500"
+                  />
+                  <div>
+                    <div className="font-bold text-emerald-400 flex items-center gap-1">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>আমার নাম গোপন রাখুন (হুইসেলব্লোয়ার সুরক্ষা)</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      নিরাপত্তার স্বার্থে আপনার নাম SHA-256 এনক্রিপ্টেড থাকবে
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowSubmitModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white font-black shadow-lg disabled:opacity-50"
+                >
+                  {isSubmitting ? 'দাখিল হচ্ছে...' : 'অভিযোগ ও প্রমাণ জমা দিন'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================================== */}
+      {/* MODAL 2: EVIDENCE INSPECTOR WITH REAL PHOTO GALLERY & TRIBUNAL ACTIONS */}
+      {/* ==================================================================== */}
       {activeInspectorDossier && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-2xl rounded-3xl p-6 shadow-2xl relative space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-2xl rounded-3xl p-6 shadow-2xl relative space-y-5 max-h-[92vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div className="flex items-center gap-3">
@@ -256,32 +969,46 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                   {activeInspectorDossier.case_number}
                 </span>
                 <div>
-                  <h3 className="text-sm font-black text-white">
-                    ফরেনসিক এভিডেন্স ও ইনভেস্টিগেশন ডসিয়ার
-                  </h3>
-                  <div className="text-[11px] text-slate-400">
-                    এলাকা: <strong className="text-slate-200">{activeInspectorDossier.unit_name_bn}</strong>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-white">
+                      {activeInspectorDossier.complaint_category === 'FALSE_CASE_OPPRESSION'
+                        ? 'মিথ্যা মামলা ও নির্যাতন ডসিয়ার'
+                        : 'দলবিরোধী অন্তর্ঘাত ফরেনসিক ডসিয়ার'}
+                    </h3>
+                  </div>
+                  <div className="text-[11px] text-cyan-400 font-semibold flex items-center gap-1 mt-0.5">
+                    <MapPin className="w-3 h-3" />
+                    <span>
+                      {[
+                        activeInspectorDossier.village_name_bn && `গ্রাম: ${activeInspectorDossier.village_name_bn}`,
+                        activeInspectorDossier.union_name_bn && `ইউনিয়ন: ${activeInspectorDossier.union_name_bn}`,
+                        activeInspectorDossier.upazila_name_bn,
+                        activeInspectorDossier.district_name_bn,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ') || activeInspectorDossier.unit_name_bn}
+                    </span>
                   </div>
                 </div>
               </div>
               <button
                 onClick={() => setActiveInspectorDossier(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
+                className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Whistleblower Security Banner */}
+            {/* Reporter Identity Banner */}
             <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-slate-800 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2.5">
                 <Lock className="w-4 h-4 text-emerald-400" />
                 <div>
-                  <span className="font-bold text-slate-200">হুইসেলব্লোয়ার পরিচয়:</span>
+                  <span className="font-bold text-slate-200">অভিযোগকারীর পরিচয়:</span>
                   <span className="text-emerald-400 ml-2 font-mono">
                     {activeInspectorDossier.is_anonymous
-                      ? `[এনক্রিপ্টেড হ্যাশ: ${activeInspectorDossier.reporter_hash || 'SHA256-ANON'}]`
-                      : 'প্রকাশ্য রিপোর্ট'}
+                      ? `[গোপন এনক্রিপ্টেড হ্যাশ: ${activeInspectorDossier.reporter_hash || 'SHA256-ANON'}]`
+                      : activeInspectorDossier.reporter_name || 'নিবন্ধিত দলীয় কর্মী'}
                   </span>
                 </div>
               </div>
@@ -290,21 +1017,36 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
               </span>
             </div>
 
-            {/* Accused & Incident Information */}
-            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+            {/* Victim + Accused & Incident Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
+              {activeInspectorDossier.victim_name && (
+                <div className="sm:col-span-2 pb-2.5 border-b border-slate-800 flex flex-wrap justify-between gap-2">
+                  <div>
+                    <span className="text-orange-400 text-[11px] font-bold block">নির্যাতিত / ভুক্তভোগী কর্মী:</span>
+                    <span className="font-black text-white text-sm">{activeInspectorDossier.victim_name}</span>
+                  </div>
+                  {activeInspectorDossier.fir_or_gd_number && (
+                    <div className="text-right">
+                      <span className="text-slate-500 text-[11px] block">মিথ্যা মামলা / জিডি নং:</span>
+                      <span className="font-mono font-bold text-amber-300">{activeInspectorDossier.fir_or_gd_number}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div>
-                <span className="text-slate-500 block">অভিযুক্ত ব্যক্তির নাম:</span>
+                <span className="text-slate-500 block">অভিযুক্ত (কে করেছে):</span>
                 <span className="font-bold text-white text-sm">{activeInspectorDossier.accused_person_name}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">দলে বর্তমান পদবী:</span>
+                <span className="text-slate-500 block">অভিযুক্তের পরিচয় / পদবী:</span>
                 <span className="font-bold text-rose-300">{activeInspectorDossier.accused_person_role}</span>
               </div>
-              <div className="mt-2">
+              <div className="mt-1">
                 <span className="text-slate-500 block">অভিযোগের বিষয়:</span>
                 <span className="font-semibold text-slate-200">{activeInspectorDossier.incident_type}</span>
               </div>
-              <div className="mt-2">
+              <div className="mt-1">
                 <span className="text-slate-500 block">তারিখ ও স্থান:</span>
                 <span className="font-semibold text-slate-300">
                   {activeInspectorDossier.incident_date} • {activeInspectorDossier.incident_location}
@@ -320,12 +1062,51 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
               </p>
             </div>
 
-            {/* Multimedia Evidence Items */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-slate-400">সংযুক্ত ফরেনসিক প্রমাণাদি ({activeInspectorDossier.evidence_urls.length}টি):</span>
-              <div className="space-y-2">
-                {/* Audio Evidence Mock */}
-                {activeInspectorDossier.evidence_types?.includes('audio') && (
+            {/* REAL Multimedia Evidence Gallery */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-bold text-slate-400">
+                সংযুক্ত ছবি ও ফরেনসিক প্রমাণাদি ({activeInspectorDossier.evidence_files?.length || activeInspectorDossier.evidence_urls.length}টি):
+              </span>
+
+              {/* Uploaded Real Images Grid */}
+              {activeInspectorDossier.evidence_files && activeInspectorDossier.evidence_files.filter((f) => f.type === 'image').length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {activeInspectorDossier.evidence_files
+                    .filter((f) => f.type === 'image')
+                    .map((img, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => setLightboxImage({ url: img.dataUrl, name: img.name })}
+                        className="group relative rounded-xl overflow-hidden border border-slate-700 cursor-pointer bg-slate-950"
+                      >
+                        <img src={img.dataUrl} alt={img.name} className="w-full h-32 object-cover group-hover:scale-105 transition-transform" />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                          <span className="px-2.5 py-1 rounded-lg bg-black/80 text-white text-[10px] font-bold flex items-center gap-1">
+                            <Eye className="w-3 h-3" /> বড় করে দেখুন
+                          </span>
+                        </div>
+                        <div className="p-1.5 text-[10px] text-slate-300 truncate bg-slate-950/90">{img.name}</div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* Real Uploaded Audio Clips */}
+              {activeInspectorDossier.evidence_files
+                ?.filter((f) => f.type === 'audio')
+                .map((aud, idx) => (
+                  <div key={idx} className="p-3 rounded-xl bg-slate-950 border border-cyan-500/30 space-y-1.5">
+                    <div className="text-xs font-bold text-cyan-300 flex items-center gap-2">
+                      <Volume2 className="w-4 h-4" />
+                      <span>{aud.name}</span>
+                    </div>
+                    <audio controls src={aud.dataUrl} className="w-full h-8" />
+                  </div>
+                ))}
+
+              {/* Legacy Audio Mock (for seed dossiers without dataUrl audio) */}
+              {activeInspectorDossier.evidence_types?.includes('audio') &&
+                !activeInspectorDossier.evidence_files?.some((f) => f.type === 'audio') && (
                   <div className="p-3.5 rounded-xl bg-slate-950 border border-cyan-500/30 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <button
@@ -344,32 +1125,26 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                     </span>
                   </div>
                 )}
-
-                {/* Screenshot & Documents */}
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4 text-emerald-400" />
-                    <span className="text-slate-300 truncate">রেস্তোরাঁ সিসিটিভি ও চ্যাট স্ক্রিনশট</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-amber-400" />
-                    <span className="text-slate-300 truncate">বিকাশ ও ব্যাংক স্টেটমেন্ট প্রুফ</span>
-                  </div>
-                </div>
-              </div>
             </div>
 
-            {/* Internal Notes / Tribunal Orders */}
-            <div className="space-y-1.5">
+            {/* Internal Notes & New Note Input */}
+            <div className="space-y-2">
               <span className="text-xs font-bold text-slate-400">কেন্দ্রীয় ট্রাইব্যুনালের তদন্ত নোট:</span>
               <div className="text-xs text-amber-300 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
                 {activeInspectorDossier.internal_notes || 'কোনো নোট দেওয়া হয়নি।'}
               </div>
+              <input
+                type="text"
+                value={newNoteText}
+                onChange={(e) => setNewNoteText(e.target.value)}
+                placeholder="নতুন নির্দেশনা বা তদন্ত নোট লিখে নিচের যেকোনো পদক্ষেপে ক্লিক করুন..."
+                className="w-full px-3.5 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-amber-500/50"
+              />
             </div>
 
             {/* Action Buttons to Transition Status */}
             <div className="pt-2 border-t border-slate-800 space-y-2">
-              <div className="text-[11px] font-bold text-slate-400">তদন্তের পরবর্তী পদক্ষেপ নির্ধারণ:</div>
+              <div className="text-[11px] font-bold text-slate-400">তদন্ত ও আইনি পদক্ষেপ নির্ধারণ:</div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
                   onClick={() => handleStatusChange(activeInspectorDossier.id, 'UNDER_INVESTIGATION')}
@@ -381,13 +1156,15 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                   onClick={() => handleStatusChange(activeInspectorDossier.id, 'SHOW_CAUSE_ISSUED')}
                   className="py-2 px-3 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 text-purple-300 text-xs font-bold transition-all text-center"
                 >
-                  শোকজ নোটিশ জারি
+                  শোকজ / লিগ্যাল নোটিশ
                 </button>
                 <button
                   onClick={() => handleStatusChange(activeInspectorDossier.id, 'ACTION_TAKEN')}
                   className="py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all text-center shadow-md shadow-rose-600/30"
                 >
-                  স্থায়ী বহিষ্কার আদেশ
+                  {activeInspectorDossier.complaint_category === 'FALSE_CASE_OPPRESSION'
+                    ? 'লিগ্যাল অ্যাকশন অনুমোদন'
+                    : 'স্থায়ী বহিষ্কার আদেশ'}
                 </button>
                 <button
                   onClick={() => handleStatusChange(activeInspectorDossier.id, 'DISMISSED')}
@@ -398,6 +1175,27 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Fullscreen Lightbox for Photo Evidence */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-[60] bg-black/95 flex flex-col items-center justify-center p-6"
+        >
+          <button
+            onClick={() => setLightboxImage(null)}
+            className="absolute top-5 right-5 p-2 rounded-full bg-slate-800 text-white hover:bg-slate-700"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxImage.url}
+            alt={lightboxImage.name}
+            className="max-w-full max-h-[82vh] rounded-2xl border border-slate-700 shadow-2xl object-contain"
+          />
+          <p className="text-xs text-slate-300 font-bold mt-3">{lightboxImage.name}</p>
         </div>
       )}
     </div>

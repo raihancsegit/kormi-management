@@ -8,10 +8,20 @@ import {
   FieldTaskReport,
   DashboardKPIs,
   GeoUnit,
-  ReactionType
+  ReactionType,
+  TeamMessage,
+  CallLogEntry
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
-import { INITIAL_KPIS, SEED_USERS, SEED_POSTS, SEED_DOSSIERS, SEED_FIELD_TASKS } from './seed-data';
+import {
+  INITIAL_KPIS,
+  SEED_USERS,
+  SEED_POSTS,
+  SEED_DOSSIERS,
+  SEED_FIELD_TASKS,
+  SEED_TEAM_MESSAGES,
+  SEED_CALL_LOGS
+} from './seed-data';
 
 export class KormiDatabaseStore {
   private static instance: KormiDatabaseStore;
@@ -25,6 +35,8 @@ export class KormiDatabaseStore {
   public posts: SocialPost[] = [...SEED_POSTS];
   public dossiers: AdverseDossier[] = [...SEED_DOSSIERS];
   public fieldTasks: FieldTaskReport[] = [...SEED_FIELD_TASKS];
+  public teamMessages: TeamMessage[] = [...SEED_TEAM_MESSAGES];
+  public callLogs: CallLogEntry[] = [...SEED_CALL_LOGS];
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -157,6 +169,36 @@ export class KormiDatabaseStore {
     if (notes) dossier.internal_notes = notes;
     dossier.updated_at = new Date().toISOString();
     return dossier;
+  }
+
+  // Team Messages & Calls
+  public getTeamMessages(): TeamMessage[] {
+    return this.teamMessages;
+  }
+
+  public addTeamMessage(msg: Omit<TeamMessage, 'id' | 'created_at'>): TeamMessage {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    const created: TeamMessage = {
+      ...msg,
+      id: `msg-${Date.now()}`,
+      created_at: timeStr
+    };
+    this.teamMessages.push(created);
+    return created;
+  }
+
+  public getCallLogs(): CallLogEntry[] {
+    return this.callLogs;
+  }
+
+  public addCallLog(log: Omit<CallLogEntry, 'id'>): CallLogEntry {
+    const created: CallLogEntry = {
+      ...log,
+      id: `call-${Date.now()}`
+    };
+    this.callLogs.unshift(created);
+    return created;
   }
 
   // KPIs

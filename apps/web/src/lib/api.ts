@@ -7,7 +7,9 @@ import {
   SocialPost,
   FieldTaskReport,
   CaseStatus,
-  ReactionType
+  ReactionType,
+  TeamMessage,
+  CallLogEntry
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -212,5 +214,50 @@ export const api = {
       // fallback
     }
     return null;
+  },
+
+  // 8. Leader-Subordinate Team Messages & Voice Calls
+  getTeamMessages: (): Promise<TeamMessage[]> => {
+    return safeFetch('/messages', () => dbStore.getTeamMessages());
+  },
+
+  sendTeamMessage: async (data: Omit<TeamMessage, 'id' | 'created_at'>): Promise<TeamMessage> => {
+    try {
+      const res = await fetch(`${API_BASE}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data;
+      }
+    } catch (e) {
+      // fallback
+    }
+    return dbStore.addTeamMessage(data);
+  },
+
+  getCallLogs: (): Promise<CallLogEntry[]> => {
+    return safeFetch('/calls', () => dbStore.getCallLogs());
+  },
+
+  addCallLog: async (data: Omit<CallLogEntry, 'id'>): Promise<CallLogEntry> => {
+    try {
+      const res = await fetch(`${API_BASE}/calls`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data;
+      }
+    } catch (e) {
+      // fallback
+    }
+    return dbStore.addCallLog(data);
   }
 };

@@ -48,6 +48,9 @@ export interface CadreUser {
   division_name_bn?: string;
   district_name_bn?: string;
   upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  supervisor_id?: string;
   is_verified: boolean;
   is_active: boolean;
   loyalty_points: number;
@@ -102,8 +105,16 @@ export interface PostComment {
   created_at: string;
 }
 
-// 4. Counter-Intelligence & Adverse Dossiers
+// 4. Counter-Intelligence, Oppression / False Case & Adverse Dossiers
 export type AdverseSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL_EMERGENCY';
+
+export type ComplaintCategory = 'FALSE_CASE_OPPRESSION' | 'ANTI_PARTY_SABOTAGE';
+
+export interface EvidenceFile {
+  name: string;
+  type: 'image' | 'audio' | 'video' | 'document';
+  dataUrl: string;
+}
 
 export type CaseStatus =
   | 'NEW'
@@ -115,18 +126,29 @@ export type CaseStatus =
 export interface AdverseDossier {
   id: string;
   case_number: string;
+  complaint_category?: ComplaintCategory;
   reporter_id?: string;
+  reporter_name?: string;
   reporter_hash?: string;
   unit_id: string;
   unit_name_bn?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  victim_name?: string;
   accused_person_name: string;
   accused_person_role?: string;
+  perpetrator_identity?: string;
+  fir_or_gd_number?: string;
   incident_type: string;
   incident_location: string;
   incident_date: string;
   description: string;
   evidence_urls: string[];
   evidence_types?: ('audio' | 'image' | 'video' | 'document')[];
+  evidence_files?: EvidenceFile[];
   witness_info?: string;
   severity: AdverseSeverity;
   is_anonymous: boolean;
@@ -184,4 +206,33 @@ export interface DashboardKPIs {
   booth_readiness_pct: number;
   total_booths: number;
   online_cadres_count: number;
+}
+
+// 8. Leader-Subordinate Messaging & Voice Calling
+export interface TeamMessage {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: string;
+  receiver_id: string; // cadre_id or 'GROUP_ALL' / 'GROUP_<unit>'
+  receiver_name?: string;
+  is_broadcast: boolean;
+  text: string;
+  image_data_url?: string;
+  audio_data_url?: string;
+  audio_duration_sec?: number;
+  created_at: string;
+  read_count?: number;
+}
+
+export interface CallLogEntry {
+  id: string;
+  caller_id: string;
+  caller_name: string;
+  target_ids: string[];
+  target_names: string[];
+  call_type: 'DIRECT_VOICE' | 'GROUP_CONFERENCE';
+  duration_seconds: number;
+  status: 'COMPLETED' | 'MISSED' | 'ACTIVE';
+  started_at: string;
 }
