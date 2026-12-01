@@ -3,6 +3,23 @@ import { CadreUser } from '../types';
 
 const SESSION_KEY = 'kormi_mobile_user_session_v1';
 const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';
+const API_BASE_KEY = 'kormi_mobile_api_base_v1';
+
+export async function saveCustomApiBase(url: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(API_BASE_KEY, url);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadCustomApiBase(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(API_BASE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export interface OfflineQueuedItem {
   id: string;

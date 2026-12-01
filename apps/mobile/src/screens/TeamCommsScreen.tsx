@@ -11,7 +11,7 @@ import {
   Linking,
 } from 'react-native';
 import { CadreUser, RolePermissions, TeamMessage } from '../types';
-import { mobileApi, ROLE_RANK } from '../config/api';
+import { areaMatches, mobileApi, ROLE_RANK } from '../config/api';
 
 interface TeamCommsScreenProps {
   currentUser: CadreUser;
@@ -53,7 +53,6 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [approvalNoteInput, setApprovalNoteInput] = useState('সরেজমিনে পরিচয় যাচাই করে অনুমোদন দেওয়া হলো।');
 
-  const norm = (s?: string) => (s || '').trim().toLowerCase();
   const myLeaderRank = ROLE_RANK[currentUser.role] ?? 1;
 
   // Area-matched hierarchical pending approvals:
@@ -66,21 +65,21 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
     if (myLeaderRank <= appRank) return false;
     if (currentUser.role === 'HIGH_COMMAND_CENTRAL') return true;
     if (currentUser.role === 'LEADER_DIVISION') {
-      return norm(c.division_name_bn) === norm(currentUser.division_name_bn);
+      return areaMatches(c.division_name_bn, currentUser.division_name_bn);
     }
     if (currentUser.role === 'LEADER_DISTRICT') {
-      return norm(c.district_name_bn) === norm(currentUser.district_name_bn);
+      return areaMatches(c.district_name_bn, currentUser.district_name_bn);
     }
     if (currentUser.role === 'LEADER_UPAZILA') {
       return (
-        norm(c.district_name_bn) === norm(currentUser.district_name_bn) &&
-        norm(c.upazila_name_bn).includes(norm(currentUser.upazila_name_bn))
+        areaMatches(c.district_name_bn, currentUser.district_name_bn) &&
+        areaMatches(c.upazila_name_bn, currentUser.upazila_name_bn)
       );
     }
     if (currentUser.role === 'LEADER_UNION') {
       return (
-        norm(c.district_name_bn) === norm(currentUser.district_name_bn) &&
-        norm(c.union_name_bn).includes(norm(currentUser.union_name_bn))
+        areaMatches(c.district_name_bn, currentUser.district_name_bn) &&
+        areaMatches(c.union_name_bn, currentUser.union_name_bn)
       );
     }
     return false;
@@ -118,6 +117,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const myRank = ROLE_RANK[currentUser.role] ?? 1;
   const teamMembers = cadres.filter((c) => {
     if (c.id === currentUser.id) return false;
+    if ((c.approval_status || 'APPROVED') !== 'APPROVED') return false;
     if (c.supervisor_id === currentUser.id) return true;
     if (!permissions.can_view_subordinates) {
       // Field cadres can still message their direct supervisor
@@ -222,35 +222,57 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
     setCallState(null);
   };
 
-  const handleAddMember = () => {
-    if (!subName.trim() || !subPhone.trim()) {
-      Alert.alert('তথ্য দিন', 'কর্মীর নাম ও মোবাইল নম্বর আবশ্যক।');
+  const handleAddMember = async () => {
+    if (!subName.trim() || !/^01[3-9]\d{8}$/.test(subPhone.trim())) {
+      Alert.alert('তথ্য দিন', 'কর্মীর নাম ও সঠিক ১১-সংখ্যার মোবাইল নম্বর আবশ্যক।');
       return;
     }
-    const created: CadreUser = {
-      id: `user-sub-${Date.now()}`,
+    const { user: regUser, syncedToServer } = await mobileApi.registerCadre({
       full_name: subName.trim(),
       phone: subPhone.trim(),
       role: 'CADRE_VILLAGE',
-      designation_bn: 'গ্রাম সক্রিয় কর্মী',
-      unit_id: currentUser.unit_id,
-      unit_name_bn: `${subVillage ? subVillage + ', ' : ''}${subUnion}`,
       division_name_bn: currentUser.division_name_bn || 'ঢাকা',
       district_name_bn: currentUser.district_name_bn || 'ঢাকা',
       upazila_name_bn: currentUser.upazila_name_bn || 'সাভার',
       union_name_bn: subUnion.trim(),
       village_name_bn: subVillage.trim(),
-      supervisor_id: currentUser.id,
-      is_verified: true,
-      is_active: true,
-      loyalty_points: 150,
-    };
-    onAddSubordinate(created);
+      requested_leader_id: currentUser.id,
+      requested_leader_name: currentUser.full_name,
+    });
+    let finalCadre = regUser;
+    if (syncedToServer) {
+      const approved = await mobileApi.approveOrRejectCadre(regUser.id, {
+        status: 'APPROVED',
+        approver_id: currentUser.id,
+        approver_name: currentUser.full_name,
+        approver_role: currentUser.designation_bn || currentUser.role,
+        approver_unit: currentUser.unit_name_bn || 'নেতৃত্ব ইউনিট',
+        approval_note: 'নেতা কর্তৃক সরাসরি অধীনস্থ টিমে যুক্ত ও অনুমোদিত।',
+      });
+      if (approved) finalCadre = approved;
+    } else {
+      finalCadre = {
+        ...regUser,
+        supervisor_id: currentUser.id,
+        approval_status: 'APPROVED',
+        approved_by_id: currentUser.id,
+        approved_by_name: currentUser.full_name,
+        approved_by_role: currentUser.designation_bn || currentUser.role,
+        approved_by_unit: currentUser.unit_name_bn || 'নেতৃত্ব ইউনিট',
+        approved_at: 'এইমাত্র',
+        is_verified: true,
+        is_active: true,
+      };
+    }
+    onAddSubordinate(finalCadre);
     setSubName('');
     setSubPhone('');
     setSubVillage('');
     setShowAddModal(false);
-    Alert.alert('সফল', `${created.full_name} আপনার অধীনস্থ টিমে যুক্ত হয়েছেন!`);
+    Alert.alert(
+      'সফল ✓',
+      `${finalCadre.full_name} আপনার অধীনস্থ টিমে অনুমোদিত হয়ে যুক্ত হয়েছেন এবং অ্যাডমিন রেকর্ডে সেভ হয়েছে!`
+    );
   };
 
   const fmt = (sec: number) =>

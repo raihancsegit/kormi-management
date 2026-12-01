@@ -147,11 +147,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 2. Local database store check
+      // 2. Live Backend API check (includes newly approved Mobile App leaders!)
+      const apiUser = await api.login(cleanId);
+      if (apiUser) {
+        if (apiUser.approval_status === 'PENDING') {
+          setAuthError('আপনার একাউন্টটি এখনও অনুমোদনের অপেক্ষায় রয়েছে। কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন অনুমোদন করলে লগইন করতে পারবেন।');
+          setIsLoading(false);
+          return false;
+        }
+        if (apiUser.approval_status === 'REJECTED') {
+          setAuthError('আপনার নিবন্ধন আবেদন বাতিল করা হয়েছে। অনুগ্রহ করে কেন্দ্রীয় অ্যাডমিনের সাথে যোগাযোগ করুন।');
+          setIsLoading(false);
+          return false;
+        }
+        const allowed = await isRoleAllowedOnWebAdmin(apiUser.role);
+        if (!allowed) {
+          setAuthError(
+            'ওয়েব ড্যাশবোর্ড শুধুমাত্র অ্যাডমিনিস্ট্রেশনের (কেন্দ্রীয়, বিভাগ, জেলা ও উপজেলা) জন্য সংরক্ষিত। কর্মী ও ইউনিয়ন নেতারা অনুগ্রহ করে কর্মীশক্তি মোবাইল অ্যাপ (Google / Facebook / ফোন লগইন) ব্যবহার করুন।'
+          );
+          setIsLoading(false);
+          return false;
+        }
+        saveSession(apiUser);
+        setIsLoading(false);
+        return true;
+      }
+
+      // 3. Local database store fallback check
       const localUsers = dbStore.getUsers();
       const localUser = localUsers.find(
         (u) =>
           u.phone === cleanId ||
+          (u.email && u.email.toLowerCase() === cleanId.toLowerCase()) ||
           (u.nid_number && u.nid_number === cleanId) ||
           u.id === cleanId
       );
@@ -199,13 +226,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return false;
     }
 
-    const localUsers = dbStore.getUsers();
-    let matched = localUsers.find((u) => u.phone === cleanPhone);
+    let matched = await api.login(cleanPhone);
+    if (!matched) {
+      const localUsers = dbStore.getUsers();
+      matched = localUsers.find((u) => u.phone === cleanPhone) || null;
+    }
 
     if (!matched) {
       setAuthError(
         'এই নম্বরে কোনো অনুমোদিত ওয়েব অ্যাডমিন আইডি পাওয়া যায়নি। মাঠ কর্মী ও সাধারণ নেতারা কর্মীশক্তি মোবাইল অ্যাপে লগইন করুন।'
       );
+      setIsLoading(false);
+      return false;
+    }
+
+    if (matched.approval_status === 'PENDING' || matched.approval_status === 'REJECTED') {
+      setAuthError('আপনার একাউন্টটি এখনও অনুমোদিত হয়নি। অনুমোদনের পর পুনরায় চেষ্টা করুন।');
       setIsLoading(false);
       return false;
     }

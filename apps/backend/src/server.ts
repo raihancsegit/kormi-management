@@ -6,6 +6,8 @@ import { ReactionType, AdverseDossier, CadreUser, UserRole } from '@kormi/shared
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
+const CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-config-store.json');
+const DOSSIERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-dossiers-store.json');
 
 const ROLE_RANK: Record<UserRole, number> = {
   HIGH_COMMAND_CENTRAL: 7,
@@ -18,7 +20,27 @@ const ROLE_RANK: Record<UserRole, number> = {
   PUBLIC_CITIZEN: 0
 };
 
-// Load persisted cadres on startup so mobile registrations survive restarts
+// Normalize Bengali Unicode (NFC + ড়/ড়, ঢ়/ঢ়, য়/য়) and strip generic unit suffixes
+function normalizeBnArea(s?: string): string {
+  return (s || '')
+    .normalize('NFC')
+    .replace(/\u09A1\u09BC/g, '\u09DC')
+    .replace(/\u09A2\u09BC/g, '\u09DD')
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/(ইউনিয়ন|ইউনিয়ন|উপজেলা|থানা|জেলা|বিভাগ|ওয়ার্ড|ওয়ার্ড|পৌরসভা|গ্রাম|কমিটি|কমান্ড|ইউনিট)/g, '')
+    .replace(/[\s•,.\-–—]+/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function areaMatches(a?: string, b?: string): boolean {
+  const na = normalizeBnArea(a);
+  const nb = normalizeBnArea(b);
+  if (!na || !nb) return false;
+  return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+// Load persisted cadres, config & dossiers on startup so mobile data survives restarts
 try {
   if (fs.existsSync(PERSIST_FILE)) {
     const saved = JSON.parse(fs.readFileSync(PERSIST_FILE, 'utf8'));
@@ -34,8 +56,28 @@ try {
       });
     }
   }
+  if (fs.existsSync(CONFIG_PERSIST_FILE)) {
+    const savedCfg = JSON.parse(fs.readFileSync(CONFIG_PERSIST_FILE, 'utf8'));
+    if (savedCfg && savedCfg.role_permissions) {
+      dbStore.updateAppConfig(savedCfg);
+    }
+  }
+  if (fs.existsSync(DOSSIERS_PERSIST_FILE)) {
+    const savedDos = JSON.parse(fs.readFileSync(DOSSIERS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedDos) && savedDos.length > 0) {
+      const existingDosIds = new Set(dbStore.dossiers.map((d) => d.id));
+      savedDos.forEach((d: AdverseDossier) => {
+        if (existingDosIds.has(d.id)) {
+          const idx = dbStore.dossiers.findIndex((x) => x.id === d.id);
+          if (idx !== -1) dbStore.dossiers[idx] = d;
+        } else {
+          dbStore.dossiers.unshift(d);
+        }
+      });
+    }
+  }
 } catch (e) {
-  console.warn('[Persist] Could not load saved cadres:', e);
+  console.warn('[Persist] Could not load saved store:', e);
 }
 
 function saveCadresToDisk() {
@@ -43,6 +85,22 @@ function saveCadresToDisk() {
     fs.writeFileSync(PERSIST_FILE, JSON.stringify(dbStore.users, null, 2), 'utf8');
   } catch (e) {
     console.warn('[Persist] Could not save cadres:', e);
+  }
+}
+
+function saveConfigToDisk() {
+  try {
+    fs.writeFileSync(CONFIG_PERSIST_FILE, JSON.stringify(dbStore.getAppConfig(), null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save config:', e);
+  }
+}
+
+function saveDossiersToDisk() {
+  try {
+    fs.writeFileSync(DOSSIERS_PERSIST_FILE, JSON.stringify(dbStore.dossiers, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save dossiers:', e);
   }
 }
 
@@ -59,33 +117,37 @@ function findAreaSuperiorLeader(applicant: {
     (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && (ROLE_RANK[u.role] ?? 0) > myRank
   );
 
-  const norm = (s?: string) => (s || '').trim().toLowerCase();
-
   // 1. Exact Union match (for Village / Booth cadres)
   if (applicant.union_name_bn) {
     const uniMatch = approvedLeaders.find(
-      (l) => l.role === 'LEADER_UNION' && norm(l.union_name_bn).includes(norm(applicant.union_name_bn))
+      (l) =>
+        l.role === 'LEADER_UNION' &&
+        areaMatches(l.union_name_bn, applicant.union_name_bn) &&
+        (!applicant.district_name_bn || !l.district_name_bn || areaMatches(l.district_name_bn, applicant.district_name_bn))
     );
     if (uniMatch) return { id: uniMatch.id, name: `${uniMatch.full_name} (${uniMatch.designation_bn || 'ইউনিয়ন নেতা'})` };
   }
   // 2. Exact Thana / Upazila match
   if (applicant.upazila_name_bn) {
     const upzMatch = approvedLeaders.find(
-      (l) => l.role === 'LEADER_UPAZILA' && norm(l.upazila_name_bn).includes(norm(applicant.upazila_name_bn))
+      (l) =>
+        l.role === 'LEADER_UPAZILA' &&
+        areaMatches(l.upazila_name_bn, applicant.upazila_name_bn) &&
+        (!applicant.district_name_bn || !l.district_name_bn || areaMatches(l.district_name_bn, applicant.district_name_bn))
     );
     if (upzMatch) return { id: upzMatch.id, name: `${upzMatch.full_name} (${upzMatch.designation_bn || 'উপজেলা/থানা নেতা'})` };
   }
   // 3. Exact District match
   if (applicant.district_name_bn) {
     const distMatch = approvedLeaders.find(
-      (l) => l.role === 'LEADER_DISTRICT' && norm(l.district_name_bn).includes(norm(applicant.district_name_bn))
+      (l) => l.role === 'LEADER_DISTRICT' && areaMatches(l.district_name_bn, applicant.district_name_bn)
     );
     if (distMatch) return { id: distMatch.id, name: `${distMatch.full_name} (${distMatch.designation_bn || 'জেলা নেতা'})` };
   }
   // 4. Exact Division match
   if (applicant.division_name_bn) {
     const divMatch = approvedLeaders.find(
-      (l) => l.role === 'LEADER_DIVISION' && norm(l.division_name_bn).includes(norm(applicant.division_name_bn))
+      (l) => l.role === 'LEADER_DIVISION' && areaMatches(l.division_name_bn, applicant.division_name_bn)
     );
     if (divMatch) return { id: divMatch.id, name: `${divMatch.full_name} (${divMatch.designation_bn || 'বিভাগীয় নেতা'})` };
   }
@@ -109,7 +171,7 @@ function sendJson(res: http.ServerResponse, statusCode: number, data: JsonRespon
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder'
   });
   res.end(JSON.stringify(data));
 }
@@ -141,7 +203,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder'
     });
     res.end();
     return;
@@ -260,6 +322,7 @@ const server = http.createServer(async (req, res) => {
       if (!updated) {
         return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
       }
+      saveCadresToDisk();
       return sendJson(res, 200, {
         success: true,
         message: 'কর্মীর স্ট্যাটাস সফলভাবে আপডেট করা হয়েছে।',
@@ -363,6 +426,7 @@ const server = http.createServer(async (req, res) => {
         reporter_name: body.is_anonymous ? undefined : body.reporter_name,
         internal_notes: body.internal_notes || 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
       });
+      saveDossiersToDisk();
       return sendJson(res, 201, {
         success: true,
         message: 'অভিযোগ ও প্রমাণ সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
@@ -379,6 +443,7 @@ const server = http.createServer(async (req, res) => {
       if (!updated) {
         return sendJson(res, 404, { success: false, error: 'ডসিয়ার কেস পাওয়া যায়নি।' });
       }
+      saveDossiersToDisk();
       return sendJson(res, 200, {
         success: true,
         message: `কেস #${updated.case_number} এর স্ট্যাটাস '${status}' এ পরিবর্তিত হয়েছে।`,
@@ -413,8 +478,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/auth/login' && method === 'POST') {
       const body = await parseJsonBody(req);
       const identifier = (body.identifier || body.phone || '').trim();
+      const lowerId = identifier.toLowerCase();
       const users = dbStore.getUsers();
-      const user = users.find(u => u.phone === identifier || (u.nid_number && u.nid_number === identifier) || u.id === identifier);
+      const user = users.find(
+        (u) =>
+          u.phone === identifier ||
+          (u.email && u.email.toLowerCase() === lowerId) ||
+          (u.nid_number && u.nid_number === identifier) ||
+          u.id === identifier
+      );
 
       if (!user) {
         return sendJson(res, 401, {
@@ -577,6 +649,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/app-config' && (method === 'PUT' || method === 'POST' || method === 'PATCH')) {
       const body = await parseJsonBody(req);
       const updated = dbStore.updateAppConfig(body);
+      saveConfigToDisk();
       return sendJson(res, 200, {
         success: true,
         message: 'রোল পারমিশন এবং মোবাইল অ্যাপ সেটিংস সফলভাবে আপডেট হয়েছে।',
@@ -628,20 +701,30 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const existing = dbStore.getUsers().find(
-        (u) => (email && u.email?.toLowerCase() === email) || (body.phone && u.phone === body.phone.trim())
+      const existingByEmail = dbStore.getUsers().find(
+        (u) => email && u.email?.toLowerCase() === email
       );
 
-      if (existing) {
+      if (existingByEmail) {
         return sendJson(res, 200, {
           success: true,
           message: `${provider === 'google' ? 'Google' : 'Facebook'} একাউন্টে লগইন সফল হয়েছে।`,
           data: {
-            user: existing,
-            token: `social-${provider}-${existing.id}-${Date.now()}`,
-            permissions: config.role_permissions[existing.role]
+            user: existingByEmail,
+            token: `social-${provider}-${existingByEmail.id}-${Date.now()}`,
+            permissions: config.role_permissions[existingByEmail.role]
           }
         });
+      }
+
+      if (body.phone?.trim()) {
+        const existingByPhone = dbStore.getUsers().find((u) => u.phone === body.phone.trim());
+        if (existingByPhone) {
+          return sendJson(res, 409, {
+            success: false,
+            error: 'এই মোবাইল নম্বরটি ইতিমধ্যে অন্য একটি একাউন্টে ব্যবহৃত হয়েছে। অনুগ্রহ করে মোবাইল নম্বর দিয়ে লগইন করুন অথবা নতুন নম্বর দিন।'
+          });
+        }
       }
 
       // Enforce area & role info for brand new social users!

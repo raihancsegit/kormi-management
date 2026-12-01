@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { CadreUser, MobileAppConfig, UserRole } from '../types';
 import {
+  areaMatches,
   FALLBACK_CADRES,
   getApiBase,
   mobileApi,
@@ -97,32 +98,37 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   // Compute matching superior leader dynamically based on selected Tier + Area!
   const findMatchingSuperiorLeader = () => {
     const myRank = ROLE_RANK[selectedRole] ?? 1;
-    const norm = (s?: string) => (s || '').trim().toLowerCase();
     const approvedLeaders = cadres.filter(
       (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && (ROLE_RANK[u.role] ?? 0) > myRank
     );
 
     if (unionInput.trim()) {
       const m = approvedLeaders.find(
-        (l) => l.role === 'LEADER_UNION' && norm(l.union_name_bn).includes(norm(unionInput))
+        (l) =>
+          l.role === 'LEADER_UNION' &&
+          areaMatches(l.union_name_bn, unionInput) &&
+          (!l.district_name_bn || areaMatches(l.district_name_bn, selectedDistrict))
       );
       if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'ইউনিয়ন নেতা'})` };
     }
     if (upazilaInput.trim()) {
       const m = approvedLeaders.find(
-        (l) => l.role === 'LEADER_UPAZILA' && norm(l.upazila_name_bn).includes(norm(upazilaInput))
+        (l) =>
+          l.role === 'LEADER_UPAZILA' &&
+          areaMatches(l.upazila_name_bn, upazilaInput) &&
+          (!l.district_name_bn || areaMatches(l.district_name_bn, selectedDistrict))
       );
       if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'থানা/উপজেলা নেতা'})` };
     }
     if (selectedDistrict) {
       const m = approvedLeaders.find(
-        (l) => l.role === 'LEADER_DISTRICT' && norm(l.district_name_bn).includes(norm(selectedDistrict))
+        (l) => l.role === 'LEADER_DISTRICT' && areaMatches(l.district_name_bn, selectedDistrict)
       );
       if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'জেলা নেতা'})` };
     }
     if (selectedDivision) {
       const m = approvedLeaders.find(
-        (l) => l.role === 'LEADER_DIVISION' && norm(l.division_name_bn).includes(norm(selectedDivision))
+        (l) => l.role === 'LEADER_DIVISION' && areaMatches(l.division_name_bn, selectedDivision)
       );
       if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'বিভাগীয় নেতা'})` };
     }
@@ -586,7 +592,10 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                 <TouchableOpacity
                   key={item.user.id}
                   style={styles.demoChip}
-                  onPress={() => onAuthenticated(item.user, true)}
+                  onPress={() => {
+                    const liveUser = cadres.find((c) => c.id === item.user.id) || item.user;
+                    onAuthenticated(liveUser, true);
+                  }}
                 >
                   <Text style={styles.demoChipRole}>{item.label}</Text>
                   <Text style={styles.demoChipSub}>{item.sub}</Text>

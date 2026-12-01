@@ -10,7 +10,7 @@ import {
   UserRole,
   VoterSurveyEntry,
 } from '../types';
-import { enqueueOfflineRequest } from '../utils/offlineQueue';
+import { enqueueOfflineRequest, loadCustomApiBase, saveCustomApiBase } from '../utils/offlineQueue';
 
 let activeApiBase = 'https://kormishakti-api-raihan.loca.lt/api';
 
@@ -27,7 +27,36 @@ export function setApiBase(url: string): void {
   const cleaned = url.trim().replace(/\/+$/, '');
   if (cleaned) {
     activeApiBase = cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
+    saveCustomApiBase(activeApiBase);
   }
+}
+
+export async function initSavedApiBase(): Promise<string> {
+  const saved = await loadCustomApiBase();
+  if (saved && saved.startsWith('http')) {
+    activeApiBase = saved;
+  }
+  return activeApiBase;
+}
+
+// Bulletproof Bengali geo normalizer (handles NFC/NFD ড়/ড়, ঢ়/ঢ়, য়/য় & unit suffixes)
+export function normalizeBnArea(s?: string): string {
+  return (s || '')
+    .normalize('NFC')
+    .replace(/\u09A1\u09BC/g, '\u09DC')
+    .replace(/\u09A2\u09BC/g, '\u09DD')
+    .replace(/\u09AF\u09BC/g, '\u09DF')
+    .replace(/(ইউনিয়ন|ইউনিয়ন|উপজেলা|থানা|জেলা|বিভাগ|ওয়ার্ড|ওয়ার্ড|পৌরসভা|গ্রাম|কমিটি|কমান্ড|ইউনিট)/g, '')
+    .replace(/[\s•,.\-–—]+/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export function areaMatches(a?: string, b?: string): boolean {
+  const na = normalizeBnArea(a);
+  const nb = normalizeBnArea(b);
+  if (!na || !nb) return false;
+  return na === nb || na.includes(nb) || nb.includes(na);
 }
 
 export const ROLE_LABELS_BN: Record<UserRole, string> = {
@@ -97,6 +126,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: false,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: false,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: false,
     },
     CADRE_VILLAGE: {
       can_post_feed: true,
@@ -112,6 +146,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     PAGE_PRAMUKH: {
       can_post_feed: true,
@@ -127,6 +166,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_UNION: {
       can_post_feed: true,
@@ -142,6 +186,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: false,
       can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_UPAZILA: {
       can_post_feed: true,
@@ -157,6 +206,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_DISTRICT: {
       can_post_feed: true,
@@ -172,6 +226,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     LEADER_DIVISION: {
       can_post_feed: true,
@@ -187,6 +246,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
     HIGH_COMMAND_CENTRAL: {
       can_post_feed: true,
@@ -202,6 +266,11 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_access_legal_cell: true,
       can_review_dossiers: true,
       can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
     },
   },
 };
@@ -432,42 +501,47 @@ export const mobileApi = {
   loginByPhone: async (phone: string): Promise<CadreUser | null> => {
     const cleaned = phone.trim();
     try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(`${activeApiBase}/auth/login`, {
         method: 'POST',
         headers: API_HEADERS,
         body: JSON.stringify({ identifier: cleaned }),
+        signal: controller.signal,
       });
+      clearTimeout(t);
       if (res.ok) {
         const json = await res.json();
         if (json.data?.user) return json.data.user;
       }
+      // Server was reachable and explicitly rejected unregistered user -> DO NOT auto-approve!
+      if (res.status === 401 || res.status === 404) {
+        return null;
+      }
     } catch {
-      // fallback below
+      // Only fall back to built-in demo accounts when server is completely unreachable
     }
     const local = FALLBACK_CADRES.find((u) => u.phone === cleaned || u.id === cleaned);
-    if (local) return local;
-    if (/^01[3-9]\d{8}$/.test(cleaned)) {
-      return {
-        id: `user-${Date.now()}`,
-        full_name: 'তৃণমূল সক্রিয় কর্মী',
-        phone: cleaned,
-        role: 'CADRE_VILLAGE',
-        designation_bn: 'গ্রাম মাঠ কর্মী',
-        unit_id: 'uni-savar-union',
-        unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-        division_name_bn: 'ঢাকা',
-        district_name_bn: 'ঢাকা',
-        upazila_name_bn: 'সাভার',
-        union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
-        village_name_bn: 'পূর্বপাড়া',
-        supervisor_id: 'user-005',
-        auth_provider: 'phone',
-        blood_group: 'O+',
-        is_verified: true,
-        is_active: true,
-        loyalty_points: 150,
-        qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-MOB`,
-      };
+    return local || null;
+  },
+
+  lookupCadre: async (
+    id: string,
+    email?: string,
+    phone?: string
+  ): Promise<CadreUser | null> => {
+    // 1. Direct ID lookup
+    const byId = await mobileApi.getCadreById(id);
+    if (byId) return byId;
+    // 2. Email lookup (handles offline-registered social users whose server ID differs)
+    if (email) {
+      const res = await mobileApi.checkSocialEmail(email);
+      if (res.exists && res.user) return res.user;
+    }
+    // 3. Phone lookup
+    if (phone) {
+      const byPhone = await mobileApi.loginByPhone(phone);
+      if (byPhone) return byPhone;
     }
     return null;
   },

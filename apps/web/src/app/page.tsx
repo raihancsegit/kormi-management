@@ -98,16 +98,28 @@ function DashboardInner() {
     }
     loadLiveData();
 
-    // Auto-poll every 6 seconds so new Mobile App registrations & pending approvals show up live!
+    // Auto-poll every 6 seconds so new Mobile App registrations, pending approvals & complaints show up live!
     const pollTimer = setInterval(async () => {
       try {
-        const [liveCadres, sbCadres] = await Promise.all([api.getCadres(), supabaseGetCadres()]);
+        const [liveCadres, sbCadres, liveDossiers] = await Promise.all([
+          api.getCadres(),
+          supabaseGetCadres(),
+          api.getDossiers()
+        ]);
         const combinedMap = new Map<string, CadreUser>();
         (liveCadres || []).forEach((c) => combinedMap.set(c.id, c));
         (sbCadres || []).forEach((c) => {
           if (!combinedMap.has(c.id)) combinedMap.set(c.id, c);
         });
         if (combinedMap.size > 0) setCadres(Array.from(combinedMap.values()));
+
+        if (liveDossiers && liveDossiers.length > 0) {
+          setDossiers((prev) => {
+            const existingIds = new Set(liveDossiers.map((d) => d.id));
+            const localOnly = prev.filter((d) => !existingIds.has(d.id) && d.id.startsWith('dos-local-'));
+            return [...localOnly, ...liveDossiers];
+          });
+        }
       } catch {
         // ignore poll error
       }
@@ -158,15 +170,38 @@ function DashboardInner() {
   };
 
   const handleAddCadre = async (newCadreData: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => {
-    const newCadre: CadreUser = {
+    const apiCreated = await api.register({
       ...newCadreData,
-      id: `user-${Date.now()}`,
-      qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
-      joined_at: new Date().toISOString().split('T')[0]
-    };
-    dbStore.users.unshift(newCadre);
-    await supabaseInsertCadre(newCadre);
-    setCadres([newCadre, ...cadres]);
+      nid_number: newCadreData.nid_number || `199${Math.floor(1000000000 + Math.random() * 9000000000)}`
+    });
+    let finalCadre: CadreUser;
+    if (apiCreated) {
+      const approved = await api.approveOrRejectCadre(apiCreated.id, {
+        status: 'APPROVED',
+        approver_id: user.id,
+        approver_name: user.full_name,
+        approver_role: user.designation_bn || user.role,
+        approver_unit: user.unit_name_bn || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+        approval_note: 'অ্যাডমিন ড্যাশবোর্ড থেকে সরাসরি নিবন্ধিত ও অনুমোদিত।'
+      });
+      finalCadre = approved || apiCreated;
+    } else {
+      finalCadre = {
+        ...newCadreData,
+        id: `user-${Date.now()}`,
+        approval_status: 'APPROVED',
+        approved_by_id: user.id,
+        approved_by_name: user.full_name,
+        approved_by_role: user.designation_bn || user.role,
+        approved_by_unit: user.unit_name_bn || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+        approved_at: new Date().toISOString().replace('T', ' ').slice(0, 16),
+        qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
+        joined_at: new Date().toISOString().split('T')[0]
+      };
+      dbStore.users.unshift(finalCadre);
+    }
+    await supabaseInsertCadre(finalCadre);
+    setCadres((prev) => [finalCadre, ...prev.filter((c) => c.id !== finalCadre.id)]);
     setKpis((prev) => ({ ...prev, total_cadres: prev.total_cadres + 1 }));
   };
 

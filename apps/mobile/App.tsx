@@ -13,6 +13,7 @@ import {
   DEFAULT_MOBILE_CONFIG,
   FALLBACK_CADRES,
   getApiBase,
+  initSavedApiBase,
   mobileApi,
   ROLE_LABELS_BN,
 } from './src/config/api';
@@ -41,7 +42,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
-  const syncOfflineAndConfig = useCallback(async () => {
+  const syncOfflineAndConfig = useCallback(async (userOverride?: CadreUser | null) => {
     const [cfg, team, queueRes] = await Promise.all([
       mobileApi.getAppConfig(),
       mobileApi.getCadres(),
@@ -50,13 +51,23 @@ export default function App() {
     if (cfg && cfg.role_permissions) setAppConfig(cfg);
     if (team && team.length > 0) setCadres(team);
     setOfflinePendingCount(queueRes.remainingCount);
+
+    const activeUser = userOverride !== undefined ? userOverride : currentUser;
+    if (activeUser) {
+      const fresh = await mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone);
+      if (fresh) {
+        setCurrentUser(fresh);
+        await saveUserSession(fresh);
+      }
+    }
+
     if (queueRes.syncedCount > 0) {
       Alert.alert(
         '✅ অফলাইন ডেটা অটো-সিঙ্ক সম্পন্ন',
         `${queueRes.syncedCount}টি অফলাইন রিপোর্ট/অভিযোগ কেন্দ্রীয় সার্ভারে আপলোড হয়ে গেছে!`
       );
     }
-  }, []);
+  }, [currentUser]);
 
   const refreshPendingOfflineCount = useCallback(async () => {
     const list = await getOfflineQueue();
@@ -65,12 +76,13 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
+      await initSavedApiBase();
       const saved = await loadUserSession();
       if (saved) setCurrentUser(saved);
       setRestoringSession(false);
-      await syncOfflineAndConfig();
+      await syncOfflineAndConfig(saved);
     })();
-  }, [syncOfflineAndConfig]);
+  }, []);
 
   if (restoringSession) {
     return (
@@ -101,7 +113,7 @@ export default function App() {
             if (syncedToServer === false) {
               refreshPendingOfflineCount();
             } else {
-              syncOfflineAndConfig();
+              syncOfflineAndConfig(user);
             }
           }}
         />
@@ -179,7 +191,13 @@ export default function App() {
             <TouchableOpacity
               style={[styles.maintBtn, { width: '100%', alignItems: 'center' }]}
               onPress={async () => {
-                const latest = await mobileApi.getCadreById(currentUser.id);
+                await flushOfflineQueue(getApiBase());
+                await refreshPendingOfflineCount();
+                const latest = await mobileApi.lookupCadre(
+                  currentUser.id,
+                  currentUser.email,
+                  currentUser.phone
+                );
                 if (latest && latest.approval_status === 'APPROVED') {
                   setCurrentUser(latest);
                   await saveUserSession(latest);
@@ -240,7 +258,7 @@ export default function App() {
           <Text style={styles.maintSub}>
             কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন থেকে নিরাপত্তা আপডেট চলছে। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।
           </Text>
-          <TouchableOpacity style={styles.maintBtn} onPress={syncOfflineAndConfig}>
+          <TouchableOpacity style={styles.maintBtn} onPress={() => syncOfflineAndConfig()}>
             <Text style={styles.maintBtnText}>পুনরায় যাচাই করুন</Text>
           </TouchableOpacity>
         </View>
@@ -292,14 +310,14 @@ export default function App() {
             </Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.syncPill} onPress={syncOfflineAndConfig}>
+        <TouchableOpacity style={styles.syncPill} onPress={() => syncOfflineAndConfig()}>
           <Text style={styles.syncPillText}>● সিঙ্ক</Text>
         </TouchableOpacity>
       </View>
 
       {/* Offline Auto-Sync Pending Banner */}
       {offlinePendingCount > 0 && (
-        <TouchableOpacity style={styles.offlineBar} onPress={syncOfflineAndConfig}>
+        <TouchableOpacity style={styles.offlineBar} onPress={() => syncOfflineAndConfig()}>
           <Text style={styles.offlineText}>
             📴 অফলাইন কিউ: {offlinePendingCount}টি রিপোর্ট অপেক্ষমাণ — নেট পেলেই অটো-সিঙ্ক হবে (ট্যাপ করে সিঙ্ক করুন)
           </Text>
@@ -356,7 +374,7 @@ export default function App() {
           <ProfileScreen
             currentUser={currentUser}
             permissions={permissions}
-            onRefreshPermissions={syncOfflineAndConfig}
+            onRefreshPermissions={() => syncOfflineAndConfig()}
             onLogout={async () => {
               await clearUserSession();
               setCurrentUser(null);
