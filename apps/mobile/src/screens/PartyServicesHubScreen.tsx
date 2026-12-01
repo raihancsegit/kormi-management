@@ -19,7 +19,7 @@ import {
   PosterTemplate,
   RolePermissions,
   VoterSurveyEntry,
-} from '@kormi/shared-types';
+} from '../types';
 import { mobileApi, ROLE_LABELS_BN } from '../config/api';
 import { getRealGpsLocation, pickPhotoFromGallery } from '../utils/deviceHardware';
 

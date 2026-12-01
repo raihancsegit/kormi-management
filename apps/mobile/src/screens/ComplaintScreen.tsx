@@ -9,7 +9,7 @@ import {
   Alert,
   Image,
 } from 'react-native';
-import { CadreUser, ComplaintCategory, MobileAppConfig } from '@kormi/shared-types';
+import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
 import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
 

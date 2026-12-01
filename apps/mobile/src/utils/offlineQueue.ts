@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CadreUser } from '@kormi/shared-types';
+import { CadreUser } from '../types';
 
 const SESSION_KEY = 'kormi_mobile_user_session_v1';
 const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';

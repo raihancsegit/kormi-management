@@ -9,10 +9,10 @@ import {
   TeamMessage,
   UserRole,
   VoterSurveyEntry,
-} from '@kormi/shared-types';
+} from '../types';
 import { enqueueOfflineRequest } from '../utils/offlineQueue';
 
-let activeApiBase = 'http://localhost:4000/api';
+let activeApiBase = 'http://192.168.0.100:4000/api';
 
 export function getApiBase(): string {
   return activeApiBase;

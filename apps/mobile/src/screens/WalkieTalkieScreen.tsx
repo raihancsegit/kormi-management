@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, Alert } from 'react-native';
-import { CadreUser } from '@kormi/shared-types';
+import { CadreUser } from '../types';
 
 interface WalkieTalkieScreenProps {
   currentUser: CadreUser;

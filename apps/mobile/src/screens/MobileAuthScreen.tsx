@@ -10,7 +10,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { CadreUser, MobileAppConfig, UserRole } from '@kormi/shared-types';
+import { CadreUser, MobileAppConfig, UserRole } from '../types';
 import { FALLBACK_CADRES, getApiBase, mobileApi, ROLE_LABELS_BN, setApiBase } from '../config/api';
 
 const APPROVING_LEADERS = [

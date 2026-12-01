@@ -8,7 +8,7 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import { CadreUser, MobileAppConfig, RolePermissions } from '@kormi/shared-types';
+import { CadreUser, MobileAppConfig, RolePermissions } from './src/types';
 import {
   DEFAULT_MOBILE_CONFIG,
   FALLBACK_CADRES,

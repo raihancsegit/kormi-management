@@ -10,7 +10,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import { CadreUser, RolePermissions, TeamMessage } from '@kormi/shared-types';
+import { CadreUser, RolePermissions, TeamMessage } from '../types';
 import { mobileApi, ROLE_RANK } from '../config/api';
 
 interface TeamCommsScreenProps {

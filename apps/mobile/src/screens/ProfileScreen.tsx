@@ -8,7 +8,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
-import { CadreUser, RolePermissions } from '@kormi/shared-types';
+import { CadreUser, RolePermissions } from '../types';
 import {
   getApiBase,
   PERMISSION_LABELS_BN,

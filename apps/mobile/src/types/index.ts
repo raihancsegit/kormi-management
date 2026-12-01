@@ -1,0 +1,369 @@
+// ==========================================
+// KormiShakti OS - Shared Types & Interfaces
+// ==========================================
+
+// 1. 6-Tier Administrative Hierarchy
+export type UnitLevel =
+  | 'NATIONAL'
+  | 'DIVISION'
+  | 'DISTRICT'
+  | 'UPAZILA'
+  | 'UNION'
+  | 'VILLAGE';
+
+export interface GeoUnit {
+  id: string;
+  name: string;
+  bn_name: string;
+  level: UnitLevel;
+  parent_id?: string | null;
+  code?: string;
+  cadre_count?: number;
+  activity_level?: 'high' | 'medium' | 'low';
+}
+
+// 2. User Roles & Cadre Profile
+export type UserRole =
+  | 'PUBLIC_CITIZEN'
+  | 'CADRE_VILLAGE'
+  | 'PAGE_PRAMUKH'
+  | 'LEADER_UNION'
+  | 'LEADER_UPAZILA'
+  | 'LEADER_DISTRICT'
+  | 'LEADER_DIVISION'
+  | 'HIGH_COMMAND_CENTRAL';
+
+export interface CadreUser {
+  id: string;
+  full_name: string;
+  phone: string;
+  email?: string;
+  nid_number?: string;
+  avatar_url?: string;
+  blood_group?: string;
+  role: UserRole;
+  designation_bn?: string;
+  unit_id: string;
+  unit_name_bn?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  supervisor_id?: string;
+  auth_provider?: 'phone' | 'google' | 'facebook';
+  approval_status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requested_leader_id?: string;
+  requested_leader_name?: string;
+  approved_by_id?: string;
+  approved_by_name?: string;
+  approved_by_role?: string;
+  approved_by_unit?: string;
+  approved_at?: string;
+  approval_note?: string;
+  is_verified: boolean;
+  is_active: boolean;
+  loyalty_points: number;
+  qr_code_token?: string;
+  joined_at?: string;
+}
+
+// 3. Cadre Social Feed & Engagement
+export type FeedScope = 'UNION' | 'UPAZILA' | 'DISTRICT' | 'NATIONAL_FEATURED';
+
+export type ReactionType = 'LIKE' | 'SALUTE' | 'LOVE' | 'FIRE';
+
+export interface SocialPost {
+  id: string;
+  author_id: string;
+  author_name: string;
+  author_role: string;
+  author_avatar?: string;
+  author_unit_bn: string;
+  caption: string;
+  media_urls: string[];
+  scope: FeedScope;
+  latitude?: number;
+  longitude?: number;
+  location_name?: string;
+  likes_count: number;
+  salutes_count: number;
+  comments_count: number;
+  shares_count: number;
+  user_reaction?: ReactionType | null;
+  is_approved: boolean;
+  created_at: string;
+  tags?: string[];
+}
+
+export interface PostReaction {
+  id: string;
+  post_id: string;
+  user_id: string;
+  type: ReactionType;
+  created_at: string;
+}
+
+export interface PostComment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  user_name: string;
+  user_role: string;
+  user_avatar?: string;
+  comment: string;
+  created_at: string;
+}
+
+// 4. Counter-Intelligence, Oppression / False Case & Adverse Dossiers
+export type AdverseSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL_EMERGENCY';
+
+export type ComplaintCategory = 'FALSE_CASE_OPPRESSION' | 'ANTI_PARTY_SABOTAGE';
+
+export interface EvidenceFile {
+  name: string;
+  type: 'image' | 'audio' | 'video' | 'document';
+  dataUrl: string;
+}
+
+export type CaseStatus =
+  | 'NEW'
+  | 'UNDER_INVESTIGATION'
+  | 'SHOW_CAUSE_ISSUED'
+  | 'ACTION_TAKEN'
+  | 'DISMISSED';
+
+export interface AdverseDossier {
+  id: string;
+  case_number: string;
+  complaint_category?: ComplaintCategory;
+  reporter_id?: string;
+  reporter_name?: string;
+  reporter_hash?: string;
+  unit_id: string;
+  unit_name_bn?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  victim_name?: string;
+  accused_person_name: string;
+  accused_person_role?: string;
+  perpetrator_identity?: string;
+  fir_or_gd_number?: string;
+  incident_type: string;
+  incident_location: string;
+  incident_date: string;
+  description: string;
+  evidence_urls: string[];
+  evidence_types?: ('audio' | 'image' | 'video' | 'document')[];
+  evidence_files?: EvidenceFile[];
+  witness_info?: string;
+  severity: AdverseSeverity;
+  is_anonymous: boolean;
+  status: CaseStatus;
+  internal_notes?: string;
+  resolved_by?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+// 5. Field Tasks & GPS Verified Reports
+export type TaskType =
+  | 'MEETING_UTTHAN'
+  | 'RALLY_PROCESSION'
+  | 'LEAFLET_DISTRIBUTION'
+  | 'PUBLIC_SERVICE'
+  | 'DOOR_TO_DOOR';
+
+export interface FieldTaskReport {
+  id: string;
+  task_type: TaskType;
+  cadre_id: string;
+  cadre_name: string;
+  unit_id: string;
+  unit_name_bn: string;
+  attendees_count: number;
+  notes: string;
+  photo_url: string;
+  latitude: number;
+  longitude: number;
+  timestamp: string;
+  verified_status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+}
+
+// 6. Real-Time Walkie-Talkie & SOS Panic Alert
+export interface EmergencySOSAlert {
+  id: string;
+  cadre_id: string;
+  cadre_name: string;
+  cadre_phone: string;
+  unit_name_bn: string;
+  latitude: number;
+  longitude: number;
+  status: 'ACTIVE' | 'RESPONDED' | 'RESOLVED';
+  created_at: string;
+}
+
+// 7. Executive Overview Dashboard Metrics
+export interface DashboardKPIs {
+  total_cadres: number;
+  cadre_growth_pct: number;
+  active_today_programs: number;
+  pending_dossiers: number;
+  critical_red_alerts: number;
+  booth_readiness_pct: number;
+  total_booths: number;
+  online_cadres_count: number;
+}
+
+// 8. Leader-Subordinate Messaging & Voice Calling
+export interface TeamMessage {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: string;
+  receiver_id: string; // cadre_id or 'GROUP_ALL' / 'GROUP_<unit>'
+  receiver_name?: string;
+  is_broadcast: boolean;
+  text: string;
+  image_data_url?: string;
+  audio_data_url?: string;
+  audio_duration_sec?: number;
+  created_at: string;
+  read_count?: number;
+}
+
+export interface CallLogEntry {
+  id: string;
+  caller_id: string;
+  caller_name: string;
+  target_ids: string[];
+  target_names: string[];
+  call_type: 'DIRECT_VOICE' | 'GROUP_CONFERENCE';
+  duration_seconds: number;
+  status: 'COMPLETED' | 'MISSED' | 'ACTIVE';
+  started_at: string;
+}
+
+// 9. Dynamic Role Permissions & Mobile App Remote Control (Managed by Web Admin)
+export interface RolePermissions {
+  can_post_feed: boolean;
+  can_submit_field_report: boolean;
+  can_submit_complaint: boolean;
+  can_view_subordinates: boolean;
+  can_send_direct_message: boolean;
+  can_broadcast_team: boolean;
+  can_voice_call: boolean;
+  can_walkie_talkie: boolean;
+  can_submit_e10_tally: boolean;
+  can_generate_voter_slip: boolean;
+  can_access_legal_cell: boolean;
+  can_review_dossiers: boolean;
+  can_access_web_admin: boolean;
+  // Extended Grassroots Power Features
+  can_access_fund?: boolean;
+  can_access_blood_medical?: boolean;
+  can_manage_events_qr?: boolean;
+  can_create_poster?: boolean;
+  can_submit_survey?: boolean;
+}
+
+export interface MobileAppConfig {
+  allow_google_login: boolean;
+  allow_facebook_login: boolean;
+  allow_phone_otp_login: boolean;
+  allow_self_registration: boolean;
+  allow_anonymous_complaints: boolean;
+  require_admin_approval_for_new_users: boolean;
+  maintenance_mode: boolean;
+  app_announcement_bn: string;
+  role_permissions: Record<UserRole, RolePermissions>;
+  updated_at?: string;
+}
+
+// 10. Party Fund, Subscriptions & Welfare Ledger
+export interface PartyFundTransaction {
+  id: string;
+  receipt_no: string;
+  cadre_id: string;
+  cadre_name: string;
+  unit_name_bn: string;
+  tx_type: 'MONTHLY_FEE' | 'ELECTION_DONATION' | 'WELFARE_PAYOUT';
+  payment_method: 'BKASH' | 'NAGAD' | 'ROCKET' | 'BANK' | 'CASH';
+  trx_id: string;
+  amount_bdt: number;
+  purpose_bn: string;
+  screenshot_url?: string;
+  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  created_at: string;
+}
+
+// 11. Emergency Blood SOS & Injured Cadre Medical Cell
+export interface BloodSosRequest {
+  id: string;
+  patient_name: string;
+  blood_group: string;
+  bags_needed: number;
+  hospital_name: string;
+  district_bn: string;
+  union_bn?: string;
+  contact_phone: string;
+  requester_name: string;
+  urgency: 'CRITICAL' | 'URGENT' | 'NORMAL';
+  is_injured_cadre: boolean;
+  injury_note?: string;
+  status: 'ACTIVE' | 'FULFILLED';
+  created_at: string;
+}
+
+// 12. QR Event Attendance & Cadre Merit Evaluation
+export interface PartyEventItem {
+  id: string;
+  event_code: string;
+  title_bn: string;
+  event_type: 'MEETING' | 'RALLY' | 'PROTEST' | 'TRAINING';
+  unit_name_bn: string;
+  organizer_name: string;
+  scheduled_at: string;
+  latitude?: number;
+  longitude?: number;
+  points_reward: number;
+  attendees: {
+    cadre_id: string;
+    cadre_name: string;
+    unit_name_bn: string;
+    checked_in_at: string;
+    gps_verified: boolean;
+  }[];
+  status: 'ACTIVE' | 'CLOSED';
+}
+
+// 13. Central Campaign Poster Templates (Admin-controlled, Mobile-generated)
+export interface PosterTemplate {
+  id: string;
+  title_bn: string;
+  category: 'ELECTION' | 'PROTEST' | 'GREETING' | 'ANNOUNCEMENT';
+  slogan_bn: string;
+  leader_line_bn: string;
+  accent_color: string;
+  bg_color: string;
+  is_active: boolean;
+}
+
+// 14. Door-to-Door Public Opinion & Swing Voter Survey
+export interface VoterSurveyEntry {
+  id: string;
+  surveyor_id: string;
+  surveyor_name: string;
+  district_bn: string;
+  upazila_bn: string;
+  union_bn: string;
+  village_bn: string;
+  voter_age_group: '18-30' | '31-45' | '46-60' | '60+';
+  sentiment: 'STRONG_SUPPORTER' | 'SWING_UNDECIDED' | 'OPPONENT';
+  top_issue_bn: string;
+  notes?: string;
+  created_at: string;
+}

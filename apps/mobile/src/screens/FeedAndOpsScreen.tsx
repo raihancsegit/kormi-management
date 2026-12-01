@@ -10,7 +10,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import { CadreUser, RolePermissions } from '@kormi/shared-types';
+import { CadreUser, RolePermissions } from '../types';
 import { getApiBase } from '../config/api';
 
 interface FeedAndOpsScreenProps {
