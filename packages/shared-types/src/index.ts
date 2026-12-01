@@ -52,6 +52,15 @@ export interface CadreUser {
   village_name_bn?: string;
   supervisor_id?: string;
   auth_provider?: 'phone' | 'google' | 'facebook';
+  approval_status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requested_leader_id?: string;
+  requested_leader_name?: string;
+  approved_by_id?: string;
+  approved_by_name?: string;
+  approved_by_role?: string;
+  approved_by_unit?: string;
+  approved_at?: string;
+  approval_note?: string;
   is_verified: boolean;
   is_active: boolean;
   loyalty_points: number;

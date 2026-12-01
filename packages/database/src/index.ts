@@ -107,6 +107,45 @@ export class KormiDatabaseStore {
     return this.users[idx];
   }
 
+  public approveOrRejectUser(
+    id: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED';
+      approver_id: string;
+      approver_name: string;
+      approver_role: string;
+      approver_unit?: string;
+      approval_note?: string;
+    }
+  ): CadreUser | null {
+    const idx = this.users.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const approved = payload.status === 'APPROVED';
+    this.users[idx] = {
+      ...this.users[idx],
+      approval_status: payload.status,
+      is_verified: approved,
+      is_active: approved,
+      supervisor_id: approved ? (this.users[idx].requested_leader_id || payload.approver_id) : this.users[idx].supervisor_id,
+      approved_by_id: payload.approver_id,
+      approved_by_name: payload.approver_name,
+      approved_by_role: payload.approver_role,
+      approved_by_unit: payload.approver_unit || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+      approved_at: nowStr,
+      approval_note:
+        payload.approval_note ||
+        (approved ? 'যাচাই-বাছাই শেষে অনুমোদিত হয়েছে।' : 'তথ্য অসঙ্গতির কারণে আবেদন বাতিল করা হয়েছে।')
+    };
+    return this.users[idx];
+  }
+
   // Social Post Methods
   public getPosts(scope?: string): SocialPost[] {
     if (scope && scope !== 'ALL') {

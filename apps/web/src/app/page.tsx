@@ -149,6 +149,24 @@ function DashboardInner() {
     await handleUpdateCadreStatus(cadreId, { supervisor_id: supervisorId });
   };
 
+  const handleApproveOrRejectCadre = async (
+    cadreId: string,
+    status: 'APPROVED' | 'REJECTED',
+    note?: string
+  ) => {
+    const updated = await api.approveOrRejectCadre(cadreId, {
+      status,
+      approver_id: user.id,
+      approver_name: user.full_name,
+      approver_role: user.designation_bn || user.role,
+      approver_unit: user.unit_name_bn || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+      approval_note: note
+    });
+    if (updated) {
+      setCadres((prev) => prev.map((c) => (c.id === cadreId ? updated : c)));
+    }
+  };
+
   const handleCreateDossier = async (
     data: Omit<AdverseDossier, 'id' | 'case_number' | 'status' | 'created_at'>
   ) => {
@@ -246,8 +264,10 @@ function DashboardInner() {
             <CadreDirectory
               cadres={cadres}
               divisions={divisions}
+              currentUser={user}
               onUpdateStatus={handleUpdateCadreStatus}
               onAddCadre={handleAddCadre}
+              onApproveOrReject={handleApproveOrRejectCadre}
             />
           )}
 

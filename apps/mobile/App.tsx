@@ -104,7 +104,98 @@ export default function App() {
     );
   }
 
-  // 2. Resolve live Role Permissions controlled from Web Admin Dashboard
+  // 2. Strict Hierarchical Approval Gate (PENDING / REJECTED users cannot enter!)
+  if (currentUser.approval_status === 'PENDING' || currentUser.approval_status === 'REJECTED') {
+    const isRejected = currentUser.approval_status === 'REJECTED';
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
+        <View style={styles.maintenanceBox}>
+          <Text style={{ fontSize: 48 }}>{isRejected ? '⛔' : '⏳'}</Text>
+          <Text style={styles.maintTitle}>
+            {isRejected
+              ? 'আপনার নিবন্ধন আবেদন বাতিল করা হয়েছে'
+              : 'আপনার একাউন্ট অনুমোদনের অপেক্ষায় রয়েছে'}
+          </Text>
+          <Text style={styles.maintSub}>
+            {isRejected
+              ? `বাতিলকারী: ${currentUser.approved_by_name || 'নেতা/অ্যাডমিন'} (${currentUser.approved_by_role || ''})\nকারণ: ${currentUser.approval_note || 'তথ্য অসঙ্গতি'}`
+              : `নিরাপত্তার স্বার্থে যে কেউ রেজিস্ট্রেশন করলেই ঢুকতে পারবে না। আপনার নির্ধারিত নেতা (${currentUser.requested_leader_name || 'ইউনিয়ন/উপজেলা নেতা'}) অথবা কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন অনুমোদন (Approve) করলেই আপনি অ্যাপে প্রবেশ করতে পারবেন।`}
+          </Text>
+
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: '#0f172a',
+              borderRadius: 16,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: '#1e293b',
+              marginTop: 18,
+              gap: 4,
+            }}
+          >
+            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>
+              আবেদনকারী: {currentUser.full_name}
+            </Text>
+            <Text style={{ color: '#94a3b8', fontSize: 11 }}>
+              মোবাইল: {currentUser.phone} • পদবি: {ROLE_LABELS_BN[currentUser.role]}
+            </Text>
+            <Text style={{ color: '#34d399', fontSize: 11 }}>
+              এলাকা: {currentUser.village_name_bn ? `${currentUser.village_name_bn}, ` : ''}{currentUser.union_name_bn || currentUser.unit_name_bn}
+            </Text>
+          </View>
+
+          {!isRejected && (
+            <TouchableOpacity
+              style={[styles.maintBtn, { width: '100%', alignItems: 'center' }]}
+              onPress={async () => {
+                const latest = await mobileApi.getCadreById(currentUser.id);
+                if (latest && latest.approval_status === 'APPROVED') {
+                  setCurrentUser(latest);
+                  await saveUserSession(latest);
+                  Alert.alert(
+                    '✅ অনুমোদন সম্পন্ন হয়েছে!',
+                    `আপনাকে অনুমোদন করেছেন: ${latest.approved_by_name || 'নেতা/অ্যাডমিন'} (${latest.approved_by_role || ''})\nস্বাগতম কর্মীশক্তি ওএস-এ!`
+                  );
+                } else if (latest && latest.approval_status === 'REJECTED') {
+                  setCurrentUser(latest);
+                  await saveUserSession(latest);
+                } else {
+                  Alert.alert(
+                    'এখনও অপেক্ষমাণ',
+                    'আপনার ওপরের নেতা বা অ্যাডমিনিস্ট্রেশন অনুমোদন করলে এখানে ট্যাপ করেই ঢুকতে পারবেন।'
+                  );
+                }
+              }}
+            >
+              <Text style={styles.maintBtnText}>🔄 অনুমোদন স্ট্যাটাস রিফ্রেশ করুন</Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={{
+              marginTop: 12,
+              paddingVertical: 11,
+              paddingHorizontal: 20,
+              borderRadius: 12,
+              backgroundColor: '#1e293b',
+            }}
+            onPress={async () => {
+              await clearUserSession();
+              setCurrentUser(null);
+            }}
+          >
+            <Text style={{ color: '#fda4af', fontWeight: '800', fontSize: 12 }}>
+              অন্য একাউন্টে লগইন / লগআউট
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // 3. Resolve live Role Permissions controlled from Web Admin Dashboard
   const permissions: RolePermissions =
     appConfig.role_permissions[currentUser.role] ||
     DEFAULT_MOBILE_CONFIG.role_permissions.CADRE_VILLAGE;
@@ -207,6 +298,9 @@ export default function App() {
             permissions={permissions}
             cadres={cadres}
             onAddSubordinate={(newSub) => setCadres((prev) => [newSub, ...prev])}
+            onUpdateCadre={(updated) =>
+              setCadres((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+            }
           />
         )}
 

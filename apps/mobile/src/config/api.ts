@@ -73,7 +73,7 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
   allow_phone_otp_login: true,
   allow_self_registration: true,
   allow_anonymous_complaints: true,
-  require_admin_approval_for_new_users: false,
+  require_admin_approval_for_new_users: true,
   maintenance_mode: false,
   app_announcement_bn:
     'সকল গ্রাম ও ইউনিয়ন কর্মীদের আগামীকাল সকাল ৯টায় নিজ নিজ ভোটকেন্দ্র ক্যাম্পে উপস্থিত থাকার নির্দেশ।',
@@ -218,6 +218,12 @@ export const FALLBACK_CADRES: CadreUser[] = [
     is_active: true,
     loyalty_points: 980,
     qr_code_token: 'QR-KS-00001-CENTRAL',
+    approval_status: 'APPROVED',
+    approved_by_name: 'কেন্দ্রীয় স্থায়ী কমিটি',
+    approved_by_role: 'সর্বোচ্চ পরিষদ',
+    approved_by_unit: 'কেন্দ্রীয় কার্যালয় • ঢাকা',
+    approved_at: '২০২০-০১-১৫ ১০:০০',
+    approval_note: 'কেন্দ্রীয় হাই-কমান্ড হিসেবে অনুমোদিত',
   },
   {
     id: 'user-003',
@@ -295,6 +301,36 @@ export const FALLBACK_CADRES: CadreUser[] = [
     is_active: true,
     loyalty_points: 410,
     qr_code_token: 'QR-KS-00007-JHAUCHAR-VIL',
+    approval_status: 'APPROVED',
+    approved_by_name: 'রাশেদ চৌধুরী জীবন',
+    approved_by_role: 'ইউনিয়ন সভাপতি',
+    approved_by_unit: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+    approved_at: '২০২৪-০২-১৩ ০৪:১৫',
+    approval_note: 'সরেজমিনে যাচাইকৃত সক্রিয় গ্রাম কর্মী',
+  },
+  {
+    id: 'user-pending-01',
+    full_name: 'মো. সাইফুল ইসলাম রিয়াদ',
+    phone: '01755112233',
+    email: 'riyad.savar@gmail.com',
+    role: 'CADRE_VILLAGE',
+    designation_bn: 'গ্রাম সক্রিয় কর্মী (আবেদনকারী)',
+    unit_id: 'uni-savar-union',
+    unit_name_bn: 'ঝাউচর পূর্বপাড়া • তেঁতুলঝোড়া ইউনিয়ন',
+    division_name_bn: 'ঢাকা',
+    district_name_bn: 'ঢাকা',
+    upazila_name_bn: 'সাভার',
+    union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+    village_name_bn: 'ঝাউচর পূর্বপাড়া',
+    requested_leader_id: 'user-005',
+    requested_leader_name: 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
+    auth_provider: 'google',
+    approval_status: 'PENDING',
+    blood_group: 'O+',
+    is_verified: false,
+    is_active: false,
+    loyalty_points: 50,
+    qr_code_token: 'QR-KS-PEND-091',
   },
   {
     id: 'user-006',
@@ -393,6 +429,8 @@ export const mobileApi = {
     email: string;
     phone?: string;
     role?: UserRole;
+    requested_leader_id?: string;
+    requested_leader_name?: string;
   }): Promise<{ user: CadreUser | null; error?: string }> => {
     try {
       const res = await fetch(`${activeApiBase}/auth/social`, {
@@ -431,12 +469,14 @@ export const mobileApi = {
       upazila_name_bn: 'সাভার',
       union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
       village_name_bn: 'ঝাউচর পশ্চিমপাড়া',
-      supervisor_id: 'user-005',
+      requested_leader_id: payload.requested_leader_id || 'user-005',
+      requested_leader_name: payload.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
       auth_provider: payload.provider,
+      approval_status: 'PENDING',
       blood_group: 'O+',
-      is_verified: true,
-      is_active: true,
-      loyalty_points: 180,
+      is_verified: false,
+      is_active: false,
+      loyalty_points: 100,
       qr_code_token: `QR-KS-${digits}-${payload.provider.toUpperCase()}`,
     };
     return { user: offlineUser };
@@ -450,6 +490,8 @@ export const mobileApi = {
     upazila_name_bn: string;
     union_name_bn: string;
     village_name_bn: string;
+    requested_leader_id?: string;
+    requested_leader_name?: string;
   }): Promise<CadreUser> => {
     try {
       const res = await fetch(`${activeApiBase}/auth/register`, {
@@ -482,14 +524,56 @@ export const mobileApi = {
       upazila_name_bn: data.upazila_name_bn,
       union_name_bn: data.union_name_bn,
       village_name_bn: data.village_name_bn,
-      supervisor_id: 'user-005',
+      requested_leader_id: data.requested_leader_id || 'user-005',
+      requested_leader_name: data.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
       auth_provider: 'phone',
+      approval_status: 'PENDING',
       blood_group: 'O+',
-      is_verified: true,
-      is_active: true,
-      loyalty_points: 150,
+      is_verified: false,
+      is_active: false,
+      loyalty_points: 100,
       qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
     };
+  },
+
+  getCadreById: async (id: string): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/cadres/${id}`);
+      if (res.ok) {
+        const json = await res.json();
+        return json.data || null;
+      }
+    } catch {
+      // offline
+    }
+    return null;
+  },
+
+  approveOrRejectCadre: async (
+    cadreId: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED';
+      approver_id: string;
+      approver_name: string;
+      approver_role: string;
+      approver_unit?: string;
+      approval_note?: string;
+    }
+  ): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/cadres/${cadreId}/approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data || null;
+      }
+    } catch {
+      // fallback offline
+    }
+    return null;
   },
 
   getMessages: async (): Promise<TeamMessage[]> => {

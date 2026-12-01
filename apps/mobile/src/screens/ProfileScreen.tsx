@@ -83,6 +83,28 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </View>
       </View>
 
+      {/* Approval & Verification Audit Trail Card */}
+      <View style={[styles.card, { borderColor: '#10b98144' }]}>
+        <Text style={styles.cardTitle}>✅ অনুমোদন ও ভেরিফিকেশন বিবরণ (Audit Trail)</Text>
+        <Text style={styles.cardSub}>কে এবং কখন এই আইডিটি অনুমোদন করেছেন তার বিস্তারিত রেকর্ড</Text>
+        <View style={{ marginTop: 10, gap: 4 }}>
+          <Text style={styles.permLabel}>
+            অনুমোদনকারী নেতা/অ্যাডমিন: <Text style={{ color: '#34d399', fontWeight: '900' }}>{currentUser.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'}</Text>
+          </Text>
+          <Text style={styles.permLabel}>
+            পদবি ও ইউনিট: <Text style={{ color: '#e2e8f0' }}>{currentUser.approved_by_role || 'হাই-কমান্ড'} • {currentUser.approved_by_unit || 'কেন্দ্রীয় কার্যালয়'}</Text>
+          </Text>
+          <Text style={styles.permLabel}>
+            অনুমোদনের তারিখ: <Text style={{ color: '#38bdf8' }}>{currentUser.approved_at || currentUser.joined_at || 'যাচাইকৃত'}</Text>
+          </Text>
+          {Boolean(currentUser.approval_note) && (
+            <Text style={[styles.permLabel, { color: '#fde68a', marginTop: 2 }]}>
+              নোট: &ldquo;{currentUser.approval_note}&rdquo;
+            </Text>
+          )}
+        </View>
+      </View>
+
       {/* Live Role Permissions Controlled From Web Admin Dashboard */}
       <View style={styles.card}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>

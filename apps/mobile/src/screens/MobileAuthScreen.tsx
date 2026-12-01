@@ -11,7 +11,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, UserRole } from '@kormi/shared-types';
-import { FALLBACK_CADRES, mobileApi, ROLE_LABELS_BN } from '../config/api';
+import { FALLBACK_CADRES, getApiBase, mobileApi, ROLE_LABELS_BN, setApiBase } from '../config/api';
+
+const APPROVING_LEADERS = [
+  { id: 'user-005', name: 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)' },
+  { id: 'user-004', name: 'মাহমুদুল হক শাকিল (উপজেলা সাধারণ সম্পাদক)' },
+  { id: 'user-003', name: 'তানভীর হাসান সৈকত (জেলা সভাপতি)' },
+  { id: 'user-001', name: 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন (হাই-কমান্ড)' },
+];
 
 interface MobileAuthScreenProps {
   appConfig: MobileAppConfig;
@@ -44,6 +51,9 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [regUpazila, setRegUpazila] = useState('সাভার');
   const [regUnion, setRegUnion] = useState('তেঁতুলঝোড়া ইউনিয়ন');
   const [regVillage, setRegVillage] = useState('');
+  const [selectedLeaderId, setSelectedLeaderId] = useState('user-005');
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(getApiBase());
 
   const handleSendOtp = () => {
     const clean = phone.trim();
@@ -97,11 +107,14 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     if (!socialModalProvider || !socialName.trim()) return;
     setLoading(true);
     try {
+      const leaderObj = APPROVING_LEADERS.find((l) => l.id === selectedLeaderId) || APPROVING_LEADERS[0];
       const { user, error } = await mobileApi.socialLogin({
         provider: socialModalProvider,
         full_name: socialName.trim(),
         email: socialEmail.trim() || `user@${socialModalProvider}.com`,
         role: socialRole,
+        requested_leader_id: leaderObj.id,
+        requested_leader_name: leaderObj.name,
       });
       if (error || !user) {
         Alert.alert('লগইন ব্যর্থ', error || 'সোশ্যাল লগইন সম্পন্ন করা যায়নি।');
@@ -125,6 +138,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     }
     setLoading(true);
     try {
+      const leaderObj = APPROVING_LEADERS.find((l) => l.id === selectedLeaderId) || APPROVING_LEADERS[0];
       const created = await mobileApi.registerCadre({
         full_name: regName.trim(),
         phone: regPhone.trim(),
@@ -133,6 +147,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         upazila_name_bn: regUpazila.trim() || 'সাভার',
         union_name_bn: regUnion.trim(),
         village_name_bn: regVillage.trim() || 'পূর্বপাড়া',
+        requested_leader_id: leaderObj.id,
+        requested_leader_name: leaderObj.name,
       });
       onAuthenticated(created);
     } finally {
@@ -387,6 +403,26 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             </View>
           </View>
 
+          <Text style={styles.inputLabel}>কোন নেতার অধীনে যুক্ত হবেন? (অনুমোদনকারী নেতা) *</Text>
+          <View style={styles.rolePillRow}>
+            {APPROVING_LEADERS.map((ldr) => (
+              <TouchableOpacity
+                key={ldr.id}
+                style={[styles.rolePill, selectedLeaderId === ldr.id && styles.rolePillActive]}
+                onPress={() => setSelectedLeaderId(ldr.id)}
+              >
+                <Text
+                  style={[
+                    styles.rolePillText,
+                    selectedLeaderId === ldr.id && styles.rolePillTextActive,
+                  ]}
+                >
+                  {ldr.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <TouchableOpacity
             style={[styles.primaryBtn, { marginTop: 16 }]}
             onPress={handleRegisterSubmit}
@@ -395,11 +431,43 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.primaryBtnText}>নিবন্ধন সম্পন্ন করে প্রবেশ করুন ✓</Text>
+              <Text style={styles.primaryBtnText}>নিবন্ধন আবেদন জমা দিন (অনুমোদন সাপেক্ষে) ✓</Text>
             )}
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Server URL Toggle for APK Physical Device Testing */}
+      <View style={{ marginTop: 14, alignItems: 'center' }}>
+        <TouchableOpacity onPress={() => setShowServerConfig(!showServerConfig)}>
+          <Text style={{ color: '#64748b', fontSize: 11, fontWeight: '700' }}>
+            ⚙️ সার্ভার URL সেটিংস ({showServerConfig ? 'লুকান' : 'পরিবর্তন করুন'})
+          </Text>
+        </TouchableOpacity>
+        {showServerConfig && (
+          <View style={[styles.card, { width: '100%', marginTop: 8 }]}>
+            <Text style={styles.inputLabel}>কেন্দ্রীয় API সার্ভার লিংক (Wi-Fi বা লাইভ HTTPS)</Text>
+            <View style={styles.phoneRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={serverUrlInput}
+                onChangeText={setServerUrlInput}
+                placeholder="http://192.168.0.100:4000/api"
+                placeholderTextColor="#64748b"
+              />
+              <TouchableOpacity
+                style={styles.otpSendBtn}
+                onPress={() => {
+                  setApiBase(serverUrlInput);
+                  Alert.alert('সার্ভার সেভ হয়েছে', `বর্তমান সার্ভার: ${getApiBase()}`);
+                }}
+              >
+                <Text style={styles.otpSendBtnText}>সেভ</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </View>
 
       {/* SOCIAL OAUTH ACCOUNT PICKER MODAL */}
       <Modal

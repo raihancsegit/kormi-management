@@ -26,19 +26,25 @@ import { CadreUser, GeoUnit, UserRole } from '@kormi/shared-types';
 interface CadreDirectoryProps {
   cadres: CadreUser[];
   divisions: GeoUnit[];
+  currentUser?: CadreUser;
   onUpdateStatus: (id: string, updates: Partial<CadreUser>) => void;
   onAddCadre?: (newCadre: Omit<CadreUser, 'id' | 'qr_code_token' | 'joined_at'>) => void;
+  onApproveOrReject?: (cadreId: string, status: 'APPROVED' | 'REJECTED', note?: string) => Promise<void> | void;
 }
 
 export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   cadres,
   divisions,
+  currentUser,
   onUpdateStatus,
   onAddCadre,
+  onApproveOrReject,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
+  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [approvalNoteDraft, setApprovalNoteDraft] = useState('কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন কর্তৃক পরিচয় যাচাই ও অনুমোদিত।');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
   const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
   const [showNewCadreModal, setShowNewCadreModal] = useState(false);
@@ -54,8 +60,12 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newUnit, setNewUnit] = useState('মিরপুর ওয়ার্ড ইউনিট');
   const [newBloodGroup, setNewBloodGroup] = useState('O+');
 
+  const pendingCadres = cadres.filter((c) => c.approval_status === 'PENDING');
+
   // Filtered List
   const filteredCadres = cadres.filter((c) => {
+    const appStatus = c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING');
+    if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) return false;
     if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
     if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
     if (searchQuery) {
@@ -64,10 +74,23 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       const matchPhone = c.phone.includes(q);
       const matchNid = c.nid_number ? c.nid_number.includes(q) : false;
       const matchUnit = c.unit_name_bn ? c.unit_name_bn.toLowerCase().includes(q) : false;
-      return matchName || matchPhone || matchNid || matchUnit;
+      const matchApprover = c.approved_by_name ? c.approved_by_name.toLowerCase().includes(q) : false;
+      return matchName || matchPhone || matchNid || matchUnit || matchApprover;
     }
     return true;
   });
+
+  const handleApprovalAction = async (cadre: CadreUser, status: 'APPROVED' | 'REJECTED') => {
+    if (onApproveOrReject) {
+      await onApproveOrReject(cadre.id, status, approvalNoteDraft);
+    }
+    setActionSuccessMsg(
+      status === 'APPROVED'
+        ? `${cadre.full_name}-কে সফলভাবে অনুমোদন (Approve) করা হয়েছে! অনুমোদনকারী: ${currentUser?.full_name || 'অ্যাডমিনিস্ট্রেশন'}।`
+        : `${cadre.full_name}-এর নিবন্ধন আবেদন বাতিল করা হয়েছে।`
+    );
+    setTimeout(() => setActionSuccessMsg(null), 5000);
+  };
 
   const handleExportCsv = () => {
     const headers = [
@@ -82,7 +105,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       'বিভাগ',
       'লয়ালটি পয়েন্ট',
       'স্মার্ট কিউআর টোকেন',
-      'ভেরিফাইড',
+      'অনুমোদন স্ট্যাটাস',
+      'অনুমোদনকারী (কে অ্যাপ্রুভ করেছে)',
+      'অনুমোদনকারীর পদবী',
+      'অনুমোদনের তারিখ',
       'যোগদানের তারিখ'
     ];
 
@@ -98,7 +124,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       `"${c.division_name_bn || ''}"`,
       c.loyalty_points,
       `"${c.qr_code_token || ''}"`,
-      c.is_verified ? 'হ্যাঁ' : 'না',
+      `"${c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING')}"`,
+      `"${c.approved_by_name || 'অপেক্ষমাণ'}"`,
+      `"${c.approved_by_role || ''}"`,
+      `"${c.approved_at || ''}"`,
       `"${c.joined_at || ''}"`
     ]);
 
@@ -195,6 +224,68 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         </div>
       )}
 
+      {/* PENDING CADRE APPROVALS PANEL (Strict Hierarchical Verification) */}
+      {pendingCadres.length > 0 && (
+        <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-950/35 via-obsidian-900 to-obsidian-900 border border-amber-500/40 space-y-4 shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-amber-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-400 animate-pulse" />
+                <span>⏳ নতুন কর্মী অনুমোদন অপেক্ষমাণ ({pendingCadres.length} জন আবেদনকারী)</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                অনুমোদন ছাড়া এরা মোবাইল অ্যাপে প্রবেশ করতে পারবে না। অ্যাপ্রুভ করলে আপনার নাম, পদবি ও সময় স্থায়ী অডিট রেকর্ডে সংরক্ষিত হবে।
+              </p>
+            </div>
+            <input
+              type="text"
+              value={approvalNoteDraft}
+              onChange={(e) => setApprovalNoteDraft(e.target.value)}
+              placeholder="অনুমোদন / যাচাই নোট লিখুন..."
+              className="md:w-80 px-3.5 py-2 rounded-xl bg-obsidian-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {pendingCadres.map((p) => (
+              <div
+                key={p.id}
+                className="p-3.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              >
+                <div className="space-y-0.5">
+                  <div className="font-black text-white flex items-center gap-2">
+                    <span>{p.full_name}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono">
+                      {p.auth_provider || 'phone'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 font-mono">
+                    📱 {p.phone} • {p.unit_name_bn}
+                  </div>
+                  <div className="text-[11px] text-amber-300">
+                    অনুরোধকৃত নেতা: <strong>{p.requested_leader_name || 'স্থানীয় নেতৃত্ব'}</strong>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleApprovalAction(p, 'APPROVED')}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md"
+                  >
+                    ✓ অ্যাপ্রুভ করুন
+                  </button>
+                  <button
+                    onClick={() => handleApprovalAction(p, 'REJECTED')}
+                    className="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/30 text-rose-300 font-bold text-xs"
+                  >
+                    ✕ বাতিল
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Filter, Search and Action Buttons Bar */}
       <div className="glass-card p-5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
         {/* Search Input */}
@@ -211,6 +302,18 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          {/* Approval Status Filter */}
+          <select
+            value={approvalFilter}
+            onChange={(e) => setApprovalFilter(e.target.value as any)}
+            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500"
+          >
+            <option value="ALL">সব স্ট্যাটাস ({cadres.length})</option>
+            <option value="PENDING">⏳ অনুমোদন অপেক্ষমাণ ({pendingCadres.length})</option>
+            <option value="APPROVED">✓ অনুমোদিত</option>
+            <option value="REJECTED">✕ বাতিলকৃত</option>
+          </select>
+
           {/* Division Filter */}
           <select
             value={selectedDivision}
@@ -279,6 +382,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 <th className="py-3.5 px-4">কর্মীর বিবরণ ও ছবি</th>
                 <th className="py-3.5 px-4">পদবী ও স্তর</th>
                 <th className="py-3.5 px-4">এলাকা ও ইউনিট</th>
+                <th className="py-3.5 px-4">অনুমোদনকারী (Audit Trail)</th>
                 <th className="py-3.5 px-4">পয়েন্ট ও স্ট্যাটাস</th>
                 <th className="py-3.5 px-4 text-right">স্মার্ট অ্যাকশন</th>
               </tr>
@@ -337,6 +441,36 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                     <div className="text-[10px] text-slate-500 mt-0.5">
                       বিভাগ: {cadre.division_name_bn || 'ঢাকা'}
                     </div>
+                  </td>
+
+                  {/* Approval Audit Trail Column */}
+                  <td className="py-3.5 px-4">
+                    {cadre.approval_status === 'PENDING' ? (
+                      <div>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">
+                          ⏳ অনুমোদন অপেক্ষমাণ
+                        </span>
+                        <div className="text-[10px] text-slate-400 mt-1">
+                          প্রার্থী নেতা: {cadre.requested_leader_name || 'নির্ধারিত'}
+                        </div>
+                      </div>
+                    ) : cadre.approval_status === 'REJECTED' ? (
+                      <div>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold">
+                          ✕ বাতিল — {cadre.approved_by_name}
+                        </span>
+                        <div className="text-[10px] text-slate-500 mt-0.5">{cadre.approved_at}</div>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="text-xs font-bold text-emerald-300">
+                          ✓ {cadre.approved_by_name || 'কেন্দ্রীয় অ্যাডমিন'}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {cadre.approved_by_role || 'হাই-কমান্ড'} • {cadre.approved_at || cadre.joined_at}
+                        </div>
+                      </div>
+                    )}
                   </td>
 
                   {/* Loyalty Points & Status */}
@@ -475,6 +609,30 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   <QrCode className="w-10 h-10 text-slate-950" />
                 </div>
               </div>
+            </div>
+
+            {/* Approval Audit Trail Detail Box inside Modal */}
+            <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-emerald-500/25 text-xs space-y-1">
+              <div className="text-[11px] font-black text-emerald-400">
+                ✅ অনুমোদন ও ভেরিফিকেশন বিবরণ (কে অ্যাপ্রুভ করেছে)
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-500">অনুমোদনকারী:</span>
+                <strong className="text-white">{activeCadreForModal.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'}</strong>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-500">পদবি ও ইউনিট:</span>
+                <span>{activeCadreForModal.approved_by_role || 'হাই-কমান্ড'} ({activeCadreForModal.approved_by_unit || 'ঢাকা'})</span>
+              </div>
+              <div className="flex justify-between text-slate-300">
+                <span className="text-slate-500">তারিখ ও সময়:</span>
+                <span className="font-mono text-cyan-400">{activeCadreForModal.approved_at || activeCadreForModal.joined_at}</span>
+              </div>
+              {activeCadreForModal.approval_note && (
+                <div className="text-[11px] text-amber-300 pt-1 border-t border-slate-800">
+                  নোট: &ldquo;{activeCadreForModal.approval_note}&rdquo;
+                </div>
+              )}
             </div>
 
             {/* Actions Inside Modal */}

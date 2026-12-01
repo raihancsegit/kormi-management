@@ -1,0 +1,5 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "cd ../.. && npm run build --workspace=@kormi/shared-types && npm run build --workspace=@kormi/database && npm run build --workspace=@kormi/web",
+  "installCommand": "cd ../.. && npm install --legacy-peer-deps"
+}

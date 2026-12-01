@@ -18,6 +18,7 @@ interface TeamCommsScreenProps {
   permissions: RolePermissions;
   cadres: CadreUser[];
   onAddSubordinate: (cadre: CadreUser) => void;
+  onUpdateCadre?: (cadre: CadreUser) => void;
 }
 
 export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
@@ -25,6 +26,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   permissions,
   cadres,
   onAddSubordinate,
+  onUpdateCadre,
 }) => {
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<'GROUP_ALL' | CadreUser>('GROUP_ALL');
@@ -46,6 +48,46 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const [subPhone, setSubPhone] = useState('');
   const [subUnion, setSubUnion] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন');
   const [subVillage, setSubVillage] = useState('');
+
+  // Leader Pending Approvals Modal
+  const [showApprovalModal, setShowApprovalModal] = useState(false);
+  const [approvalNoteInput, setApprovalNoteInput] = useState('সরেজমিনে পরিচয় যাচাই করে অনুমোদন দেওয়া হলো।');
+
+  const pendingApplicants = cadres.filter(
+    (c) =>
+      c.approval_status === 'PENDING' &&
+      (c.requested_leader_id === currentUser.id ||
+        (ROLE_RANK[currentUser.role] ?? 1) >= 4)
+  );
+
+  const handleLeaderDecision = async (applicant: CadreUser, status: 'APPROVED' | 'REJECTED') => {
+    const apiUpdated = await mobileApi.approveOrRejectCadre(applicant.id, {
+      status,
+      approver_id: currentUser.id,
+      approver_name: currentUser.full_name,
+      approver_role: currentUser.designation_bn || currentUser.role,
+      approver_unit: currentUser.unit_name_bn || 'নেতৃত্ব ইউনিট',
+      approval_note: approvalNoteInput.trim(),
+    });
+    const finalCadre: CadreUser = apiUpdated || {
+      ...applicant,
+      approval_status: status,
+      is_verified: status === 'APPROVED',
+      is_active: status === 'APPROVED',
+      supervisor_id: status === 'APPROVED' ? currentUser.id : applicant.supervisor_id,
+      approved_by_id: currentUser.id,
+      approved_by_name: currentUser.full_name,
+      approved_by_role: currentUser.designation_bn || currentUser.role,
+      approved_by_unit: currentUser.unit_name_bn || 'নেতৃত্ব ইউনিট',
+      approved_at: 'এইমাত্র',
+      approval_note: approvalNoteInput.trim(),
+    };
+    if (onUpdateCadre) onUpdateCadre(finalCadre);
+    Alert.alert(
+      status === 'APPROVED' ? '✅ কর্মী অনুমোদিত!' : '❌ আবেদন বাতিল',
+      `${applicant.full_name}-কে ${status === 'APPROVED' ? 'আপনার অধীনস্থ টিমে অনুমোদন করা হয়েছে' : 'বাতিল করা হয়েছে'}। অনুমোদনকারীর নাম (${currentUser.full_name}) অডিট লগে সেভ হয়েছে।`
+    );
+  };
 
   const myRank = ROLE_RANK[currentUser.role] ?? 1;
   const teamMembers = cadres.filter((c) => {
@@ -220,6 +262,30 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
         </View>
       </View>
 
+      {/* Leader Pending Approvals Banner */}
+      {permissions.can_view_subordinates && pendingApplicants.length > 0 && (
+        <TouchableOpacity
+          style={{
+            backgroundColor: '#451a03',
+            borderBottomWidth: 1,
+            borderBottomColor: '#f59e0b55',
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+          onPress={() => setShowApprovalModal(true)}
+        >
+          <Text style={{ color: '#fde68a', fontSize: 11, fontWeight: '900' }}>
+            ⏳ আপনার অনুমোদনের অপেক্ষায় {pendingApplicants.length} জন নতুন কর্মী আবেদন
+          </Text>
+          <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>
+            যাচাই করুন →
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {/* Horizontal Contact & Broadcast Selector */}
       <ScrollView
         horizontal
@@ -381,6 +447,78 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 <Text style={styles.hangupText}>কল কাটুন</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* LEADER PENDING APPROVALS MODAL */}
+      <Modal visible={showApprovalModal} transparent animationType="slide">
+        <View style={styles.callOverlay}>
+          <View style={[styles.callBox, { maxHeight: '85%' }]}>
+            <Text style={[styles.callName, { fontSize: 15, marginBottom: 4 }]}>
+              ⏳ নতুন কর্মী অনুমোদন তালিকা ({pendingApplicants.length})
+            </Text>
+            <Text style={{ color: '#94a3b8', fontSize: 11, textAlign: 'center', marginBottom: 10 }}>
+              আপনি অ্যাপ্রুভ করলে আপনার নাম ও পদবি অনুমোদনকারী হিসেবে স্থায়ীভাবে রেকর্ড থাকবে
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              value={approvalNoteInput}
+              onChangeText={setApprovalNoteInput}
+              placeholder="যাচাই নোট (যেমন: পরিচিত ও সক্রিয় কর্মী)"
+              placeholderTextColor="#64748b"
+            />
+            <ScrollView style={{ maxHeight: 280 }}>
+              {pendingApplicants.length === 0 ? (
+                <Text style={{ color: '#94a3b8', textAlign: 'center', padding: 20, fontSize: 12 }}>
+                  কোনো পেন্ডিং আবেদন বাকি নেই ✓
+                </Text>
+              ) : (
+                pendingApplicants.map((app) => (
+                  <View
+                    key={app.id}
+                    style={{
+                      backgroundColor: '#080d1a',
+                      borderRadius: 14,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: '#1e293b',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>
+                      {app.full_name}
+                    </Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>
+                      📱 {app.phone} • মাধ্যম: {app.auth_provider || 'phone'}
+                    </Text>
+                    <Text style={{ color: '#38bdf8', fontSize: 11, marginTop: 2 }}>
+                      📍 {app.village_name_bn ? `${app.village_name_bn}, ` : ''}{app.union_name_bn || app.unit_name_bn}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <TouchableOpacity
+                        style={[styles.sendBtn, { flex: 1, paddingVertical: 8 }]}
+                        onPress={() => handleLeaderDecision(app, 'APPROVED')}
+                      >
+                        <Text style={styles.sendBtnText}>✓ অ্যাপ্রুভ করুন</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.hangupBtn, { flex: 1, paddingVertical: 8 }]}
+                        onPress={() => handleLeaderDecision(app, 'REJECTED')}
+                      >
+                        <Text style={styles.hangupText}>✕ বাতিল</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+            <TouchableOpacity
+              style={[styles.ctrlBtn, { marginTop: 10 }]}
+              onPress={() => setShowApprovalModal(false)}
+            >
+              <Text style={styles.ctrlBtnText}>বন্ধ করুন</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

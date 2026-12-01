@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: kormishakti-api
+    env: node
+    plan: free
+    buildCommand: npm install --legacy-peer-deps && npm run build --workspace=@kormi/shared-types && npm run build --workspace=@kormi/database && npm run build --workspace=@kormi/backend
+    startCommand: node apps/backend/dist/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000

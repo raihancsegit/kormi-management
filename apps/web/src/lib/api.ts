@@ -95,6 +95,35 @@ export const api = {
     return updated || (dbStore.getUserById(id) as CadreUser);
   },
 
+  approveOrRejectCadre: async (
+    id: string,
+    payload: {
+      status: 'APPROVED' | 'REJECTED';
+      approver_id: string;
+      approver_name: string;
+      approver_role: string;
+      approver_unit?: string;
+      approval_note?: string;
+    }
+  ): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/cadres/${id}/approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        dbStore.approveOrRejectUser(id, payload);
+        return json.data;
+      }
+    } catch {
+      // fallback
+    }
+    return dbStore.approveOrRejectUser(id, payload);
+  },
+
   // 4. Dossiers
   getDossiers: (status?: string): Promise<AdverseDossier[]> => {
     const query = status && status !== 'ALL' ? `?status=${status}` : '';

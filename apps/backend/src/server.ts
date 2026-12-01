@@ -136,6 +136,28 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: cadre });
     }
 
+    // 8A. Cadre Approval / Rejection by Leader or Administration (with Full Audit Trail)
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/approval') && (method === 'POST' || method === 'PATCH')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.approveOrRejectUser(id, {
+        status: body.status === 'REJECTED' ? 'REJECTED' : 'APPROVED',
+        approver_id: body.approver_id || 'user-001',
+        approver_name: body.approver_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+        approver_role: body.approver_role || 'অ্যাডমিনিস্ট্রেশন',
+        approver_unit: body.approver_unit || 'কেন্দ্রীয় হাই-কমান্ড',
+        approval_note: body.approval_note
+      });
+      if (!updated) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        message: updated.approval_status === 'APPROVED' ? 'কর্মী সফলভাবে অনুমোদিত হয়েছে।' : 'আবেদন বাতিল করা হয়েছে।',
+        data: updated
+      });
+    }
+
     // 8. Cadre Status Update / Expel / Promote
     if (pathname.startsWith('/api/cadres/') && (method === 'PATCH' || method === 'PUT')) {
       const id = pathname.replace('/api/cadres/', '');
@@ -335,6 +357,8 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const config = dbStore.getAppConfig();
+      const needsApproval = Boolean(config.require_admin_approval_for_new_users);
       const randomDigits = Math.floor(10000 + Math.random() * 90000);
       const newCadre = {
         id: `user-${Date.now()}`,
@@ -343,16 +367,25 @@ const server = http.createServer(async (req, res) => {
         email: body.email?.trim(),
         nid_number: body.nid_number.trim(),
         blood_group: body.blood_group || 'O+',
-        role: body.role || 'CADRE_FIELD',
+        role: body.role || 'CADRE_VILLAGE',
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
         unit_id: body.unit_id || 'unit-general',
         unit_name_bn: body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} সাংগঠনিক সেল`,
         division_name_bn: body.division_name_bn || 'ঢাকা',
         district_name_bn: body.district_name_bn || 'ঢাকা',
+        upazila_name_bn: body.upazila_name_bn || 'সাভার',
+        union_name_bn: body.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
+        village_name_bn: body.village_name_bn || 'পূর্বপাড়া',
+        requested_leader_id: body.requested_leader_id || 'user-005',
+        requested_leader_name: body.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
+        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || 'user-005'),
+        auth_provider: 'phone',
+        approval_status: needsApproval ? 'PENDING' : 'APPROVED',
+        approved_by_name: needsApproval ? undefined : 'অটো-অনুমোদিত',
         avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
-        is_verified: true,
-        is_active: true,
-        loyalty_points: 200,
+        is_verified: !needsApproval,
+        is_active: !needsApproval,
+        loyalty_points: 100,
         qr_code_token: `QR-KS-${randomDigits}-REG`,
         joined_at: new Date().toISOString().split('T')[0]
       };
@@ -475,6 +508,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const needsApproval = Boolean(config.require_admin_approval_for_new_users);
       const randomDigits = Math.floor(10000 + Math.random() * 90000);
       const newSocialCadre: any = {
         id: `user-${provider}-${Date.now()}`,
@@ -492,12 +526,15 @@ const server = http.createServer(async (req, res) => {
         upazila_name_bn: body.upazila_name_bn || 'সাভার',
         union_name_bn: body.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন',
         village_name_bn: body.village_name_bn || 'পূর্বপাড়া',
-        supervisor_id: 'user-005',
+        requested_leader_id: body.requested_leader_id || 'user-005',
+        requested_leader_name: body.requested_leader_name || 'রাশেদ চৌধুরী জীবন (ইউনিয়ন সভাপতি)',
+        supervisor_id: needsApproval ? undefined : (body.requested_leader_id || 'user-005'),
         auth_provider: provider,
+        approval_status: needsApproval ? 'PENDING' : 'APPROVED',
         avatar_url: body.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
-        is_verified: !config.require_admin_approval_for_new_users,
-        is_active: true,
-        loyalty_points: 150,
+        is_verified: !needsApproval,
+        is_active: !needsApproval,
+        loyalty_points: 100,
         qr_code_token: `QR-KS-${randomDigits}-${provider.toUpperCase()}`,
         joined_at: new Date().toISOString().split('T')[0]
       };

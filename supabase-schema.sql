@@ -357,4 +357,15 @@ CREATE TABLE IF NOT EXISTS public.voter_surveys (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Approval Audit Trail Columns on cadre_users
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approval_status TEXT DEFAULT 'APPROVED';
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS requested_leader_id TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS requested_leader_name TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_by_id TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_by_name TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_by_role TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_by_unit TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_at TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approval_note TEXT;
+
 -- Master Schema Complete
