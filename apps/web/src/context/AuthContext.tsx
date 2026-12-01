@@ -118,14 +118,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanId = identifier.trim();
 
     try {
-      // 1. Try Supabase if configured
+      // 1. Try Supabase if configured (sanitize identifier to prevent PostgREST filter injection!)
       const supabase = getSupabaseClient();
       if (supabase) {
         try {
+          const safeFilterVal = cleanId.replace(/[,()*%'"\\]/g, '');
           const { data, error } = await supabase
             .from('cadre_users')
             .select('*')
-            .or(`phone.eq.${cleanId},email.eq.${cleanId},nid_number.eq.${cleanId}`)
+            .or(`phone.eq.${safeFilterVal},email.eq.${safeFilterVal},nid_number.eq.${safeFilterVal}`)
             .limit(1);
 
           if (!error && data && data.length > 0) {

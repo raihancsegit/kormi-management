@@ -4,20 +4,54 @@ import {
   MobileAppConfig,
   PartyEventItem,
   PartyFundTransaction,
+  PointActionType,
+  PointActivityEntry,
   PosterTemplate,
   RolePermissions,
   TeamMessage,
   UserRole,
   VoterSurveyEntry,
 } from '../types';
-import { enqueueOfflineRequest, loadCustomApiBase, saveCustomApiBase } from '../utils/offlineQueue';
+import {
+  enqueueOfflineRequest,
+  loadAuthToken,
+  loadCustomApiBase,
+  saveAuthToken,
+  saveCustomApiBase,
+} from '../utils/offlineQueue';
 
 let activeApiBase = 'https://kormishakti-api-raihan.loca.lt/api';
+let activeAuthToken: string | null = null;
+
+function getHeaders(extra?: Record<string, string>): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+    ...(activeAuthToken ? { Authorization: `Bearer ${activeAuthToken}` } : {}),
+    ...(extra || {}),
+  };
+}
 
 const API_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
   'bypass-tunnel-reminder': 'true',
 };
+
+export function setAuthToken(token: string | null): void {
+  activeAuthToken = token;
+  saveAuthToken(token);
+}
+
+export async function initSavedApiBase(): Promise<string> {
+  const [saved, savedToken] = await Promise.all([loadCustomApiBase(), loadAuthToken()]);
+  if (saved && saved.startsWith('http')) {
+    activeApiBase = saved;
+  }
+  if (savedToken) {
+    activeAuthToken = savedToken;
+  }
+  return activeApiBase;
+}
 
 export function getApiBase(): string {
   return activeApiBase;
@@ -29,14 +63,6 @@ export function setApiBase(url: string): void {
     activeApiBase = cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
     saveCustomApiBase(activeApiBase);
   }
-}
-
-export async function initSavedApiBase(): Promise<string> {
-  const saved = await loadCustomApiBase();
-  if (saved && saved.startsWith('http')) {
-    activeApiBase = saved;
-  }
-  return activeApiBase;
 }
 
 // Bulletproof Bengali geo normalizer (handles NFC/NFD ড়/ড়, ঢ়/ঢ়, য়/য় & unit suffixes)
@@ -512,6 +538,7 @@ export const mobileApi = {
       clearTimeout(t);
       if (res.ok) {
         const json = await res.json();
+        if (json.data?.token) setAuthToken(json.data.token);
         if (json.data?.user) return json.data.user;
       }
       // Server was reachable and explicitly rejected unregistered user -> DO NOT auto-approve!
@@ -574,6 +601,7 @@ export const mobileApi = {
       if (!res.ok) {
         return { user: null, syncedToServer: true, error: json.error || 'সোশ্যাল লগইন ব্যর্থ হয়েছে।' };
       }
+      if (json.data?.token) setAuthToken(json.data.token);
       if (json.data?.user) {
         return { user: json.data.user, syncedToServer: true };
       }
@@ -657,6 +685,7 @@ export const mobileApi = {
       clearTimeout(t);
       if (res.ok) {
         const json = await res.json();
+        if (json.data?.token) setAuthToken(json.data.token);
         if (json.data?.user) return { user: json.data.user, syncedToServer: true };
       }
     } catch {
@@ -1010,5 +1039,99 @@ export const mobileApi = {
       labelBn: `জনমত জরিপ: ${payload.village_bn}`,
     });
     return { synced: false };
+  },
+
+  // Self-Service User Profile & Photo Update (Syncs live to Web Admin Dashboard!)
+  updateMyProfile: async (
+    cadreId: string,
+    payload: {
+      full_name?: string;
+      phone?: string;
+      email?: string;
+      nid_number?: string;
+      blood_group?: string;
+      designation_bn?: string;
+      bio_bn?: string;
+      avatar_url?: string;
+      division_name_bn?: string;
+      district_name_bn?: string;
+      upazila_name_bn?: string;
+      union_name_bn?: string;
+      village_name_bn?: string;
+    }
+  ): Promise<{ user: CadreUser | null; synced: boolean; error?: string }> => {
+    try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(`${activeApiBase}/cadres/${cadreId}/profile`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      clearTimeout(t);
+      const json = await res.json();
+      if (!res.ok) {
+        return { user: null, synced: true, error: json.error || 'প্রোফাইল আপডেট করা যায়নি।' };
+      }
+      return { user: json.data || null, synced: true };
+    } catch {
+      await enqueueOfflineRequest({
+        endpoint: `/cadres/${cadreId}/profile`,
+        method: 'PUT',
+        body: payload,
+        labelBn: `প্রোফাইল আপডেট: ${payload.full_name || 'তথ্য পরিবর্তন'}`,
+      });
+      return { user: null, synced: false };
+    }
+  },
+
+  // Paginated Party Work Contribution & Points Ledger (Zero N+1!)
+  getPointActivities: async (
+    cadreId: string,
+    page = 1,
+    limit = 5
+  ): Promise<{ items: PointActivityEntry[]; total: number; page: number; totalPages: number }> => {
+    try {
+      const res = await fetch(
+        `${activeApiBase}/points?cadreId=${encodeURIComponent(cadreId)}&page=${page}&limit=${limit}`,
+        { headers: getHeaders() }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          total: json.meta?.total ?? (Array.isArray(json.data) ? json.data.length : 0),
+          page: json.meta?.page ?? page,
+          totalPages: json.meta?.totalPages ?? 1,
+        };
+      }
+    } catch {
+      // offline fallback
+    }
+    return { items: [], total: 0, page: 1, totalPages: 1 };
+  },
+
+  awardActionPoints: async (payload: {
+    cadre_id: string;
+    cadre_name: string;
+    action_type: PointActionType;
+    points?: number;
+    description_bn: string;
+  }): Promise<{ entry: PointActivityEntry | null; user?: CadreUser | null }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/points/award`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { entry: json.data?.entry || null, user: json.data?.user || null };
+      }
+    } catch {
+      // ignore offline
+    }
+    return { entry: null, user: null };
   },
 };

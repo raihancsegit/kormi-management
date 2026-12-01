@@ -4,6 +4,24 @@ import { CadreUser } from '../types';
 const SESSION_KEY = 'kormi_mobile_user_session_v1';
 const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';
 const API_BASE_KEY = 'kormi_mobile_api_base_v1';
+const AUTH_TOKEN_KEY = 'kormi_mobile_auth_token_v1';
+
+export async function saveAuthToken(token: string | null): Promise<void> {
+  try {
+    if (token) await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
+    else await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadAuthToken(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export async function saveCustomApiBase(url: string): Promise<void> {
   try {

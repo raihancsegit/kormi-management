@@ -15,19 +15,47 @@ import {
   BloodSosRequest,
   PartyEventItem,
   PosterTemplate,
-  VoterSurveyEntry
+  VoterSurveyEntry,
+  PointActivityEntry,
+  PointActionType
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+const TOKEN_STORAGE_KEY = 'kormi_auth_token_v1';
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function buildHeaders(extra?: HeadersInit): Record<string, string> {
+  const token = getStoredAuthToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(extra as Record<string, string>)
+  };
+}
 
 async function safeFetch<T>(endpoint: string, fallback: () => T, options?: RequestInit): Promise<T> {
   try {
     const res = await fetch(`${API_BASE}${endpoint}`, {
       ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options?.headers || {})
-      },
+      headers: buildHeaders(options?.headers),
       // Short timeout to fallback quickly if API is unreachable
       signal: AbortSignal.timeout(3000)
     });
@@ -225,6 +253,7 @@ export const api = {
       });
       if (res.ok) {
         const json = await res.json();
+        if (json.data?.token) setStoredAuthToken(json.data.token);
         return json.data?.user || null;
       }
     } catch (e) {
@@ -243,6 +272,7 @@ export const api = {
       });
       if (res.ok) {
         const json = await res.json();
+        if (json.data?.token) setStoredAuthToken(json.data.token);
         return json.data?.user || null;
       }
     } catch (e) {
@@ -422,5 +452,64 @@ export const api = {
   },
 
   getVoterSurveys: (): Promise<VoterSurveyEntry[]> =>
-    safeFetch('/surveys', () => dbStore.getVoterSurveys())
+    safeFetch('/surveys', () => dbStore.getVoterSurveys()),
+
+  // 11. Party Contribution & Points Ledger (Zero N+1 single-pass batch statsMap!)
+  getPointActivities: async (
+    cadreId?: string
+  ): Promise<{
+    items: PointActivityEntry[];
+    statsMap: Record<string, { count: number; earned: number; lastAction?: string }>;
+  }> => {
+    const qs = cadreId ? `?cadreId=${encodeURIComponent(cadreId)}` : '';
+    try {
+      const res = await fetch(`${API_BASE}/points${qs}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          statsMap: json.statsMap || dbStore.getPointStatsByCadreMap()
+        };
+      }
+    } catch {
+      // fallback
+    }
+    return {
+      items: dbStore.getPointActivities(cadreId),
+      statsMap: dbStore.getPointStatsByCadreMap()
+    };
+  },
+
+  awardPoints: async (payload: {
+    cadre_id: string;
+    cadre_name?: string;
+    action_type?: PointActionType;
+    points: number;
+    title_bn?: string;
+    description_bn: string;
+    verified_by?: string;
+  }): Promise<{ entry: PointActivityEntry | null; user?: CadreUser | null }> => {
+    try {
+      const res = await fetch(`${API_BASE}/points/award`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { entry: json.data?.entry || null, user: json.data?.user || null };
+      }
+    } catch {
+      // fallback
+    }
+    const entry = dbStore.awardPoints({
+      ...payload,
+      action_type: payload.action_type || 'ADMIN_BONUS'
+    });
+    return { entry, user: dbStore.getUserById(payload.cadre_id) || null };
+  }
 };

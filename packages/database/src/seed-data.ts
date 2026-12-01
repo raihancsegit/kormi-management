@@ -11,7 +11,9 @@ import {
   BloodSosRequest,
   PartyEventItem,
   PosterTemplate,
-  VoterSurveyEntry
+  VoterSurveyEntry,
+  PointActivityEntry,
+  PointActionType
 } from '@kormi/shared-types';
 
 export const INITIAL_KPIS: DashboardKPIs = {
@@ -998,5 +1000,103 @@ export const SEED_VOTER_SURVEYS: VoterSurveyEntry[] = [
     top_issue_bn: 'নিরাপত্তা ও চাঁদাবাজি বন্ধ',
     notes: 'ব্যবসায়ী ভোটারদের সাথে পুনরায় মতবিনিময় প্রয়োজন।',
     created_at: 'গতকাল সন্ধ্যা ০৭:১০'
+  }
+];
+
+export const POINT_REWARDS: Record<PointActionType, { points: number; title_bn: string }> = {
+  FIELD_REPORT: { points: 25, title_bn: 'মাঠ রিপোর্ট / উঠান বৈঠক পোস্ট' },
+  COMPLAINT_EVIDENCE: { points: 40, title_bn: 'প্রমাণসহ অভিযোগ ও সত্য উদঘাটন' },
+  FUND_CONTRIBUTION: { points: 30, title_bn: 'দলীয় তহবিল ও চাঁদা প্রদান' },
+  BLOOD_SOS: { points: 60, title_bn: 'জরুরি রক্তদান ও আহত কর্মী সহায়তা' },
+  EVENT_CHECKIN: { points: 50, title_bn: 'QR + GPS মিটিং / মিছিলে উপস্থিতি' },
+  VOTER_SURVEY: { points: 20, title_bn: 'ডোর-টু-ডোর জনমত ও ভোটার জরিপ' },
+  POSTER_CAMPAIGN: { points: 15, title_bn: 'দলীয় প্রচারণা পোস্টার শেয়ার' },
+  CADRE_RECRUIT: { points: 35, title_bn: 'নতুন সক্রিয় কর্মী সংগ্রহ' },
+  ADMIN_BONUS: { points: 50, title_bn: 'নেতৃত্বের বিশেষ সাংগঠনিক পুরস্কার' }
+};
+
+export const SEED_POINT_ACTIVITIES: PointActivityEntry[] = [
+  {
+    id: 'pts-101',
+    cadre_id: 'user-007',
+    cadre_name: 'কামরুল ইসলাম বাবু',
+    action_type: 'EVENT_CHECKIN',
+    points: 60,
+    title_bn: 'QR + GPS মিটিং / মিছিলে উপস্থিতি',
+    description_bn: 'সাভার উপজেলা কেন্দ্র-প্রস্তুতি মহাসমাবেশে সময়মতো GPS চেক-ইন সম্পন্ন।',
+    reference_id: 'evt-01',
+    verified_by: 'GPS অটো-ভেরিফাইড',
+    created_at: 'আজ সকাল ১০:১৫'
+  },
+  {
+    id: 'pts-102',
+    cadre_id: 'user-007',
+    cadre_name: 'কামরুল ইসলাম বাবু',
+    action_type: 'COMPLAINT_EVIDENCE',
+    points: 40,
+    title_bn: 'প্রমাণসহ অভিযোগ ও সত্য উদঘাটন',
+    description_bn: 'ঝাউচর পশ্চিমপাড়ায় মিথ্যা মামলার এজাহার ও হামলার ছবিসহ প্রমাণ দাখিল।',
+    reference_id: 'dos-001',
+    verified_by: 'ভিজিল্যান্স সেল',
+    created_at: 'গতকাল রাত ০৮:৪০'
+  },
+  {
+    id: 'pts-103',
+    cadre_id: 'user-007',
+    cadre_name: 'কামরুল ইসলাম বাবু',
+    action_type: 'VOTER_SURVEY',
+    points: 20,
+    title_bn: 'ডোর-টু-ডোর জনমত ও ভোটার জরিপ',
+    description_bn: 'তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে তরুণ ভোটার জরিপ জমা।',
+    reference_id: 'srv-01',
+    verified_by: 'সার্ভে সিস্টেম',
+    created_at: 'গতকাল বিকাল ০৪:২০'
+  },
+  {
+    id: 'pts-104',
+    cadre_id: 'user-005',
+    cadre_name: 'রাশেদ চৌধুরী জীবন',
+    action_type: 'FUND_CONTRIBUTION',
+    points: 50,
+    title_bn: 'দলীয় তহবিল ও চাঁদা প্রদান',
+    description_bn: 'নভেম্বর মাসের ইউনিয়ন সাংগঠনিক চাঁদা (৳২,৫০০) ভেরিফাইড রশিদ।',
+    reference_id: 'fund-01',
+    verified_by: 'কেন্দ্রীয় অর্থ সম্পাদক',
+    created_at: '২০২৬-১১-২৯'
+  },
+  {
+    id: 'pts-105',
+    cadre_id: 'user-005',
+    cadre_name: 'রাশেদ চৌধুরী জীবন',
+    action_type: 'BLOOD_SOS',
+    points: 60,
+    title_bn: 'জরুরি রক্তদান ও আহত কর্মী সহায়তা',
+    description_bn: 'আহত ওয়ার্ড কর্মী আরিফুর রহমানের জন্য জরুরি O+ রক্তের ব্যবস্থা করা হয়েছে।',
+    reference_id: 'bld-01',
+    verified_by: 'মেডিকেল সেল',
+    created_at: 'আজ সকাল ০৯:১০'
+  },
+  {
+    id: 'pts-106',
+    cadre_id: 'user-004',
+    cadre_name: 'মাহমুদুল হক শাকিল',
+    action_type: 'FIELD_REPORT',
+    points: 25,
+    title_bn: 'মাঠ রিপোর্ট / উঠান বৈঠক পোস্ট',
+    description_bn: 'সাভার উপজেলার ১২টি ইউনিয়নে মোটরসাইকেল জরুরি স্কোয়াড মহড়ার লাইভ রিপোর্ট।',
+    reference_id: 'post-02',
+    verified_by: 'মনিটরিং সেল',
+    created_at: 'গতকাল সন্ধ্যা ০৬:৩০'
+  },
+  {
+    id: 'pts-107',
+    cadre_id: 'user-003',
+    cadre_name: 'তানভীর হাসান সৈকত',
+    action_type: 'ADMIN_BONUS',
+    points: 100,
+    title_bn: 'নেতৃত্বের বিশেষ সাংগঠনিক পুরস্কার',
+    description_bn: 'বগুড়া-৬ এর ১৪২টি ভোটকেন্দ্রে পোলিং এজেন্ট ডাটাবেস সম্পন্ন করার স্বীকৃতি।',
+    verified_by: 'মির্জা ফখরুল ইসলাম',
+    created_at: '২০২৬-১১-২৮'
   }
 ];

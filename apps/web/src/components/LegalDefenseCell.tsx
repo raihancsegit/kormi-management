@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { PaginationBar } from './PaginationBar';
 import {
   Scale,
   ShieldAlert,
@@ -195,20 +196,31 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
     urgent_notes: ''
   });
 
-  // Filtered List
-  const filteredList = detainedList.filter((item) => {
-    const matchStatus = statusFilter === 'ALL' || item.custody_status === statusFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchSearch =
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.thana_name.toLowerCase().includes(q) ||
-      item.fir_case_no.toLowerCase().includes(q) ||
-      item.assigned_lawyer.toLowerCase().includes(q) ||
-      item.current_location.toLowerCase().includes(q);
+  const [legalPage, setLegalPage] = useState(1);
 
-    return matchStatus && matchSearch;
-  });
+  // Filtered List
+  const filteredList = useMemo(
+    () =>
+      detainedList.filter((item) => {
+        const matchStatus = statusFilter === 'ALL' || item.custody_status === statusFilter;
+        const q = searchQuery.trim().toLowerCase();
+        const matchSearch =
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.thana_name.toLowerCase().includes(q) ||
+          item.fir_case_no.toLowerCase().includes(q) ||
+          item.assigned_lawyer.toLowerCase().includes(q) ||
+          item.current_location.toLowerCase().includes(q);
+
+        return matchStatus && matchSearch;
+      }),
+    [detainedList, statusFilter, searchQuery]
+  );
+
+  const pagedLegalList = useMemo(
+    () => filteredList.slice((legalPage - 1) * 6, legalPage * 6),
+    [filteredList, legalPage]
+  );
 
   // KPI Calculations
   const totalDetained = detainedList.length;
@@ -474,7 +486,7 @@ ${selectedCaseForDraft.assigned_lawyer}
 
       {/* Detained Cadres Cards / Dossiers Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredList.map((cadre) => (
+        {pagedLegalList.map((cadre) => (
           <div
             key={cadre.id}
             className="p-5 rounded-2xl bg-obsidian-900/80 border border-slate-800 hover:border-slate-700 transition-all space-y-4 shadow-lg"
@@ -579,6 +591,15 @@ ${selectedCaseForDraft.assigned_lawyer}
             </div>
           </div>
         ))}
+      </div>
+      <div className="rounded-2xl overflow-hidden border border-slate-800">
+        <PaginationBar
+          currentPage={legalPage}
+          totalItems={filteredList.length}
+          pageSize={6}
+          onPageChange={setLegalPage}
+          itemLabelBn="টি আইনি কেস"
+        />
       </div>
 
       {/* Bail Petition Draft Modal */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Filter,
@@ -19,9 +19,19 @@ import {
   AlertCircle,
   UserPlus,
   Download,
-  Share2
+  Share2,
+  Sparkles
 } from 'lucide-react';
-import { CadreUser, GeoUnit, UserRole } from '@kormi/shared-types';
+import { CadreUser, GeoUnit, PointActivityEntry, UserRole } from '@kormi/shared-types';
+import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
+
+function safeCsvCell(val: string | number | undefined): string {
+  const str = String(val ?? '');
+  // Prevent CSV formula injection (=, +, -, @, tab, CR)
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
 
 interface CadreDirectoryProps {
   cadres: CadreUser[];
@@ -50,6 +60,68 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [showNewCadreModal, setShowNewCadreModal] = useState(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
+  // Pagination state (Zero N+1 & fast rendering for large cadre lists)
+  const [tablePage, setTablePage] = useState(1);
+  const [tablePageSize, setTablePageSize] = useState(8);
+  const [pendingPage, setPendingPage] = useState(1);
+  const [modalPtsPage, setModalPtsPage] = useState(1);
+
+  // Single batched Point Activities load + O(1) Map lookup (Zero N+1 queries!)
+  const [allPointActivities, setAllPointActivities] = useState<PointActivityEntry[]>([]);
+  const [pointStatsMap, setPointStatsMap] = useState<
+    Record<string, { count: number; earned: number; lastAction?: string }>
+  >({});
+  const [bonusPointsInput, setBonusPointsInput] = useState('50');
+  const [bonusReasonInput, setBonusReasonInput] = useState('');
+
+  useEffect(() => {
+    api.getPointActivities().then(({ items, statsMap }) => {
+      setAllPointActivities(items);
+      setPointStatsMap(statsMap);
+    });
+  }, [cadres.length]);
+
+  const pointsByCadreMap = useMemo(() => {
+    const map = new Map<string, PointActivityEntry[]>();
+    for (const entry of allPointActivities) {
+      const list = map.get(entry.cadre_id);
+      if (list) list.push(entry);
+      else map.set(entry.cadre_id, [entry]);
+    }
+    return map;
+  }, [allPointActivities]);
+
+  const handleAwardBonusPoints = async (cadre: CadreUser) => {
+    const pts = Number(bonusPointsInput);
+    if (!pts || !bonusReasonInput.trim()) return;
+    const { entry, user } = await api.awardPoints({
+      cadre_id: cadre.id,
+      cadre_name: cadre.full_name,
+      action_type: 'ADMIN_BONUS',
+      points: pts,
+      title_bn: 'নেতৃত্বের বিশেষ অবদান পয়েন্ট',
+      description_bn: bonusReasonInput.trim(),
+      verified_by: currentUser?.full_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
+    });
+    if (entry) {
+      setAllPointActivities((prev) => [entry, ...prev]);
+      setPointStatsMap((prev) => ({
+        ...prev,
+        [cadre.id]: {
+          count: (prev[cadre.id]?.count || 0) + 1,
+          earned: (prev[cadre.id]?.earned || 0) + entry.points,
+          lastAction: entry.title_bn
+        }
+      }));
+      const nextPts = user ? user.loyalty_points : cadre.loyalty_points + entry.points;
+      onUpdateStatus(cadre.id, { loyalty_points: nextPts });
+      setActiveCadreForModal((prev) => (prev && prev.id === cadre.id ? { ...prev, loyalty_points: nextPts } : prev));
+      setBonusReasonInput('');
+      setActionSuccessMsg(`${cadre.full_name}-কে +${entry.points} দলীয় অবদান পয়েন্ট প্রদান করা হয়েছে!`);
+      setTimeout(() => setActionSuccessMsg(null), 4000);
+    }
+  };
+
   // New Cadre Form State
   const [newFullName, setNewFullName] = useState('');
   const [newPhone, setNewPhone] = useState('');
@@ -60,25 +132,47 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newUnit, setNewUnit] = useState('মিরপুর ওয়ার্ড ইউনিট');
   const [newBloodGroup, setNewBloodGroup] = useState('O+');
 
-  const pendingCadres = cadres.filter((c) => c.approval_status === 'PENDING');
+  const pendingCadres = useMemo(
+    () => cadres.filter((c) => c.approval_status === 'PENDING'),
+    [cadres]
+  );
+
+  const pagedPendingCadres = useMemo(() => {
+    const start = (pendingPage - 1) * 4;
+    return pendingCadres.slice(start, start + 4);
+  }, [pendingCadres, pendingPage]);
 
   // Filtered List
-  const filteredCadres = cadres.filter((c) => {
-    const appStatus = c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING');
-    if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) return false;
-    if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
-    if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchName = c.full_name.toLowerCase().includes(q);
-      const matchPhone = c.phone.includes(q);
-      const matchNid = c.nid_number ? c.nid_number.includes(q) : false;
-      const matchUnit = c.unit_name_bn ? c.unit_name_bn.toLowerCase().includes(q) : false;
-      const matchApprover = c.approved_by_name ? c.approved_by_name.toLowerCase().includes(q) : false;
-      return matchName || matchPhone || matchNid || matchUnit || matchApprover;
-    }
-    return true;
-  });
+  const filteredCadres = useMemo(
+    () =>
+      cadres.filter((c) => {
+        const appStatus = c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING');
+        if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) return false;
+        if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
+        if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          const matchName = c.full_name.toLowerCase().includes(q);
+          const matchPhone = c.phone.includes(q);
+          const matchEmail = c.email ? c.email.toLowerCase().includes(q) : false;
+          const matchNid = c.nid_number ? c.nid_number.includes(q) : false;
+          const matchUnit = c.unit_name_bn ? c.unit_name_bn.toLowerCase().includes(q) : false;
+          const matchApprover = c.approved_by_name ? c.approved_by_name.toLowerCase().includes(q) : false;
+          return matchName || matchPhone || matchEmail || matchNid || matchUnit || matchApprover;
+        }
+        return true;
+      }),
+    [cadres, approvalFilter, selectedDivision, selectedRole, searchQuery]
+  );
+
+  useEffect(() => {
+    setTablePage(1);
+  }, [searchQuery, selectedDivision, selectedRole, approvalFilter]);
+
+  const pagedCadres = useMemo(() => {
+    const start = (tablePage - 1) * tablePageSize;
+    return filteredCadres.slice(start, start + tablePageSize);
+  }, [filteredCadres, tablePage, tablePageSize]);
 
   const handleApprovalAction = async (cadre: CadreUser, status: 'APPROVED' | 'REJECTED') => {
     if (onApproveOrReject) {
@@ -114,21 +208,21 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
     const rows = filteredCadres.map((c, i) => [
       i + 1,
-      `"${c.full_name}"`,
-      `"${c.phone}"`,
-      `"${c.nid_number || ''}"`,
-      `"${c.blood_group || ''}"`,
-      `"${c.designation_bn || ''}"`,
-      `"${c.role}"`,
-      `"${c.unit_name_bn || ''}"`,
-      `"${c.division_name_bn || ''}"`,
+      safeCsvCell(c.full_name),
+      safeCsvCell(c.phone),
+      safeCsvCell(c.nid_number || ''),
+      safeCsvCell(c.blood_group || ''),
+      safeCsvCell(c.designation_bn || ''),
+      safeCsvCell(c.role),
+      safeCsvCell(c.unit_name_bn || ''),
+      safeCsvCell(c.division_name_bn || ''),
       c.loyalty_points,
-      `"${c.qr_code_token || ''}"`,
-      `"${c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING')}"`,
-      `"${c.approved_by_name || 'অপেক্ষমাণ'}"`,
-      `"${c.approved_by_role || ''}"`,
-      `"${c.approved_at || ''}"`,
-      `"${c.joined_at || ''}"`
+      safeCsvCell(c.qr_code_token || ''),
+      safeCsvCell(c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING')),
+      safeCsvCell(c.approved_by_name || 'অপেক্ষমাণ'),
+      safeCsvCell(c.approved_by_role || ''),
+      safeCsvCell(c.approved_at || ''),
+      safeCsvCell(c.joined_at || '')
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -247,7 +341,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {pendingCadres.map((p) => (
+            {pagedPendingCadres.map((p) => (
               <div
                 key={p.id}
                 className="p-3.5 rounded-xl bg-obsidian-950/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
@@ -297,6 +391,15 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               </div>
             ))}
           </div>
+          {pendingCadres.length > 4 && (
+            <PaginationBar
+              currentPage={pendingPage}
+              totalItems={pendingCadres.length}
+              pageSize={4}
+              onPageChange={setPendingPage}
+              itemLabelBn="জন অপেক্ষমাণ আবেদনকারী"
+            />
+          )}
         </div>
       )}
 
@@ -402,7 +505,9 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-xs">
-              {filteredCadres.map((cadre) => (
+              {pagedCadres.map((cadre) => {
+                const ptStat = pointStatsMap[cadre.id];
+                return (
                 <tr
                   key={cadre.id}
                   className="hover:bg-slate-800/30 transition-colors group"
@@ -504,17 +609,24 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                         {cadre.is_active ? 'সক্রিয় মেম্বার' : 'বহিষ্কৃত / ব্লকড'}
                       </span>
                     </div>
+                    <div className="text-[10px] text-slate-400 mt-1">
+                      {ptStat ? `🏅 ${ptStat.count}টি দলীয় কাজ রেকর্ড` : '🏅 দলীয় কাজ ট্র্যাক চালু'}
+                      {cadre.profile_updated_at ? ` • ✏️ আপডেট: ${cadre.profile_updated_at}` : ''}
+                    </div>
                   </td>
 
                   {/* Action Buttons */}
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <button
-                        onClick={() => setActiveCadreForModal(cadre)}
+                        onClick={() => {
+                          setModalPtsPage(1);
+                          setActiveCadreForModal(cadre);
+                        }}
                         className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all"
                       >
                         <QrCode className="w-3.5 h-3.5" />
-                        <span>স্মার্ট আইডি</span>
+                        <span>আইডি ও পয়েন্ট</span>
                       </button>
 
                       <button
@@ -531,16 +643,25 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          currentPage={tablePage}
+          totalItems={filteredCadres.length}
+          pageSize={tablePageSize}
+          onPageChange={setTablePage}
+          onPageSizeChange={setTablePageSize}
+          itemLabelBn="জন কর্মী"
+        />
       </div>
 
       {/* Smart Digital ID Modal / Inspector */}
       {activeCadreForModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-md rounded-3xl p-6 shadow-2xl relative space-y-6">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl p-6 shadow-2xl relative space-y-5">
             <button
               onClick={() => setActiveCadreForModal(null)}
               className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
@@ -647,7 +768,97 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   নোট: &ldquo;{activeCadreForModal.approval_note}&rdquo;
                 </div>
               )}
+              {activeCadreForModal.bio_bn && (
+                <div className="text-[11px] text-slate-300 pt-1 border-t border-slate-800">
+                  পরিচিতি: {activeCadreForModal.bio_bn}
+                </div>
+              )}
+              {activeCadreForModal.profile_updated_at && (
+                <div className="text-[10px] text-cyan-400 pt-0.5">
+                  ✏️ অ্যাপ থেকে সর্বশেষ প্রোফাইল আপডেট: {activeCadreForModal.profile_updated_at}
+                </div>
+              )}
             </div>
+
+            {/* Party Contribution & Points Ledger + Bonus Award */}
+            {(() => {
+              const cadrePts = pointsByCadreMap.get(activeCadreForModal.id) || [];
+              const pagedPts = cadrePts.slice((modalPtsPage - 1) * 4, modalPtsPage * 4);
+              return (
+                <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-amber-500/25 text-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-[11px] font-black text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>🏅 দলীয় কাজের অবদান ও পয়েন্ট হিস্ট্রি ({cadrePts.length}টি কাজ)</span>
+                    </div>
+                    <span className="font-mono font-black text-amber-400 text-sm">
+                      {activeCadreForModal.loyalty_points} পয়েন্ট
+                    </span>
+                  </div>
+
+                  {/* Quick Admin Bonus Award */}
+                  <div className="flex gap-1.5">
+                    <input
+                      type="number"
+                      value={bonusPointsInput}
+                      onChange={(e) => setBonusPointsInput(e.target.value)}
+                      className="w-16 px-2 py-1.5 rounded-lg bg-obsidian-900 border border-slate-700 text-xs text-amber-300 font-mono font-bold"
+                      placeholder="50"
+                    />
+                    <input
+                      type="text"
+                      value={bonusReasonInput}
+                      onChange={(e) => setBonusReasonInput(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-obsidian-900 border border-slate-700 text-xs text-white"
+                      placeholder="কী কাজের জন্য পয়েন্ট দিচ্ছেন লিখুন..."
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAwardBonusPoints(activeCadreForModal)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-black text-[11px]"
+                    >
+                      + পয়েন্ট
+                    </button>
+                  </div>
+
+                  {pagedPts.length === 0 ? (
+                    <div className="text-[11px] text-slate-500 text-center py-2">
+                      এখনও কোনো কাজের পয়েন্ট রেকর্ড হয়নি — কর্মী অ্যাপে কাজ করলেই অটো যুক্ত হবে।
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {pagedPts.map((pt) => (
+                        <div
+                          key={pt.id}
+                          className="p-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-start justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-200 text-[11px]">{pt.title_bn}</div>
+                            <div className="text-[10px] text-slate-400 truncate">{pt.description_bn}</div>
+                            <div className="text-[9px] text-slate-500 mt-0.5">
+                              {pt.created_at} • যাচাই: {pt.verified_by || 'সিস্টেম'}
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-mono font-black text-emerald-400 text-xs">
+                            +{pt.points}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {cadrePts.length > 4 && (
+                    <PaginationBar
+                      currentPage={modalPtsPage}
+                      totalItems={cadrePts.length}
+                      pageSize={4}
+                      onPageChange={setModalPtsPage}
+                      itemLabelBn="টি কাজের রেকর্ড"
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Actions Inside Modal */}
             <div className="flex flex-col gap-2 pt-2">

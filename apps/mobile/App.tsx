@@ -16,6 +16,7 @@ import {
   initSavedApiBase,
   mobileApi,
   ROLE_LABELS_BN,
+  setAuthToken,
 } from './src/config/api';
 import {
   clearUserSession,
@@ -375,7 +376,13 @@ export default function App() {
             currentUser={currentUser}
             permissions={permissions}
             onRefreshPermissions={() => syncOfflineAndConfig()}
+            onProfileUpdated={async (updatedUser) => {
+              setCurrentUser(updatedUser);
+              await saveUserSession(updatedUser);
+              setCadres((prev) => prev.map((c) => (c.id === updatedUser.id ? updatedUser : c)));
+            }}
             onLogout={async () => {
+              setAuthToken(null);
               await clearUserSession();
               setCurrentUser(null);
             }}

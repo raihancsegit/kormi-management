@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Wallet,
   HeartPulse,
@@ -25,6 +25,7 @@ import {
   VoterSurveyEntry
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 
 interface PartyOperationsControlProps {
   currentUser: CadreUser;
@@ -42,6 +43,14 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
   const [events, setEvents] = useState<PartyEventItem[]>([]);
   const [posters, setPosters] = useState<PosterTemplate[]>([]);
   const [surveys, setSurveys] = useState<VoterSurveyEntry[]>([]);
+
+  // Pagination across ALL tables & lists
+  const [fundPage, setFundPage] = useState(1);
+  const [fundPageSize, setFundPageSize] = useState(8);
+  const [bloodPage, setBloodPage] = useState(1);
+  const [eventPage, setEventPage] = useState(1);
+  const [leaderPage, setLeaderPage] = useState(1);
+  const [surveyPage, setSurveyPage] = useState(1);
 
   // Admin creation forms
   const [payoutRecipient, setPayoutRecipient] = useState('');
@@ -175,7 +184,31 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
   );
   const opponentPct = Math.max(0, 100 - supporterPct - swingPct);
 
-  const meritLeaderboard = [...cadres].sort((a, b) => b.loyalty_points - a.loyalty_points);
+  const meritLeaderboard = useMemo(
+    () => [...cadres].sort((a, b) => b.loyalty_points - a.loyalty_points),
+    [cadres]
+  );
+
+  const pagedFunds = useMemo(
+    () => funds.slice((fundPage - 1) * fundPageSize, fundPage * fundPageSize),
+    [funds, fundPage, fundPageSize]
+  );
+  const pagedBlood = useMemo(
+    () => bloodList.slice((bloodPage - 1) * 6, bloodPage * 6),
+    [bloodList, bloodPage]
+  );
+  const pagedEvents = useMemo(
+    () => events.slice((eventPage - 1) * 5, eventPage * 5),
+    [events, eventPage]
+  );
+  const pagedLeaderboard = useMemo(
+    () => meritLeaderboard.slice((leaderPage - 1) * 8, leaderPage * 8),
+    [meritLeaderboard, leaderPage]
+  );
+  const pagedSurveys = useMemo(
+    () => surveys.slice((surveyPage - 1) * 6, surveyPage * 6),
+    [surveys, surveyPage]
+  );
 
   return (
     <div className="space-y-6">
@@ -316,7 +349,7 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
-                {funds.map((f) => (
+                {pagedFunds.map((f) => (
                   <tr key={f.id} className="hover:bg-slate-800/30">
                     <td className="p-3.5">
                       <div className="font-mono font-bold text-cyan-400">{f.receipt_no}</div>
@@ -369,14 +402,23 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
                 ))}
               </tbody>
             </table>
+            <PaginationBar
+              currentPage={fundPage}
+              totalItems={funds.length}
+              pageSize={fundPageSize}
+              onPageChange={setFundPage}
+              onPageSizeChange={setFundPageSize}
+              itemLabelBn="টি তহবিল লেনদেন"
+            />
           </div>
         </div>
       )}
 
       {/* 2. EMERGENCY BLOOD SOS & INJURED MEDICAL CELL */}
       {subTab === 'blood' && (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {bloodList.map((b) => (
+          {pagedBlood.map((b) => (
             <div
               key={b.id}
               className={`p-5 rounded-2xl border space-y-3 ${
@@ -426,6 +468,16 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
             </div>
           ))}
         </div>
+        <div className="rounded-2xl overflow-hidden border border-slate-800">
+          <PaginationBar
+            currentPage={bloodPage}
+            totalItems={bloodList.length}
+            pageSize={6}
+            onPageChange={setBloodPage}
+            itemLabelBn="টি ব্লাড SOS রিকোয়েস্ট"
+          />
+        </div>
+        </div>
       )}
 
       {/* 3. QR EVENT ATTENDANCE & MERIT LEADERBOARD */}
@@ -458,7 +510,7 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
               </button>
             </form>
 
-            {events.map((ev) => (
+            {pagedEvents.map((ev) => (
               <div key={ev.id} className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -476,6 +528,15 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
                 </div>
               </div>
             ))}
+            <div className="rounded-2xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={eventPage}
+                totalItems={events.length}
+                pageSize={5}
+                onPageChange={setEventPage}
+                itemLabelBn="টি QR ইভেন্ট"
+              />
+            </div>
           </div>
 
           <div className="lg:col-span-5 p-5 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-3">
@@ -484,13 +545,15 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
               <span>প্রকৃত সক্রিয় কর্মী মূল্যায়ন লিডারবোর্ড</span>
             </h3>
             <div className="space-y-2">
-              {meritLeaderboard.map((c, idx) => (
+              {pagedLeaderboard.map((c, idx) => (
                 <div
                   key={c.id}
                   className="p-3 rounded-xl bg-obsidian-950 border border-slate-800 flex items-center justify-between text-xs"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="font-mono font-black text-amber-400 w-6">#{idx + 1}</span>
+                    <span className="font-mono font-black text-amber-400 w-6">
+                      #{(leaderPage - 1) * 8 + idx + 1}
+                    </span>
                     <div>
                       <div className="font-bold text-white">{c.full_name}</div>
                       <div className="text-[10px] text-slate-400">{c.designation_bn} • {c.unit_name_bn}</div>
@@ -501,6 +564,15 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
                   </span>
                 </div>
               ))}
+            </div>
+            <div className="rounded-xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={leaderPage}
+                totalItems={meritLeaderboard.length}
+                pageSize={8}
+                onPageChange={setLeaderPage}
+                itemLabelBn="জন কর্মী"
+              />
             </div>
           </div>
         </div>
@@ -611,7 +683,7 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {surveys.map((s) => (
+            {pagedSurveys.map((s) => (
               <div key={s.id} className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-cyan-400 flex items-center gap-1">
@@ -641,6 +713,15 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
                 </div>
               </div>
             ))}
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={surveyPage}
+              totalItems={surveys.length}
+              pageSize={6}
+              onPageChange={setSurveyPage}
+              itemLabelBn="টি জনমত জরিপ"
+            />
           </div>
         </div>
       )}

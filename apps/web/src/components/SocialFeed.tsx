@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { PaginationBar } from './PaginationBar';
 import {
   MessageSquare,
   Flame,
@@ -167,11 +168,22 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
     setCommentInputs((prev) => ({ ...prev, [postId]: '' }));
   };
 
+  const [postPage, setPostPage] = useState(1);
+
   // Filter posts
-  const filteredPosts = posts.filter((p) => {
-    if (selectedScope === 'ALL') return true;
-    return p.scope === selectedScope;
-  });
+  const filteredPosts = useMemo(
+    () =>
+      posts.filter((p) => {
+        if (selectedScope === 'ALL') return true;
+        return p.scope === selectedScope;
+      }),
+    [posts, selectedScope]
+  );
+
+  const pagedPosts = useMemo(
+    () => filteredPosts.slice((postPage - 1) * 6, postPage * 6),
+    [filteredPosts, postPage]
+  );
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -299,7 +311,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
             <p>এই স্তরে কোনো পোস্ট পাওয়া যায়নি। উপরে নতুন পোস্ট প্রকাশ করুন।</p>
           </div>
         ) : (
-          filteredPosts.map((post) => {
+          pagedPosts.map((post) => {
             const hasComments = (commentsMap[post.id] || []).length > 0;
             const isCommentsOpen = Boolean(expandedComments[post.id]);
             const postComments = commentsMap[post.id] || [];
@@ -491,6 +503,15 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
             );
           })
         )}
+      </div>
+      <div className="rounded-2xl overflow-hidden border border-slate-800">
+        <PaginationBar
+          currentPage={postPage}
+          totalItems={filteredPosts.length}
+          pageSize={6}
+          onPageChange={setPostPage}
+          itemLabelBn="টি মাঠ পোস্ট"
+        />
       </div>
     </div>
   );

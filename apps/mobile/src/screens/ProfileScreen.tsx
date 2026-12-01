@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -7,39 +7,184 @@ import {
   ScrollView,
   TextInput,
   Alert,
+  Image,
+  Modal,
+  ActivityIndicator,
 } from 'react-native';
-import { CadreUser, RolePermissions } from '../types';
+import { CadreUser, PointActivityEntry, RolePermissions } from '../types';
 import {
   getApiBase,
+  mobileApi,
   PERMISSION_LABELS_BN,
   ROLE_LABELS_BN,
   setApiBase,
 } from '../config/api';
+import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
+import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
 
 interface ProfileScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   onRefreshPermissions: () => Promise<void>;
+  onProfileUpdated?: (updated: CadreUser) => Promise<void> | void;
   onLogout: () => void;
 }
+
+const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   currentUser,
   permissions,
   onRefreshPermissions,
+  onProfileUpdated,
   onLogout,
 }) => {
   const [serverInput, setServerInput] = useState(getApiBase());
   const [syncing, setSyncing] = useState(false);
+
+  // Paginated Party Work & Points Activity Ledger
+  const [pointLogs, setPointLogs] = useState<PointActivityEntry[]>([]);
+  const [ptsPage, setPtsPage] = useState(1);
+  const [ptsTotal, setPtsTotal] = useState(0);
+  const [ptsTotalPages, setPtsTotalPages] = useState(1);
+  const [loadingPts, setLoadingPts] = useState(false);
+
+  // Self-Service Edit Profile & Photo Modal State
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editName, setEditName] = useState(currentUser.full_name || '');
+  const [editPhone, setEditPhone] = useState(currentUser.phone || '');
+  const [editEmail, setEditEmail] = useState(currentUser.email || '');
+  const [editNid, setEditNid] = useState(currentUser.nid_number || '');
+  const [editBlood, setEditBlood] = useState(currentUser.blood_group || 'O+');
+  const [editDesignation, setEditDesignation] = useState(currentUser.designation_bn || '');
+  const [editBio, setEditBio] = useState(currentUser.bio_bn || '');
+  const [editAvatar, setEditAvatar] = useState(currentUser.avatar_url || '');
+  const [editDivision, setEditDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
+  const [editDistrict, setEditDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
+  const [editUpazila, setEditUpazila] = useState(currentUser.upazila_name_bn || '');
+  const [editUnion, setEditUnion] = useState(currentUser.union_name_bn || '');
+  const [editVillage, setEditVillage] = useState(currentUser.village_name_bn || '');
+
+  const loadPointsPage = useCallback(
+    async (pageNum: number) => {
+      setLoadingPts(true);
+      try {
+        const res = await mobileApi.getPointActivities(currentUser.id, pageNum, 5);
+        setPointLogs(res.items);
+        setPtsTotal(res.total);
+        setPtsPage(res.page);
+        setPtsTotalPages(res.totalPages);
+      } finally {
+        setLoadingPts(false);
+      }
+    },
+    [currentUser.id]
+  );
+
+  useEffect(() => {
+    loadPointsPage(1);
+  }, [loadPointsPage, currentUser.loyalty_points]);
+
+  const openEditProfile = () => {
+    setEditName(currentUser.full_name || '');
+    setEditPhone(currentUser.phone || '');
+    setEditEmail(currentUser.email || '');
+    setEditNid(currentUser.nid_number || '');
+    setEditBlood(currentUser.blood_group || 'O+');
+    setEditDesignation(currentUser.designation_bn || '');
+    setEditBio(currentUser.bio_bn || '');
+    setEditAvatar(currentUser.avatar_url || '');
+    setEditDivision(currentUser.division_name_bn || 'ঢাকা');
+    setEditDistrict(currentUser.district_name_bn || 'ঢাকা');
+    setEditUpazila(currentUser.upazila_name_bn || '');
+    setEditUnion(currentUser.union_name_bn || '');
+    setEditVillage(currentUser.village_name_bn || '');
+    setShowEditModal(true);
+  };
+
+  const currentDivObj =
+    BD_DIVISIONS_DISTRICTS.find((d) => d.bn === editDivision) || BD_DIVISIONS_DISTRICTS[0];
+
+  const handleSelectEditDivision = (divBn: string) => {
+    setEditDivision(divBn);
+    const found = BD_DIVISIONS_DISTRICTS.find((d) => d.bn === divBn);
+    if (found && found.districts.length > 0) setEditDistrict(found.districts[0]);
+  };
+
+  const handlePickAvatar = async (source: 'camera' | 'gallery') => {
+    const picked =
+      source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+    if (picked?.uri) {
+      setEditAvatar(picked.uri);
+      Alert.alert('ছবি নির্বাচিত ✓', 'আপনার নতুন প্রোফাইল ছবি যুক্ত হয়েছে। নিচে "সংরক্ষণ করুন" ট্যাপ করুন।');
+    } else {
+      Alert.alert('অনুমতি প্রয়োজন', 'ছবি বাছাই করতে ক্যামেরা বা গ্যালারির অনুমতি দিন।');
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editName.trim()) {
+      Alert.alert('নাম আবশ্যক', 'আপনার পুরো নাম লিখুন।');
+      return;
+    }
+    if (!/^01[3-9]\d{8}$/.test(editPhone.trim())) {
+      Alert.alert('মোবাইল নম্বর সঠিক নয়', '১১-সংখ্যার সঠিক বাংলাদেশি মোবাইল নম্বর দিন।');
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const payload = {
+        full_name: editName.trim(),
+        phone: editPhone.trim(),
+        email: editEmail.trim() || undefined,
+        nid_number: editNid.trim() || undefined,
+        blood_group: editBlood,
+        designation_bn: editDesignation.trim() || currentUser.designation_bn,
+        bio_bn: editBio.trim() || undefined,
+        avatar_url: editAvatar || undefined,
+        division_name_bn: editDivision,
+        district_name_bn: editDistrict,
+        upazila_name_bn: editUpazila.trim(),
+        union_name_bn: editUnion.trim(),
+        village_name_bn: editVillage.trim(),
+      };
+      const { user, synced, error } = await mobileApi.updateMyProfile(currentUser.id, payload);
+      if (error) {
+        Alert.alert('ত্রুটি', error);
+        return;
+      }
+      const nextUser: CadreUser = user || {
+        ...currentUser,
+        ...payload,
+        unit_name_bn:
+          [editVillage.trim(), editUnion.trim(), editUpazila.trim(), editDistrict]
+            .filter(Boolean)
+            .join(' • ') || currentUser.unit_name_bn,
+        profile_updated_at: 'এইমাত্র',
+      };
+      if (onProfileUpdated) await onProfileUpdated(nextUser);
+      setShowEditModal(false);
+      Alert.alert(
+        synced ? '✅ প্রোফাইল ও ছবি আপডেট সম্পন্ন!' : '📴 অফলাইনে সেভ হয়েছে',
+        synced
+          ? 'আপনার নতুন তথ্য ও ছবি কেন্দ্রীয় ওয়েব অ্যাডমিন ড্যাশবোর্ডে সাথে সাথেই সিঙ্ক হয়ে গেছে!'
+          : 'ইন্টারনেট পেলেই আপনার নতুন প্রোফাইল তথ্য ওয়েব ড্যাশবোর্ডে অটো-সিঙ্ক হয়ে যাবে।'
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleSyncServer = async () => {
     setApiBase(serverInput);
     setSyncing(true);
     try {
       await onRefreshPermissions();
+      await loadPointsPage(1);
       Alert.alert(
         'সিঙ্ক সম্পন্ন ✓',
-        'অ্যাডমিন ড্যাশবোর্ড থেকে সর্বশেষ রোল পারমিশন এবং অ্যাপ সেটিংস আপডেট করা হয়েছে!'
+        'অ্যাডমিন ড্যাশবোর্ড থেকে সর্বশেষ রোল পারমিশন, প্রোফাইল এবং দলীয় পয়েন্ট আপডেট করা হয়েছে!'
       );
     } finally {
       setSyncing(false);
@@ -47,8 +192,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}>
-      {/* Digital Smart ID Card */}
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 44 }}>
+      {/* Digital Smart ID Card with Live Avatar & Edit Profile CTA */}
       <View style={styles.idCard}>
         <View style={styles.idTopRow}>
           <Text style={styles.idBrand}>কর্মীশক্তি ডিজিটাল স্মার্ট আইডি</Text>
@@ -63,24 +208,128 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
         </View>
 
-        <Text style={styles.name}>{currentUser.full_name}</Text>
-        <Text style={styles.role}>{ROLE_LABELS_BN[currentUser.role]} • {currentUser.designation_bn}</Text>
-        <Text style={styles.unit}>
-          📍 {[currentUser.village_name_bn, currentUser.union_name_bn, currentUser.upazila_name_bn, currentUser.district_name_bn]
-            .filter(Boolean)
-            .join(', ') || currentUser.unit_name_bn}
-        </Text>
+        <View style={styles.avatarRow}>
+          {currentUser.avatar_url ? (
+            <Image source={{ uri: currentUser.avatar_url }} style={styles.avatarImg} />
+          ) : (
+            <View style={styles.avatarFallback}>
+              <Text style={styles.avatarFallbackText}>
+                {(currentUser.full_name || 'ক').charAt(0)}
+              </Text>
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{currentUser.full_name}</Text>
+            <Text style={styles.role}>
+              {ROLE_LABELS_BN[currentUser.role]} • {currentUser.designation_bn}
+            </Text>
+            <Text style={styles.unit}>
+              📍 {[currentUser.village_name_bn, currentUser.union_name_bn, currentUser.upazila_name_bn, currentUser.district_name_bn]
+                .filter(Boolean)
+                .join(', ') || currentUser.unit_name_bn}
+            </Text>
+          </View>
+        </View>
+
+        {Boolean(currentUser.bio_bn) && (
+          <Text style={styles.bioText}>📝 {currentUser.bio_bn}</Text>
+        )}
 
         <View style={styles.qrFooter}>
-          <View>
-            <Text style={styles.metaLabel}>মোবাইল: {currentUser.phone}</Text>
-            <Text style={styles.metaLabel}>লয়্যালটি স্কোর: {currentUser.loyalty_points} পয়েন্ট</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.metaLabel}>
+              📱 {currentUser.phone} • 🩸 {currentUser.blood_group || 'O+'}
+            </Text>
+            {Boolean(currentUser.email) && (
+              <Text style={styles.metaLabel}>✉️ {currentUser.email}</Text>
+            )}
+            <Text style={styles.metaLabel}>🏅 দলীয় অবদান পয়েন্ট: {currentUser.loyalty_points}</Text>
             <Text style={styles.qrToken}>{currentUser.qr_code_token || 'QR-KS-VERIFIED'}</Text>
           </View>
           <View style={styles.qrBox}>
             <Text style={styles.qrBoxText}>QR{'\n'}ID</Text>
           </View>
         </View>
+
+        <TouchableOpacity style={styles.editProfileBtn} onPress={openEditProfile}>
+          <Text style={styles.editProfileBtnText}>✏️ প্রোফাইল তথ্য ও ছবি পরিবর্তন করুন</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Party Contribution & Points Ledger (Paginated) */}
+      <View style={[styles.card, { borderColor: '#f59e0b44' }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: '#fbbf24' }]}>
+              🏅 আমার দলীয় অবদান ও পয়েন্ট হিস্ট্রি
+            </Text>
+            <Text style={styles.cardSub}>
+              দলের প্রতিটি কাজের জন্য স্বয়ংক্রিয় পয়েন্ট জমা হয় ({ptsTotal}টি রেকর্ড)
+            </Text>
+          </View>
+          <View style={styles.totalPtsBadge}>
+            <Text style={styles.totalPtsNum}>{currentUser.loyalty_points}</Text>
+            <Text style={styles.totalPtsSub}>মোট পয়েন্ট</Text>
+          </View>
+        </View>
+
+        {/* Point Guide Pills */}
+        <View style={styles.pointGuideRow}>
+          <Text style={styles.pointGuideChip}>📢 পোস্ট +২৫</Text>
+          <Text style={styles.pointGuideChip}>🛡️ অভিযোগ +৪০</Text>
+          <Text style={styles.pointGuideChip}>💰 চাঁদা +৩০</Text>
+          <Text style={styles.pointGuideChip}>🩸 রক্তদান +৬০</Text>
+          <Text style={styles.pointGuideChip}>📍 QR হাজিরা +৫০</Text>
+          <Text style={styles.pointGuideChip}>📊 জরিপ +২০</Text>
+          <Text style={styles.pointGuideChip}>🎨 পোস্টার +১৫</Text>
+        </View>
+
+        {loadingPts ? (
+          <ActivityIndicator color="#fbbf24" style={{ marginVertical: 14 }} />
+        ) : pointLogs.length === 0 ? (
+          <Text style={{ color: '#64748b', fontSize: 11, textAlign: 'center', paddingVertical: 12 }}>
+            এখনও কোনো কাজের পয়েন্ট হিস্ট্রি নেই — হোম পোস্ট, অভিযোগ, QR হাজিরা, রক্তদান বা জরিপ করলেই পয়েন্ট যুক্ত হবে!
+          </Text>
+        ) : (
+          <View style={{ marginTop: 10, gap: 8 }}>
+            {pointLogs.map((log) => (
+              <View key={log.id} style={styles.pointLogRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pointLogTitle}>{log.title_bn}</Text>
+                  <Text style={styles.pointLogDesc}>{log.description_bn}</Text>
+                  <Text style={styles.pointLogMeta}>
+                    {log.created_at} • যাচাই: {log.verified_by || 'সিস্টেম'}
+                  </Text>
+                </View>
+                <View style={styles.pointGainPill}>
+                  <Text style={styles.pointGainText}>+{log.points}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {ptsTotalPages > 1 && (
+          <View style={styles.paginationRow}>
+            <TouchableOpacity
+              style={[styles.pageBtn, ptsPage <= 1 && styles.pageBtnDisabled]}
+              disabled={ptsPage <= 1}
+              onPress={() => loadPointsPage(ptsPage - 1)}
+            >
+              <Text style={styles.pageBtnText}>← পূর্ববর্তী</Text>
+            </TouchableOpacity>
+            <Text style={styles.pageInfo}>
+              পেজ {ptsPage} / {ptsTotalPages}
+            </Text>
+            <TouchableOpacity
+              style={[styles.pageBtn, ptsPage >= ptsTotalPages && styles.pageBtnDisabled]}
+              disabled={ptsPage >= ptsTotalPages}
+              onPress={() => loadPointsPage(ptsPage + 1)}
+            >
+              <Text style={styles.pageBtnText}>পরবর্তী →</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       {/* Approval & Verification Audit Trail Card */}
@@ -89,13 +338,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <Text style={styles.cardSub}>কে এবং কখন এই আইডিটি অনুমোদন করেছেন তার বিস্তারিত রেকর্ড</Text>
         <View style={{ marginTop: 10, gap: 4 }}>
           <Text style={styles.permLabel}>
-            অনুমোদনকারী নেতা/অ্যাডমিন: <Text style={{ color: '#34d399', fontWeight: '900' }}>{currentUser.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'}</Text>
+            অনুমোদনকারী নেতা/অ্যাডমিন:{' '}
+            <Text style={{ color: '#34d399', fontWeight: '900' }}>
+              {currentUser.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'}
+            </Text>
           </Text>
           <Text style={styles.permLabel}>
-            পদবি ও ইউনিট: <Text style={{ color: '#e2e8f0' }}>{currentUser.approved_by_role || 'হাই-কমান্ড'} • {currentUser.approved_by_unit || 'কেন্দ্রীয় কার্যালয়'}</Text>
+            পদবি ও ইউনিট:{' '}
+            <Text style={{ color: '#e2e8f0' }}>
+              {currentUser.approved_by_role || 'হাই-কমান্ড'} • {currentUser.approved_by_unit || 'কেন্দ্রীয় কার্যালয়'}
+            </Text>
           </Text>
           <Text style={styles.permLabel}>
-            অনুমোদনের তারিখ: <Text style={{ color: '#38bdf8' }}>{currentUser.approved_at || currentUser.joined_at || 'যাচাইকৃত'}</Text>
+            অনুমোদনের তারিখ:{' '}
+            <Text style={{ color: '#38bdf8' }}>
+              {currentUser.approved_at || currentUser.joined_at || 'যাচাইকৃত'}
+            </Text>
           </Text>
           {Boolean(currentUser.approval_note) && (
             <Text style={[styles.permLabel, { color: '#fde68a', marginTop: 2 }]}>
@@ -118,40 +376,239 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </View>
 
         {PERMISSION_LABELS_BN.map((item) => {
-          const allowed = permissions[item.key];
+          const allowed = Boolean(permissions[item.key]);
           return (
             <View key={item.key} style={styles.permRow}>
               <Text style={styles.permLabel}>{item.label}</Text>
-              <Text style={[styles.permBadge, allowed ? styles.permOn : styles.permOff]}>
-                {allowed ? '✓ অনুমোদিত' : '✕ বন্ধ'}
-              </Text>
+              <View style={[styles.permBadge, allowed ? styles.permOn : styles.permOff]}>
+                <Text style={[styles.permBadgeText, allowed ? { color: '#34d399' } : { color: '#fda4af' }]}>
+                  {allowed ? 'চালু ✓' : 'বন্ধ ✕'}
+                </Text>
+              </View>
             </View>
           );
         })}
       </View>
 
-      {/* Server Connection Config (for physical Android phone over Wi-Fi) */}
+      {/* Live Server Sync URL Settings */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>⚙️ কেন্দ্রীয় সার্ভার কানেকশন URL</Text>
-        <Text style={styles.cardSub}>
-          অ্যান্ড্রয়েড ফোনে লাইভ অ্যাডমিন ড্যাশবোর্ডের সাথে কানেক্ট করতে সার্ভার IP দিন
-        </Text>
-        <TextInput
-          style={styles.input}
-          value={serverInput}
-          onChangeText={setServerInput}
-          placeholder="http://192.168.0.100:4000/api"
-          placeholderTextColor="#64748b"
-        />
-        <TouchableOpacity style={styles.saveServerBtn} onPress={handleSyncServer}>
-          <Text style={styles.saveServerText}>সার্ভার সেভ ও পারমিশন সিঙ্ক করুন</Text>
-        </TouchableOpacity>
+        <Text style={styles.cardTitle}>🌐 কেন্দ্রীয় সার্ভার কানেকশন</Text>
+        <Text style={styles.cardSub}>সার্ভারের সাথে লাইভ সিঙ্ক করতে API URL দিন</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <TextInput
+            style={styles.input}
+            value={serverInput}
+            onChangeText={setServerInput}
+            autoCapitalize="none"
+            placeholder="https://kormishakti-api-raihan.loca.lt/api"
+            placeholderTextColor="#64748b"
+          />
+          <TouchableOpacity style={styles.saveBtn} onPress={handleSyncServer}>
+            <Text style={styles.saveBtnText}>সিঙ্ক</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Logout Button */}
       <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-        <Text style={styles.logoutText}>লগআউট করুন (অন্য একাউন্টে ঢুকুন)</Text>
+        <Text style={styles.logoutText}>একাউন্ট থেকে লগআউট করুন (অন্য রোলে টেস্ট করতে)</Text>
       </TouchableOpacity>
+
+      {/* ================================================================= */}
+      {/* FULL SELF-SERVICE EDIT PROFILE & PHOTO MODAL (Syncs to Dashboard) */}
+      {/* ================================================================= */}
+      <Modal
+        visible={showEditModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEditModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <ScrollView
+            style={{ width: '100%', maxHeight: '92%' }}
+            contentContainerStyle={styles.modalBox}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text style={styles.modalTitle}>✏️ প্রোফাইল তথ্য ও ছবি পরিবর্তন</Text>
+            <Text style={styles.modalSub}>
+              এখান থেকে আপনার ছবি ও তথ্য পরিবর্তন করলে সাথে সাথেই ওয়েব অ্যাডমিন ড্যাশবোর্ডে আপডেট হবে।
+            </Text>
+
+            {/* Avatar Preview + Camera/Gallery Buttons */}
+            <View style={{ alignItems: 'center', marginVertical: 12 }}>
+              {editAvatar ? (
+                <Image source={{ uri: editAvatar }} style={styles.editAvatarPreview} />
+              ) : (
+                <View style={[styles.avatarFallback, { width: 82, height: 82, borderRadius: 41 }]}>
+                  <Text style={[styles.avatarFallbackText, { fontSize: 32 }]}>
+                    {(editName || 'ক').charAt(0)}
+                  </Text>
+                </View>
+              )}
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <TouchableOpacity style={styles.photoBtn} onPress={() => handlePickAvatar('camera')}>
+                  <Text style={styles.photoBtnText}>📷 ক্যামেরা</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.photoBtn} onPress={() => handlePickAvatar('gallery')}>
+                  <Text style={styles.photoBtnText}>🖼️ গ্যালারি থেকে ছবি</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text style={styles.fieldLabel}>পুরো নাম *</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editName}
+              onChangeText={setEditName}
+              placeholder="আপনার পুরো নাম"
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>মোবাইল নম্বর (১১ ডিজিট) *</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editPhone}
+              onChangeText={setEditPhone}
+              keyboardType="phone-pad"
+              placeholder="017XXXXXXXX"
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>ইমেইল ঠিকানা</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editEmail}
+              onChangeText={setEditEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholder="yourname@gmail.com"
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>রক্তের গ্রুপ</Text>
+            <View style={styles.chipRow}>
+              {BLOOD_GROUPS.map((bg) => (
+                <TouchableOpacity
+                  key={bg}
+                  style={[styles.chip, editBlood === bg && styles.chipActive]}
+                  onPress={() => setEditBlood(bg)}
+                >
+                  <Text style={[styles.chipText, editBlood === bg && styles.chipTextActive]}>{bg}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>পদবি / দায়িত্ব</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editDesignation}
+              onChangeText={setEditDesignation}
+              placeholder="যেমন: গ্রাম সাংগঠনিক সম্পাদক"
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>সংক্ষিপ্ত পরিচিতি (Bio)</Text>
+            <TextInput
+              style={[styles.modalInput, { minHeight: 54 }]}
+              value={editBio}
+              onChangeText={setEditBio}
+              multiline
+              placeholder="দলীয় কাজের অভিজ্ঞতা বা দায়িত্ব সম্পর্কে লিখুন..."
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>জাতীয় পরিচয়পত্র নম্বর (NID)</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editNid}
+              onChangeText={setEditNid}
+              keyboardType="number-pad"
+              placeholder="NID নম্বর"
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.fieldLabel}>বিভাগ</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {BD_DIVISIONS_DISTRICTS.map((d) => (
+                <TouchableOpacity
+                  key={d.id}
+                  style={[styles.chip, editDivision === d.bn && styles.chipActive]}
+                  onPress={() => handleSelectEditDivision(d.bn)}
+                >
+                  <Text style={[styles.chipText, editDivision === d.bn && styles.chipTextActive]}>{d.bn}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={styles.fieldLabel}>জেলা ({editDivision} বিভাগ)</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {currentDivObj.districts.map((dist) => (
+                <TouchableOpacity
+                  key={dist}
+                  style={[styles.chip, editDistrict === dist && styles.chipActive]}
+                  onPress={() => setEditDistrict(dist)}
+                >
+                  <Text style={[styles.chipText, editDistrict === dist && styles.chipTextActive]}>{dist}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={styles.fieldLabel}>থানা / উপজেলা</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={editUpazila}
+              onChangeText={setEditUpazila}
+              placeholder="থানা / উপজেলা"
+              placeholderTextColor="#64748b"
+            />
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>ইউনিয়ন / ওয়ার্ড</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={editUnion}
+                  onChangeText={setEditUnion}
+                  placeholder="ইউনিয়ন"
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>গ্রাম / মহল্লা</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  value={editVillage}
+                  onChangeText={setEditVillage}
+                  placeholder="গ্রাম"
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+              <TouchableOpacity
+                style={[styles.cancelModalBtn, { flex: 1 }]}
+                onPress={() => setShowEditModal(false)}
+              >
+                <Text style={{ color: '#cbd5e1', fontWeight: '800', fontSize: 12 }}>বাতিল</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.saveModalBtn, { flex: 2 }]}
+                onPress={handleSaveProfile}
+                disabled={savingProfile}
+              >
+                {savingProfile ? (
+                  <ActivityIndicator color="#03150e" />
+                ) : (
+                  <Text style={{ color: '#03150e', fontWeight: '900', fontSize: 13 }}>
+                    ✓ তথ্য ও ছবি সংরক্ষণ করুন
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -159,39 +616,74 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   idCard: {
-    backgroundColor: '#064e3b',
-    borderRadius: 24,
+    backgroundColor: '#0f172a',
+    borderRadius: 22,
     padding: 18,
-    borderWidth: 1,
-    borderColor: '#10b981',
+    borderWidth: 1.5,
+    borderColor: '#10b98166',
   },
-  idTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  idBrand: { color: '#a7f3d0', fontSize: 11, fontWeight: '900' },
-  providerBadge: { backgroundColor: '#022c22', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  providerText: { color: '#34d399', fontSize: 10, fontWeight: '800' },
-  name: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 10 },
-  role: { color: '#a7f3d0', fontSize: 12, fontWeight: '700', marginTop: 2 },
-  unit: { color: '#ecfdf5', fontSize: 11, marginTop: 6 },
-  qrFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#10b98144',
+  idTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  idBrand: { color: '#34d399', fontSize: 11, fontWeight: '900' },
+  providerBadge: {
+    backgroundColor: '#1e293b',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 99,
   },
-  metaLabel: { color: '#d1fae5', fontSize: 11, marginBottom: 2 },
-  qrToken: { color: '#fbbf24', fontSize: 11, fontWeight: '800', marginTop: 4 },
-  qrBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
+  providerText: { color: '#38bdf8', fontSize: 10, fontWeight: '800' },
+  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatarImg: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#34d399',
+  },
+  avatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: '#10b98133',
+    borderWidth: 2,
+    borderColor: '#34d399',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qrBoxText: { color: '#022c22', fontWeight: '900', fontSize: 12, textAlign: 'center' },
+  avatarFallbackText: { color: '#34d399', fontSize: 26, fontWeight: '900' },
+  name: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  role: { color: '#34d399', fontSize: 11, fontWeight: '700', marginTop: 2 },
+  unit: { color: '#94a3b8', fontSize: 11, marginTop: 3 },
+  bioText: { color: '#cbd5e1', fontSize: 11, marginTop: 10, fontStyle: 'italic' },
+  qrFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+  },
+  metaLabel: { color: '#cbd5e1', fontSize: 11, marginBottom: 2 },
+  qrToken: { color: '#fbbf24', fontSize: 11, fontWeight: '800', marginTop: 2 },
+  qrBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrBoxText: { color: '#080d1a', fontSize: 12, fontWeight: '900', textAlign: 'center' },
+  editProfileBtn: {
+    marginTop: 12,
+    backgroundColor: '#0284c722',
+    borderWidth: 1,
+    borderColor: '#38bdf855',
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  editProfileBtnText: { color: '#38bdf8', fontSize: 12, fontWeight: '900' },
   card: {
     backgroundColor: '#0f172a',
     borderRadius: 20,
@@ -200,47 +692,187 @@ const styles = StyleSheet.create({
     borderColor: '#1e293b',
   },
   cardTitle: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  cardSub: { color: '#94a3b8', fontSize: 10, marginTop: 2 },
-  refreshBtn: { backgroundColor: '#10b98122', borderWidth: 1, borderColor: '#10b981', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
-  refreshText: { color: '#34d399', fontSize: 11, fontWeight: '800' },
+  cardSub: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
+  totalPtsBadge: {
+    backgroundColor: '#451a03',
+    borderWidth: 1,
+    borderColor: '#f59e0b55',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  totalPtsNum: { color: '#fbbf24', fontSize: 18, fontWeight: '900' },
+  totalPtsSub: { color: '#fde68a', fontSize: 9, fontWeight: '700' },
+  pointGuideRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 10,
+  },
+  pointGuideChip: {
+    backgroundColor: '#1e293b',
+    color: '#cbd5e1',
+    fontSize: 10,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 99,
+    overflow: 'hidden',
+  },
+  pointLogRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#080d1a',
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+  },
+  pointLogTitle: { color: '#f8fafc', fontSize: 12, fontWeight: '800' },
+  pointLogDesc: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
+  pointLogMeta: { color: '#64748b', fontSize: 10, marginTop: 3 },
+  pointGainPill: {
+    backgroundColor: '#10b98122',
+    borderWidth: 1,
+    borderColor: '#10b98155',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  pointGainText: { color: '#34d399', fontSize: 12, fontWeight: '900' },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+  },
+  pageBtn: {
+    backgroundColor: '#1e293b',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  pageBtnDisabled: { opacity: 0.4 },
+  pageBtnText: { color: '#e2e8f0', fontSize: 11, fontWeight: '800' },
+  pageInfo: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
+  refreshBtn: {
+    backgroundColor: '#0284c733',
+    borderWidth: 1,
+    borderColor: '#0284c766',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  refreshText: { color: '#38bdf8', fontSize: 11, fontWeight: '800' },
   permRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
   },
-  permLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600', flex: 1 },
-  permBadge: { fontSize: 10, fontWeight: '900', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  permOn: { backgroundColor: '#10b98122', color: '#34d399' },
-  permOff: { backgroundColor: '#334155', color: '#94a3b8' },
+  permLabel: { color: '#cbd5e1', fontSize: 12, flex: 1 },
+  permBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 99 },
+  permOn: { backgroundColor: '#10b98122' },
+  permOff: { backgroundColor: '#f43f5e22' },
+  permBadgeText: { fontSize: 10, fontWeight: '900' },
   input: {
+    flex: 1,
     backgroundColor: '#080d1a',
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: '#334155',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     color: '#fff',
     fontSize: 12,
-    marginTop: 10,
   },
-  saveServerBtn: {
-    backgroundColor: '#0e7490',
-    paddingVertical: 11,
+  saveBtn: {
+    backgroundColor: '#10b981',
+    paddingHorizontal: 16,
     borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 10,
+    justifyContent: 'center',
   },
-  saveServerText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  saveBtnText: { color: '#03150e', fontSize: 12, fontWeight: '900' },
   logoutBtn: {
+    backgroundColor: '#f43f5e22',
+    borderWidth: 1,
+    borderColor: '#f43f5e55',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  logoutText: { color: '#fda4af', fontSize: 12, fontWeight: '900' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.88)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  modalBox: {
+    backgroundColor: '#0f172a',
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  modalTitle: { color: '#fff', fontSize: 16, fontWeight: '900', textAlign: 'center' },
+  modalSub: { color: '#94a3b8', fontSize: 11, textAlign: 'center', marginTop: 4 },
+  editAvatarPreview: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 2.5,
+    borderColor: '#34d399',
+  },
+  photoBtn: {
     backgroundColor: '#1e293b',
     borderWidth: 1,
-    borderColor: '#e11d4866',
-    paddingVertical: 14,
-    borderRadius: 14,
+    borderColor: '#38bdf855',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  photoBtnText: { color: '#38bdf8', fontSize: 11, fontWeight: '800' },
+  fieldLabel: { color: '#cbd5e1', fontSize: 11, fontWeight: '800', marginTop: 10, marginBottom: 4 },
+  modalInput: {
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    color: '#fff',
+    fontSize: 12,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: {
+    backgroundColor: '#080d1a',
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  chipActive: { backgroundColor: '#10b98133', borderColor: '#34d399' },
+  chipText: { color: '#94a3b8', fontSize: 11, fontWeight: '700' },
+  chipTextActive: { color: '#34d399', fontWeight: '900' },
+  cancelModalBtn: {
+    backgroundColor: '#1e293b',
+    paddingVertical: 12,
+    borderRadius: 12,
     alignItems: 'center',
   },
-  logoutText: { color: '#fda4af', fontWeight: '900', fontSize: 13 },
+  saveModalBtn: {
+    backgroundColor: '#10b981',
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
 });

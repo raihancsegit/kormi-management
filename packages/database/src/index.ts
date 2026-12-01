@@ -16,7 +16,10 @@ import {
   BloodSosRequest,
   PartyEventItem,
   PosterTemplate,
-  VoterSurveyEntry
+  VoterSurveyEntry,
+  PointActivityEntry,
+  PointActionType,
+  PaginatedResult
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -32,8 +35,25 @@ import {
   SEED_BLOOD_REQUESTS,
   SEED_PARTY_EVENTS,
   SEED_POSTER_TEMPLATES,
-  SEED_VOTER_SURVEYS
+  SEED_VOTER_SURVEYS,
+  SEED_POINT_ACTIVITIES,
+  POINT_REWARDS
 } from './seed-data';
+
+export function paginateArray<T>(items: T[], page = 1, limit = 15): PaginatedResult<T> {
+  const safeLimit = Math.max(1, Math.min(100, Number(limit) || 15));
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / safeLimit));
+  const safePage = Math.max(1, Math.min(totalPages, Number(page) || 1));
+  const start = (safePage - 1) * safeLimit;
+  return {
+    items: items.slice(start, start + safeLimit),
+    total,
+    page: safePage,
+    limit: safeLimit,
+    totalPages
+  };
+}
 
 export class KormiDatabaseStore {
   private static instance: KormiDatabaseStore;
@@ -55,6 +75,7 @@ export class KormiDatabaseStore {
   public partyEvents: PartyEventItem[] = [...SEED_PARTY_EVENTS];
   public posterTemplates: PosterTemplate[] = [...SEED_POSTER_TEMPLATES];
   public voterSurveys: VoterSurveyEntry[] = [...SEED_VOTER_SURVEYS];
+  public pointActivities: PointActivityEntry[] = [...SEED_POINT_ACTIVITIES];
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -105,6 +126,126 @@ export class KormiDatabaseStore {
     if (idx === -1) return null;
     this.users[idx] = { ...this.users[idx], ...updates };
     return this.users[idx];
+  }
+
+  // Safe self-service profile edit (strictly whitelisted fields — prevents privilege escalation!)
+  public updateUserProfile(
+    id: string,
+    updates: {
+      full_name?: string;
+      phone?: string;
+      email?: string;
+      nid_number?: string;
+      blood_group?: string;
+      designation_bn?: string;
+      bio_bn?: string;
+      avatar_url?: string;
+      division_name_bn?: string;
+      district_name_bn?: string;
+      upazila_name_bn?: string;
+      union_name_bn?: string;
+      village_name_bn?: string;
+    }
+  ): CadreUser | null {
+    const idx = this.users.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    const prev = this.users[idx];
+    const nextDiv = updates.division_name_bn !== undefined ? updates.division_name_bn : prev.division_name_bn;
+    const nextDist = updates.district_name_bn !== undefined ? updates.district_name_bn : prev.district_name_bn;
+    const nextUpz = updates.upazila_name_bn !== undefined ? updates.upazila_name_bn : prev.upazila_name_bn;
+    const nextUni = updates.union_name_bn !== undefined ? updates.union_name_bn : prev.union_name_bn;
+    const nextVil = updates.village_name_bn !== undefined ? updates.village_name_bn : prev.village_name_bn;
+    const rebuiltUnit = [nextVil, nextUni, nextUpz, nextDist].filter(Boolean).join(' • ');
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    this.users[idx] = {
+      ...prev,
+      full_name: updates.full_name !== undefined && updates.full_name.trim() ? updates.full_name.trim() : prev.full_name,
+      phone: updates.phone !== undefined && updates.phone.trim() ? updates.phone.trim() : prev.phone,
+      email: updates.email !== undefined ? updates.email.trim().toLowerCase() : prev.email,
+      nid_number: updates.nid_number !== undefined ? updates.nid_number.trim() : prev.nid_number,
+      blood_group: updates.blood_group !== undefined ? updates.blood_group.trim() : prev.blood_group,
+      designation_bn: updates.designation_bn !== undefined ? updates.designation_bn.trim() : prev.designation_bn,
+      bio_bn: updates.bio_bn !== undefined ? updates.bio_bn.trim() : prev.bio_bn,
+      avatar_url: updates.avatar_url !== undefined ? updates.avatar_url : prev.avatar_url,
+      division_name_bn: nextDiv,
+      district_name_bn: nextDist,
+      upazila_name_bn: nextUpz,
+      union_name_bn: nextUni,
+      village_name_bn: nextVil,
+      unit_name_bn: rebuiltUnit || prev.unit_name_bn,
+      profile_updated_at: nowStr
+    };
+    return this.users[idx];
+  }
+
+  // Transparent Party Contribution & Points Ledger (Auto-updates user loyalty_points)
+  public awardPoints(input: {
+    cadre_id: string;
+    cadre_name?: string;
+    action_type: PointActionType;
+    points?: number;
+    title_bn?: string;
+    description_bn: string;
+    reference_id?: string;
+    verified_by?: string;
+  }): PointActivityEntry | null {
+    const user = this.users.find((u) => u.id === input.cadre_id);
+    const rewardMeta = POINT_REWARDS[input.action_type] || POINT_REWARDS.FIELD_REPORT;
+    const pts = typeof input.points === 'number' && !Number.isNaN(input.points) ? input.points : rewardMeta.points;
+    if (pts === 0) return null;
+
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const entry: PointActivityEntry = {
+      id: `pts-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      cadre_id: input.cadre_id,
+      cadre_name: input.cadre_name || user?.full_name || 'দলীয় কর্মী',
+      action_type: input.action_type,
+      points: pts,
+      title_bn: input.title_bn || rewardMeta.title_bn,
+      description_bn: input.description_bn,
+      reference_id: input.reference_id,
+      verified_by: input.verified_by || 'স্বয়ংক্রিয় সিস্টেম',
+      created_at: nowStr
+    };
+    this.pointActivities.unshift(entry);
+    if (user) {
+      user.loyalty_points = Math.max(0, (user.loyalty_points || 0) + pts);
+    }
+    return entry;
+  }
+
+  public getPointActivities(cadreId?: string): PointActivityEntry[] {
+    if (cadreId) {
+      return this.pointActivities.filter((p) => p.cadre_id === cadreId);
+    }
+    return this.pointActivities;
+  }
+
+  // Single-pass O(N) aggregation map to avoid N+1 per-cadre queries!
+  public getPointStatsByCadreMap(): Record<string, { count: number; earned: number; lastAction?: string }> {
+    const map: Record<string, { count: number; earned: number; lastAction?: string }> = {};
+    for (const act of this.pointActivities) {
+      if (!map[act.cadre_id]) {
+        map[act.cadre_id] = { count: 0, earned: 0, lastAction: act.title_bn };
+      }
+      map[act.cadre_id].count += 1;
+      map[act.cadre_id].earned += act.points;
+    }
+    return map;
   }
 
   public approveOrRejectUser(
@@ -166,6 +307,16 @@ export class KormiDatabaseStore {
       created_at: 'এইমাত্র'
     };
     this.posts.unshift(newPost);
+    if (data.author_id) {
+      this.awardPoints({
+        cadre_id: data.author_id,
+        cadre_name: data.author_name,
+        action_type: 'FIELD_REPORT',
+        description_bn: `মাঠের পোস্ট / আপডেট: ${data.caption.slice(0, 80)}`,
+        reference_id: newPost.id,
+        verified_by: 'সোশ্যাল ফিড সিস্টেম'
+      });
+    }
     return newPost;
   }
 
@@ -215,6 +366,16 @@ export class KormiDatabaseStore {
     this.kpis.pending_dossiers++;
     if (data.severity === 'CRITICAL_EMERGENCY') {
       this.kpis.critical_red_alerts++;
+    }
+    if (data.reporter_id) {
+      this.awardPoints({
+        cadre_id: data.reporter_id,
+        cadre_name: data.reporter_name,
+        action_type: 'COMPLAINT_EVIDENCE',
+        description_bn: `প্রমাণসহ অভিযোগ দাখিল (${nextCaseNum}): ${data.accused_person_name}`,
+        reference_id: newDossier.id,
+        verified_by: 'ভিজিল্যান্স মনিটরিং'
+      });
     }
     return newDossier;
   }
@@ -288,6 +449,16 @@ export class KormiDatabaseStore {
       created_at: new Date().toISOString().split('T')[0]
     };
     this.fundTransactions.unshift(item);
+    if (data.cadre_id && data.tx_type !== 'WELFARE_PAYOUT') {
+      this.awardPoints({
+        cadre_id: data.cadre_id,
+        cadre_name: data.cadre_name,
+        action_type: 'FUND_CONTRIBUTION',
+        description_bn: `দলীয় তহবিলে ৳${data.amount_bdt} প্রদান (${data.payment_method} - ${data.trx_id})`,
+        reference_id: item.id,
+        verified_by: 'তহবিল অডিট সিস্টেম'
+      });
+    }
     return item;
   }
 
@@ -351,8 +522,15 @@ export class KormiDatabaseStore {
     if (!already) {
       const now = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
       evt.attendees.unshift({ ...attendee, checked_in_at: now });
-      const user = this.users.find((u) => u.id === attendee.cadre_id);
-      if (user) user.loyalty_points += evt.points_reward;
+      this.awardPoints({
+        cadre_id: attendee.cadre_id,
+        cadre_name: attendee.cadre_name,
+        action_type: 'EVENT_CHECKIN',
+        points: evt.points_reward,
+        description_bn: `${evt.title_bn} (কোড: ${evt.event_code}) — GPS যাচাইকৃত উপস্থিতি`,
+        reference_id: evt.id,
+        verified_by: 'QR + GPS অটো-ভেরিফাইড'
+      });
     }
     return evt;
   }
@@ -387,6 +565,16 @@ export class KormiDatabaseStore {
       created_at: 'এইমাত্র'
     };
     this.voterSurveys.unshift(item);
+    if (data.surveyor_id) {
+      this.awardPoints({
+        cadre_id: data.surveyor_id,
+        cadre_name: data.surveyor_name,
+        action_type: 'VOTER_SURVEY',
+        description_bn: `${data.union_bn}, ${data.village_bn} এলাকায় ডোর-টু-ডোর জনমত জরিপ জমা`,
+        reference_id: item.id,
+        verified_by: 'সার্ভে এনালিটিক্স'
+      });
+    }
     return item;
   }
 

@@ -80,6 +80,65 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   const [surveyIssue, setSurveyIssue] = useState('দ্রব্যমূল্যের ঊর্ধ্বগতি ও কর্মসংস্থান');
   const [surveyNotes, setSurveyNotes] = useState('');
 
+  // Pagination state across all Mobile Service Lists (5 per page)
+  const [fundPage, setFundPage] = useState(1);
+  const [bloodPage, setBloodPage] = useState(1);
+  const [donorPage, setDonorPage] = useState(1);
+  const [leaderPage, setLeaderPage] = useState(1);
+  const PAGE_SIZE = 5;
+
+  const renderMiniPager = (
+    page: number,
+    totalItems: number,
+    onChange: (next: number) => void
+  ) => {
+    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    if (totalPages <= 1) return null;
+    return (
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: 10,
+          paddingTop: 8,
+          borderTopWidth: 1,
+          borderTopColor: '#1e293b',
+        }}
+      >
+        <TouchableOpacity
+          disabled={page <= 1}
+          onPress={() => onChange(page - 1)}
+          style={{
+            backgroundColor: '#1e293b',
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 8,
+            opacity: page <= 1 ? 0.4 : 1,
+          }}
+        >
+          <Text style={{ color: '#e2e8f0', fontSize: 10, fontWeight: '800' }}>← পূর্ববর্তী</Text>
+        </TouchableOpacity>
+        <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: '700' }}>
+          পেজ {page}/{totalPages} ({totalItems}টি)
+        </Text>
+        <TouchableOpacity
+          disabled={page >= totalPages}
+          onPress={() => onChange(page + 1)}
+          style={{
+            backgroundColor: '#1e293b',
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 8,
+            opacity: page >= totalPages ? 0.4 : 1,
+          }}
+        >
+          <Text style={{ color: '#e2e8f0', fontSize: 10, fontWeight: '800' }}>পরবর্তী →</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   useEffect(() => {
     mobileApi.getFunds().then(setFunds);
     mobileApi.getBloodRequests().then(setBloodRequests);
@@ -220,6 +279,13 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
     try {
       await Share.share({
         message: `${selectedTpl.slogan_bn}\n${posterCustomLine ? posterCustomLine + '\n' : ''}\n— ${currentUser.full_name}\n${currentUser.designation_bn || ROLE_LABELS_BN[currentUser.role]}\n${currentUser.unit_name_bn || ''}\n#কর্মীশক্তি #পরিবর্তনের_ডাক`,
+      });
+      await mobileApi.awardActionPoints({
+        cadre_id: currentUser.id,
+        cadre_name: currentUser.full_name,
+        action_type: 'POSTER_CAMPAIGN',
+        points: 15,
+        description_bn: `দলীয় প্রচারণা পোস্টার শেয়ার: ${selectedTpl.title_bn}`,
       });
     } catch {
       Alert.alert('শেয়ার প্রস্তুত', 'আপনার দলীয় পোস্টার বার্তা শেয়ারের জন্য প্রস্তুত!');
@@ -370,8 +436,8 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
             </View>
 
             <View style={styles.card}>
-              <Text style={styles.title}>🧾 সাম্প্রতিক তহবিল ও কল্যাণ রশিদ</Text>
-              {funds.slice(0, 5).map((f) => (
+              <Text style={styles.title}>🧾 সাম্প্রতিক তহবিল ও কল্যাণ রশিদ ({funds.length})</Text>
+              {funds.slice((fundPage - 1) * PAGE_SIZE, fundPage * PAGE_SIZE).map((f) => (
                 <View key={f.id} style={styles.listItem}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemTitle}>{f.cadre_name} • ৳{f.amount_bdt}</Text>
@@ -383,6 +449,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   </Text>
                 </View>
               ))}
+              {renderMiniPager(fundPage, funds.length, setFundPage)}
             </View>
           </>
         )}
@@ -436,7 +503,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
             {/* Active Blood SOS Requests */}
             <View style={styles.card}>
               <Text style={styles.title}>🩸 চলমান জরুরি রক্তের আবেদন ({bloodRequests.length})</Text>
-              {bloodRequests.map((req) => (
+              {bloodRequests.slice((bloodPage - 1) * PAGE_SIZE, bloodPage * PAGE_SIZE).map((req) => (
                 <View key={req.id} style={styles.listItem}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemTitle}>[{req.blood_group}] {req.patient_name}</Text>
@@ -451,17 +518,21 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               ))}
+              {renderMiniPager(bloodPage, bloodRequests.length, setBloodPage)}
             </View>
 
             {/* Nearby Party Blood Donors Directory */}
             <View style={styles.card}>
-              <Text style={styles.title}>🔍 দলীয় রক্তদাতা কর্মী খুঁজুন</Text>
+              <Text style={styles.title}>🔍 দলীয় রক্তদাতা কর্মী খুঁজুন ({matchingDonors.length})</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginVertical: 8 }}>
                 {BLOOD_GROUPS.map((bg) => (
                   <TouchableOpacity
                     key={bg}
                     style={[styles.miniChip, donorFilterGroup === bg && styles.miniChipActive]}
-                    onPress={() => setDonorFilterGroup(bg)}
+                    onPress={() => {
+                      setDonorFilterGroup(bg);
+                      setDonorPage(1);
+                    }}
                   >
                     <Text style={[styles.miniChipText, donorFilterGroup === bg && styles.miniChipTextActive]}>
                       {bg === 'ALL' ? 'সব গ্রুপ' : bg}
@@ -469,7 +540,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-              {matchingDonors.map((d) => (
+              {matchingDonors.slice((donorPage - 1) * PAGE_SIZE, donorPage * PAGE_SIZE).map((d) => (
                 <View key={d.id} style={styles.listItem}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemTitle}>{d.full_name} ({d.blood_group || 'O+'})</Text>
@@ -483,6 +554,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               ))}
+              {renderMiniPager(donorPage, matchingDonors.length, setDonorPage)}
             </View>
           </>
         )}
@@ -525,10 +597,10 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
             )}
 
             <View style={styles.card}>
-              <Text style={styles.title}>🏆 সক্রিয় কর্মী মূল্যায়ন লিডারবোর্ড (পদোন্নতি তালিকা)</Text>
-              {leaderboard.slice(0, 6).map((c, idx) => (
+              <Text style={styles.title}>🏆 সক্রিয় কর্মী মূল্যায়ন লিডারবোর্ড ({leaderboard.length} জন)</Text>
+              {leaderboard.slice((leaderPage - 1) * PAGE_SIZE, leaderPage * PAGE_SIZE).map((c, idx) => (
                 <View key={c.id} style={styles.listItem}>
-                  <Text style={styles.rankNum}>#{idx + 1}</Text>
+                  <Text style={styles.rankNum}>#{(leaderPage - 1) * PAGE_SIZE + idx + 1}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.itemTitle}>{c.full_name}</Text>
                     <Text style={styles.itemSub}>{c.designation_bn} • {c.unit_name_bn}</Text>
@@ -536,6 +608,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   <Text style={styles.pointsBadge}>{c.loyalty_points} pts</Text>
                 </View>
               ))}
+              {renderMiniPager(leaderPage, leaderboard.length, setLeaderPage)}
             </View>
           </>
         )}

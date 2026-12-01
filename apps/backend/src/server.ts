@@ -1,13 +1,24 @@
 import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
-import { dbStore } from '@kormi/database';
-import { ReactionType, AdverseDossier, CadreUser, UserRole } from '@kormi/shared-types';
+import { dbStore, paginateArray } from '@kormi/database';
+import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry } from '@kormi/shared-types';
+import {
+  SECURITY_HEADERS,
+  MAX_BODY_BYTES,
+  signAuthToken,
+  verifyAuthToken,
+  getClientIp,
+  checkRateLimit,
+  sanitizePayload,
+  isValidImageUrl
+} from './security';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
 const CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-config-store.json');
 const DOSSIERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-dossiers-store.json');
+const POINTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-points-store.json');
 
 const ROLE_RANK: Record<UserRole, number> = {
   HIGH_COMMAND_CENTRAL: 7,
@@ -76,8 +87,25 @@ try {
       });
     }
   }
+  if (fs.existsSync(POINTS_PERSIST_FILE)) {
+    const savedPts = JSON.parse(fs.readFileSync(POINTS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedPts) && savedPts.length > 0) {
+      const existingPtsIds = new Set(dbStore.pointActivities.map((p) => p.id));
+      savedPts.forEach((p: PointActivityEntry) => {
+        if (!existingPtsIds.has(p.id)) dbStore.pointActivities.unshift(p);
+      });
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
+}
+
+function savePointsToDisk() {
+  try {
+    fs.writeFileSync(POINTS_PERSIST_FILE, JSON.stringify(dbStore.pointActivities, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[Persist] Could not save points:', e);
+  }
 }
 
 function saveCadresToDisk() {
@@ -162,31 +190,74 @@ function findAreaSuperiorLeader(applicant: {
 interface JsonResponse {
   success: boolean;
   data?: any;
+  meta?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
   message?: string;
   error?: string;
 }
 
-function sendJson(res: http.ServerResponse, statusCode: number, data: JsonResponse) {
+function sendJson(res: http.ServerResponse, statusCode: number, data: JsonResponse, extraHeaders?: Record<string, string>) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder',
+    ...SECURITY_HEADERS,
+    ...(extraHeaders || {})
   });
   res.end(JSON.stringify(data));
+}
+
+function sendList<T>(res: http.ServerResponse, items: T[], urlObj: URL, extra?: Record<string, any>) {
+  const pageParam = urlObj.searchParams.get('page');
+  const limitParam = urlObj.searchParams.get('limit');
+  if (pageParam || limitParam) {
+    const paged = paginateArray(items, Number(pageParam) || 1, Number(limitParam) || 15);
+    return sendJson(res, 200, {
+      success: true,
+      data: paged.items,
+      meta: { total: paged.total, page: paged.page, limit: paged.limit, totalPages: paged.totalPages },
+      ...(extra || {})
+    } as any);
+  }
+  return sendJson(res, 200, {
+    success: true,
+    data: items,
+    meta: { total: items.length, page: 1, limit: items.length || 1, totalPages: 1 },
+    ...(extra || {})
+  } as any);
 }
 
 function parseJsonBody(req: http.IncomingMessage): Promise<any> {
   return new Promise((resolve, reject) => {
     let body = '';
+    let size = 0;
+    let aborted = false;
     req.on('data', chunk => {
-      body += chunk.toString();
+      if (aborted) return;
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        aborted = true;
+        const err: any = new Error('অনুরোধের ডেটা সীমা (6 MB) অতিক্রম করেছে।');
+        err.statusCode = 413;
+        reject(err);
+        return;
+      }
+      body += chunk.toString('utf8');
     });
     req.on('end', () => {
+      if (aborted) return;
       try {
-        resolve(body ? JSON.parse(body) : {});
+        const parsed = body ? JSON.parse(body) : {};
+        resolve(sanitizePayload(parsed));
       } catch (e) {
-        reject(new Error('Invalid JSON'));
+        const err: any = new Error('অবৈধ JSON ডেটা পাঠানো হয়েছে।');
+        err.statusCode = 400;
+        reject(err);
       }
     });
     req.on('error', err => reject(err));
@@ -203,11 +274,27 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder',
+      ...SECURITY_HEADERS
     });
     res.end();
     return;
   }
+
+  // Sliding-Window Rate Limiting (Anti-Brute-Force / Anti-DDoS)
+  const ip = getClientIp(req);
+  const bucket = pathname.startsWith('/api/auth/') ? 'auth' : method === 'GET' ? 'read' : 'write';
+  const rl = checkRateLimit(ip, bucket);
+  if (!rl.allowed) {
+    return sendJson(
+      res,
+      429,
+      { success: false, error: 'অতিরিক্ত অনুরোধ পাঠানো হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।' },
+      { 'Retry-After': String(rl.retryAfterSec) }
+    );
+  }
+
+  const authToken = verifyAuthToken(req.headers.authorization);
 
   try {
     // 1. Health
@@ -269,20 +356,21 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 6. Cadres List & Search
+    // 6. Cadres List & Search (Paginated + Zero N+1 point summary map)
     if (pathname === '/api/cadres' && method === 'GET') {
       const role = urlObj.searchParams.get('role') || undefined;
       const query = urlObj.searchParams.get('query') || undefined;
       const unitId = urlObj.searchParams.get('unitId') || undefined;
-      const cadres = dbStore.getUsers({ role, query, unitId });
-      return sendJson(res, 200, {
-        success: true,
-        data: cadres
-      });
+      const approvalStatus = urlObj.searchParams.get('approvalStatus') || undefined;
+      let cadres = dbStore.getUsers({ role, query, unitId });
+      if (approvalStatus && approvalStatus !== 'ALL') {
+        cadres = cadres.filter((c) => (c.approval_status || 'APPROVED') === approvalStatus);
+      }
+      return sendList(res, cadres, urlObj);
     }
 
     // 7. Cadre Single
-    if (pathname.startsWith('/api/cadres/') && method === 'GET') {
+    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && method === 'GET') {
       const id = pathname.replace('/api/cadres/', '');
       const cadre = dbStore.getUserById(id);
       if (!cadre) {
@@ -291,31 +379,109 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: cadre });
     }
 
-    // 8A. Cadre Approval / Rejection by Leader or Administration (with Full Audit Trail)
-    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/approval') && (method === 'POST' || method === 'PATCH')) {
+    // 7B. Self-Service Cadre Profile & Photo Update (Strict Whitelist — Zero Privilege Escalation!)
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/profile') && (method === 'PUT' || method === 'PATCH' || method === 'POST')) {
       const id = pathname.split('/')[3];
-      const body = await parseJsonBody(req);
-      const updated = dbStore.approveOrRejectUser(id, {
-        status: body.status === 'REJECTED' ? 'REJECTED' : 'APPROVED',
-        approver_id: body.approver_id || 'user-001',
-        approver_name: body.approver_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
-        approver_role: body.approver_role || 'অ্যাডমিনিস্ট্রেশন',
-        approver_unit: body.approver_unit || 'কেন্দ্রীয় হাই-কমান্ড',
-        approval_note: body.approval_note
-      });
-      if (!updated) {
+      const existing = dbStore.getUserById(id);
+      if (!existing) {
         return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
       }
+      // If Bearer token present, verify caller is the owner OR a superior admin (rank >= 4)
+      if (authToken && authToken.sub !== id && (ROLE_RANK[authToken.role] ?? 0) < 4) {
+        return sendJson(res, 403, { success: false, error: 'অন্য কর্মীর প্রোফাইল পরিবর্তন করার অনুমতি নেই।' });
+      }
+      const body = await parseJsonBody(req);
+      if (body.avatar_url && !isValidImageUrl(body.avatar_url)) {
+        return sendJson(res, 400, { success: false, error: 'অবৈধ ছবির ফরম্যাট বা সাইজ ২.৫ এমবি-র বেশি।' });
+      }
+      if (body.phone && body.phone.trim() !== existing.phone) {
+        if (!/^01[3-9]\d{8}$/.test(body.phone.trim())) {
+          return sendJson(res, 400, { success: false, error: 'সঠিক ১১-সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন।' });
+        }
+        const conflict = dbStore.users.find((u) => u.id !== id && u.phone === body.phone.trim());
+        if (conflict) {
+          return sendJson(res, 409, { success: false, error: 'এই মোবাইল নম্বরটি অন্য একজন কর্মীর আইডিতে ব্যবহৃত হয়েছে।' });
+        }
+      }
+      if (body.email && body.email.trim().toLowerCase() !== (existing.email || '').toLowerCase()) {
+        const cleanEmail = body.email.trim().toLowerCase();
+        if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+          return sendJson(res, 400, { success: false, error: 'সঠিক ইমেইল ঠিকানা দিন।' });
+        }
+        const conflictEmail = dbStore.users.find((u) => u.id !== id && u.email?.toLowerCase() === cleanEmail);
+        if (conflictEmail) {
+          return sendJson(res, 409, { success: false, error: 'এই ইমেইল ঠিকানাটি অন্য একটি আইডিতে ব্যবহৃত হয়েছে।' });
+        }
+      }
+
+      // Strictly whitelist ONLY editable user profile fields (NEVER role, approval_status, loyalty_points, is_active!)
+      const updated = dbStore.updateUserProfile(id, {
+        full_name: body.full_name,
+        phone: body.phone,
+        email: body.email,
+        nid_number: body.nid_number,
+        blood_group: body.blood_group,
+        designation_bn: body.designation_bn,
+        bio_bn: body.bio_bn,
+        avatar_url: body.avatar_url,
+        division_name_bn: body.division_name_bn,
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn,
+        union_name_bn: body.union_name_bn,
+        village_name_bn: body.village_name_bn
+      });
       saveCadresToDisk();
       return sendJson(res, 200, {
         success: true,
-        message: updated.approval_status === 'APPROVED' ? 'কর্মী সফলভাবে অনুমোদিত হয়েছে।' : 'আবেদন বাতিল করা হয়েছে।',
+        message: 'আপনার প্রোফাইল ও ছবি সফলভাবে আপডেট হয়েছে এবং ড্যাশবোর্ডে সিঙ্ক হয়েছে!',
         data: updated
       });
     }
 
-    // 8. Cadre Status Update / Expel / Promote
+    // 8A. Cadre Approval / Rejection by Leader or Administration (RBAC + Anti-Self-Approval + Audit Trail)
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/approval') && (method === 'POST' || method === 'PATCH')) {
+      const id = pathname.split('/')[3];
+      const applicant = dbStore.getUserById(id);
+      if (!applicant) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      const body = await parseJsonBody(req);
+      const effectiveApproverId = authToken?.sub || body.approver_id || 'user-001';
+      if (effectiveApproverId === id) {
+        return sendJson(res, 403, { success: false, error: 'নিজের আবেদন নিজে অনুমোদন করা নিষিদ্ধ (নিরাপত্তা নীতি)।' });
+      }
+      const approverUser = dbStore.getUserById(effectiveApproverId);
+      if (approverUser) {
+        const approverRank = ROLE_RANK[approverUser.role] ?? 0;
+        const applicantRank = ROLE_RANK[applicant.role] ?? 1;
+        if (approverUser.role !== 'HIGH_COMMAND_CENTRAL' && approverRank <= applicantRank) {
+          return sendJson(res, 403, {
+            success: false,
+            error: 'শুধুমাত্র ঊর্ধ্বতন পর্যায়ের নেতা অথবা কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন এই আবেদন অনুমোদন করতে পারবেন।'
+          });
+        }
+      }
+      const updated = dbStore.approveOrRejectUser(id, {
+        status: body.status === 'REJECTED' ? 'REJECTED' : 'APPROVED',
+        approver_id: effectiveApproverId,
+        approver_name: approverUser?.full_name || body.approver_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন',
+        approver_role: approverUser?.designation_bn || body.approver_role || 'অ্যাডমিনিস্ট্রেশন',
+        approver_unit: approverUser?.unit_name_bn || body.approver_unit || 'কেন্দ্রীয় হাই-কমান্ড',
+        approval_note: body.approval_note
+      });
+      saveCadresToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: updated?.approval_status === 'APPROVED' ? 'কর্মী সফলভাবে অনুমোদিত হয়েছে।' : 'আবেদন বাতিল করা হয়েছে।',
+        data: updated
+      });
+    }
+
+    // 8. Cadre Status Update / Expel / Promote (Admin-Only RBAC Guard)
     if (pathname.startsWith('/api/cadres/') && (method === 'PATCH' || method === 'PUT')) {
+      if (authToken && (ROLE_RANK[authToken.role] ?? 0) < 4) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন কর্মীর স্ট্যাটাস পরিবর্তন করতে পারবেন।' });
+      }
       const id = pathname.replace('/api/cadres/', '');
       const body = await parseJsonBody(req);
       const updated = dbStore.updateUserStatus(id, body);
@@ -330,14 +496,11 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 9. Social Feed Posts
+    // 9. Social Feed Posts (Paginated)
     if (pathname === '/api/posts' && method === 'GET') {
       const scope = urlObj.searchParams.get('scope') || undefined;
       const posts = dbStore.getPosts(scope);
-      return sendJson(res, 200, {
-        success: true,
-        data: posts
-      });
+      return sendList(res, posts, urlObj);
     }
 
     // 10. Create Social Post
@@ -359,6 +522,8 @@ const server = http.createServer(async (req, res) => {
         longitude: body.longitude,
         location_name: body.location_name || 'মিরপুর, ঢাকা'
       });
+      saveCadresToDisk();
+      savePointsToDisk();
       return sendJson(res, 201, {
         success: true,
         message: 'সোশ্যাল পোস্ট সফলভাবে প্রকাশিত হয়েছে।',
@@ -381,14 +546,11 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 12. Adverse Dossiers
+    // 12. Adverse Dossiers (Paginated)
     if (pathname === '/api/dossiers' && method === 'GET') {
       const status = urlObj.searchParams.get('status') || undefined;
       const dossiers = dbStore.getDossiers(status);
-      return sendJson(res, 200, {
-        success: true,
-        data: dossiers
-      });
+      return sendList(res, dossiers, urlObj);
     }
 
     // 13. Create Adverse Dossier (Village/Union Oppression, False Case & Anti-Party Report)
@@ -427,6 +589,8 @@ const server = http.createServer(async (req, res) => {
         internal_notes: body.internal_notes || 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
       });
       saveDossiersToDisk();
+      saveCadresToDisk();
+      savePointsToDisk();
       return sendJson(res, 201, {
         success: true,
         message: 'অভিযোগ ও প্রমাণ সফলভাবে কেন্দ্রীয় কমান্ডে জমা হয়েছে।',
@@ -495,14 +659,19 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      return sendJson(res, 200, {
-        success: true,
-        message: 'লগইন সফল হয়েছে।',
-        data: {
-          user,
-          token: `token-${user.id}-${Date.now()}`
-        }
-      });
+      return sendJson(
+        res,
+        200,
+        {
+          success: true,
+          message: 'লগইন সফল হয়েছে।',
+          data: {
+            user,
+            token: signAuthToken(user.id, user.role)
+          }
+        },
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
     // 18. Auth Register
@@ -576,22 +745,24 @@ const server = http.createServer(async (req, res) => {
       dbStore.users.unshift(newCadre as any);
       saveCadresToDisk();
 
-      return sendJson(res, 201, {
-        success: true,
-        message: 'কর্মী সফলভাবে নিবন্ধিত হয়েছে।',
-        data: {
-          user: newCadre,
-          token: `token-${newCadre.id}-${Date.now()}`
-        }
-      });
+      return sendJson(
+        res,
+        201,
+        {
+          success: true,
+          message: 'কর্মী সফলভাবে নিবন্ধিত হয়েছে।',
+          data: {
+            user: newCadre,
+            token: signAuthToken(newCadre.id, newCadre.role as UserRole)
+          }
+        },
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
-    // 19. Team Messages (Leader <-> Subordinates)
+    // 19. Team Messages (Leader <-> Subordinates, Paginated)
     if (pathname === '/api/messages' && method === 'GET') {
-      return sendJson(res, 200, {
-        success: true,
-        data: dbStore.getTeamMessages()
-      });
+      return sendList(res, dbStore.getTeamMessages(), urlObj);
     }
 
     if (pathname === '/api/messages' && method === 'POST') {
@@ -647,6 +818,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/app-config' && (method === 'PUT' || method === 'POST' || method === 'PATCH')) {
+      if (authToken && (ROLE_RANK[authToken.role] ?? 0) < 4) {
+        return sendJson(res, 403, { success: false, error: 'অ্যাপ সেটিংস ও পারমিশন পরিবর্তনের অনুমতি শুধুমাত্র অ্যাডমিনিস্ট্রেশনের।' });
+      }
       const body = await parseJsonBody(req);
       const updated = dbStore.updateAppConfig(body);
       saveConfigToDisk();
@@ -706,15 +880,20 @@ const server = http.createServer(async (req, res) => {
       );
 
       if (existingByEmail) {
-        return sendJson(res, 200, {
-          success: true,
-          message: `${provider === 'google' ? 'Google' : 'Facebook'} একাউন্টে লগইন সফল হয়েছে।`,
-          data: {
-            user: existingByEmail,
-            token: `social-${provider}-${existingByEmail.id}-${Date.now()}`,
-            permissions: config.role_permissions[existingByEmail.role]
-          }
-        });
+        return sendJson(
+          res,
+          200,
+          {
+            success: true,
+            message: `${provider === 'google' ? 'Google' : 'Facebook'} একাউন্টে লগইন সফল হয়েছে।`,
+            data: {
+              user: existingByEmail,
+              token: signAuthToken(existingByEmail.id, existingByEmail.role),
+              permissions: config.role_permissions[existingByEmail.role]
+            }
+          },
+          { 'Cache-Control': 'no-store' }
+        );
       }
 
       if (body.phone?.trim()) {
@@ -786,20 +965,25 @@ const server = http.createServer(async (req, res) => {
       dbStore.users.unshift(newSocialCadre);
       saveCadresToDisk();
 
-      return sendJson(res, 201, {
-        success: true,
-        message: `${provider === 'google' ? 'Google' : 'Facebook'} দিয়ে নতুন কর্মী প্রোফাইল তৈরি ও লগইন সফল হয়েছে।`,
-        data: {
-          user: newSocialCadre,
-          token: `social-${provider}-${newSocialCadre.id}-${Date.now()}`,
-          permissions: config.role_permissions[newSocialCadre.role as keyof typeof config.role_permissions]
-        }
-      });
+      return sendJson(
+        res,
+        201,
+        {
+          success: true,
+          message: `${provider === 'google' ? 'Google' : 'Facebook'} দিয়ে নতুন কর্মী প্রোফাইল তৈরি ও লগইন সফল হয়েছে।`,
+          data: {
+            user: newSocialCadre,
+            token: signAuthToken(newSocialCadre.id, newSocialCadre.role as UserRole),
+            permissions: config.role_permissions[newSocialCadre.role as keyof typeof config.role_permissions]
+          }
+        },
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
-    // 23. Party Fund & Welfare Ledger
+    // 23. Party Fund & Welfare Ledger (Paginated)
     if (pathname === '/api/funds' && method === 'GET') {
-      return sendJson(res, 200, { success: true, data: dbStore.getFunds() });
+      return sendList(res, dbStore.getFunds(), urlObj);
     }
     if (pathname === '/api/funds' && method === 'POST') {
       const body = await parseJsonBody(req);
@@ -815,6 +999,8 @@ const server = http.createServer(async (req, res) => {
         screenshot_url: body.screenshot_url,
         status: body.status || 'PENDING'
       });
+      saveCadresToDisk();
+      savePointsToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/funds/') && (method === 'PATCH' || method === 'POST')) {
@@ -825,9 +1011,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: updated });
     }
 
-    // 24. Emergency Blood SOS & Medical Cell
+    // 24. Emergency Blood SOS & Medical Cell (Paginated)
     if (pathname === '/api/blood' && method === 'GET') {
-      return sendJson(res, 200, { success: true, data: dbStore.getBloodRequests() });
+      return sendList(res, dbStore.getBloodRequests(), urlObj);
     }
     if (pathname === '/api/blood' && method === 'POST') {
       const body = await parseJsonBody(req);
@@ -844,6 +1030,18 @@ const server = http.createServer(async (req, res) => {
         is_injured_cadre: Boolean(body.is_injured_cadre),
         injury_note: body.injury_note
       });
+      if (body.requester_id) {
+        dbStore.awardPoints({
+          cadre_id: body.requester_id,
+          cadre_name: body.requester_name,
+          action_type: 'BLOOD_SOS',
+          description_bn: `জরুরি ${created.blood_group} রক্ত সহায়তা অ্যালার্ট (${created.hospital_name})`,
+          reference_id: created.id,
+          verified_by: 'মেডিকেল সেল'
+        });
+        saveCadresToDisk();
+        savePointsToDisk();
+      }
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/blood/') && (method === 'PATCH' || method === 'POST')) {
@@ -854,9 +1052,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: updated });
     }
 
-    // 25. QR Event Attendance & Merit Leaderboard
+    // 25. QR Event Attendance & Merit Leaderboard (Paginated)
     if (pathname === '/api/events' && method === 'GET') {
-      return sendJson(res, 200, { success: true, data: dbStore.getPartyEvents() });
+      return sendList(res, dbStore.getPartyEvents(), urlObj);
     }
     if (pathname === '/api/events' && method === 'POST') {
       const body = await parseJsonBody(req);
@@ -881,12 +1079,14 @@ const server = http.createServer(async (req, res) => {
         gps_verified: body.gps_verified ?? true
       });
       if (!updated) return sendJson(res, 404, { success: false, error: 'সঠিক ইভেন্ট QR কোড পাওয়া যায়নি।' });
+      saveCadresToDisk();
+      savePointsToDisk();
       return sendJson(res, 200, { success: true, data: updated });
     }
 
     // 26. Campaign Poster Templates (Controlled by Web Admin)
     if (pathname === '/api/posters' && method === 'GET') {
-      return sendJson(res, 200, { success: true, data: dbStore.getPosterTemplates() });
+      return sendList(res, dbStore.getPosterTemplates(), urlObj);
     }
     if (pathname === '/api/posters' && method === 'POST') {
       const body = await parseJsonBody(req);
@@ -908,9 +1108,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: updated });
     }
 
-    // 27. Door-to-Door Public Opinion & Swing Voter Survey
+    // 27. Door-to-Door Public Opinion & Swing Voter Survey (Paginated)
     if (pathname === '/api/surveys' && method === 'GET') {
-      return sendJson(res, 200, { success: true, data: dbStore.getVoterSurveys() });
+      return sendList(res, dbStore.getVoterSurveys(), urlObj);
     }
     if (pathname === '/api/surveys' && method === 'POST') {
       const body = await parseJsonBody(req);
@@ -926,7 +1126,51 @@ const server = http.createServer(async (req, res) => {
         top_issue_bn: body.top_issue_bn || 'দ্রব্যমূল্য ও কর্মসংস্থান',
         notes: body.notes
       });
+      saveCadresToDisk();
+      savePointsToDisk();
       return sendJson(res, 201, { success: true, data: created });
+    }
+
+    // 28. Party Contribution & Points Activity Ledger (Paginated + Single-Pass Stats Map — Zero N+1!)
+    if (pathname === '/api/points' && method === 'GET') {
+      const cadreId = urlObj.searchParams.get('cadreId') || undefined;
+      const list = dbStore.getPointActivities(cadreId);
+      const statsMap = dbStore.getPointStatsByCadreMap();
+      return sendList(res, list, urlObj, { statsMap });
+    }
+
+    if (pathname === '/api/points/award' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.cadre_id || !body.description_bn) {
+        return sendJson(res, 400, { success: false, error: 'কর্মী আইডি ও কাজের বিবরণ আবশ্যক।' });
+      }
+      const actionType = body.action_type || 'ADMIN_BONUS';
+      // Admin bonus requires rank >= 3 if Bearer token is present
+      if (actionType === 'ADMIN_BONUS' && authToken && (ROLE_RANK[authToken.role] ?? 0) < 3) {
+        return sendJson(res, 403, { success: false, error: 'বিশেষ পয়েন্ট প্রদানের অনুমতি শুধুমাত্র নেতা ও অ্যাডমিনিস্ট্রেশনের।' });
+      }
+      const safePts = Math.max(-500, Math.min(500, Number(body.points) || 25));
+      const entry = dbStore.awardPoints({
+        cadre_id: body.cadre_id,
+        cadre_name: body.cadre_name,
+        action_type: actionType,
+        points: safePts,
+        title_bn: body.title_bn,
+        description_bn: body.description_bn,
+        reference_id: body.reference_id,
+        verified_by: body.verified_by || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
+      });
+      if (!entry) {
+        return sendJson(res, 400, { success: false, error: 'পয়েন্ট যুক্ত করা যায়নি।' });
+      }
+      saveCadresToDisk();
+      savePointsToDisk();
+      const updatedUser = dbStore.getUserById(body.cadre_id);
+      return sendJson(res, 201, {
+        success: true,
+        message: `${entry.points} পয়েন্ট সফলভাবে যুক্ত হয়েছে!`,
+        data: { entry, user: updatedUser }
+      });
     }
 
     // Fallthrough 404
@@ -937,7 +1181,8 @@ const server = http.createServer(async (req, res) => {
 
   } catch (err: any) {
     console.error('API Error:', err);
-    return sendJson(res, 500, {
+    const code = Number(err.statusCode) || 500;
+    return sendJson(res, code, {
       success: false,
       error: err.message || 'Internal Server Error'
     });

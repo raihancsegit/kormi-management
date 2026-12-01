@@ -369,3 +369,41 @@ ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approved_at TEXT;
 ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS approval_note TEXT;
 
 -- Master Schema Complete
+
+
+-- ==============================================================================
+-- 11. UPGRADE: SELF-PROFILE EDIT, PARTY WORK POINTS LEDGER & PERFORMANCE INDEXES
+-- ==============================================================================
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS bio_bn TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS profile_updated_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS public.point_activities (
+    id TEXT PRIMARY KEY DEFAULT ('pts-' || floor(random() * 899999 + 100000)::text),
+    cadre_id TEXT NOT NULL REFERENCES public.cadre_users(id) ON DELETE CASCADE,
+    cadre_name TEXT NOT NULL,
+    action_type TEXT NOT NULL,
+    points INTEGER NOT NULL CHECK (points <> 0),
+    title_bn TEXT NOT NULL,
+    description_bn TEXT NOT NULL,
+    reference_id TEXT,
+    verified_by TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Composite B-Tree Indexes (Eliminates N+1 & Full Table Scans for Paginated Queries)
+CREATE INDEX IF NOT EXISTS idx_cadre_users_approval_points ON public.cadre_users (approval_status, loyalty_points DESC);
+CREATE INDEX IF NOT EXISTS idx_cadre_users_geo ON public.cadre_users (division_name_bn, district_name_bn, upazila_name_bn);
+CREATE INDEX IF NOT EXISTS idx_cadre_users_supervisor ON public.cadre_users (supervisor_id);
+CREATE INDEX IF NOT EXISTS idx_cadre_users_email ON public.cadre_users (lower(email));
+CREATE INDEX IF NOT EXISTS idx_adverse_dossiers_status_cat ON public.adverse_dossiers (status, complaint_category, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_point_activities_cadre_created ON public.point_activities (cadre_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_team_messages_pair ON public.team_messages (sender_id, receiver_id, created_at DESC);
+
+ALTER TABLE public.point_activities ENABLE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Read point_activities" ON public.point_activities;
+    CREATE POLICY "Read point_activities" ON public.point_activities FOR SELECT USING (true);
+    DROP POLICY IF EXISTS "Insert point_activities" ON public.point_activities;
+    CREATE POLICY "Insert point_activities" ON public.point_activities FOR INSERT WITH CHECK (true);
+END $$;

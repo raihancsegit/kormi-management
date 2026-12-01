@@ -66,6 +66,8 @@ export interface CadreUser {
   loyalty_points: number;
   qr_code_token?: string;
   joined_at?: string;
+  bio_bn?: string;
+  profile_updated_at?: string;
 }
 
 // 3. Cadre Social Feed & Engagement
@@ -366,4 +368,38 @@ export interface VoterSurveyEntry {
   top_issue_bn: string;
   notes?: string;
   created_at: string;
+}
+
+// 15. Transparent Party Contribution & Points Ledger
+export type PointActionType =
+  | 'FIELD_REPORT'
+  | 'COMPLAINT_EVIDENCE'
+  | 'FUND_CONTRIBUTION'
+  | 'BLOOD_SOS'
+  | 'EVENT_CHECKIN'
+  | 'VOTER_SURVEY'
+  | 'POSTER_CAMPAIGN'
+  | 'CADRE_RECRUIT'
+  | 'ADMIN_BONUS';
+
+export interface PointActivityEntry {
+  id: string;
+  cadre_id: string;
+  cadre_name: string;
+  action_type: PointActionType;
+  points: number;
+  title_bn: string;
+  description_bn: string;
+  reference_id?: string;
+  verified_by?: string;
+  created_at: string;
+}
+
+// 16. Standard Pagination Envelope (Anti-N+1 / Scalable Lists)
+export interface PaginatedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }

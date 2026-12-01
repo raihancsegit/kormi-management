@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
+import { PaginationBar } from './PaginationBar';
 import {
   ShieldAlert,
   FileText,
@@ -229,32 +230,53 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     }
   };
 
-  const filteredDossiers = dossiers.filter((d) => {
-    if (filterSeverity !== 'ALL' && d.severity !== filterSeverity) return false;
-    const cat: ComplaintCategory = d.complaint_category || 'ANTI_PARTY_SABOTAGE';
-    if (filterCategory !== 'ALL' && cat !== filterCategory) return false;
-    const q = locationQuery.trim().toLowerCase();
-    if (q) {
-      const hay = [
-        d.case_number,
-        d.unit_name_bn,
-        d.division_name_bn,
-        d.district_name_bn,
-        d.upazila_name_bn,
-        d.union_name_bn,
-        d.village_name_bn,
-        d.accused_person_name,
-        d.victim_name,
-        d.incident_location,
-        d.incident_type,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (!hay.includes(q)) return false;
+  const [dossierPage, setDossierPage] = useState(1);
+  const [dossierPageSize, setDossierPageSize] = useState(12);
+
+  const filteredDossiers = useMemo(
+    () =>
+      dossiers.filter((d) => {
+        if (filterSeverity !== 'ALL' && d.severity !== filterSeverity) return false;
+        const cat: ComplaintCategory = d.complaint_category || 'ANTI_PARTY_SABOTAGE';
+        if (filterCategory !== 'ALL' && cat !== filterCategory) return false;
+        const q = locationQuery.trim().toLowerCase();
+        if (q) {
+          const hay = [
+            d.case_number,
+            d.unit_name_bn,
+            d.division_name_bn,
+            d.district_name_bn,
+            d.upazila_name_bn,
+            d.union_name_bn,
+            d.village_name_bn,
+            d.accused_person_name,
+            d.victim_name,
+            d.incident_location,
+            d.incident_type,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }),
+    [dossiers, filterSeverity, filterCategory, locationQuery]
+  );
+
+  // Single-pass O(N) grouping by column after pagination (eliminates 4x nested .filter())
+  const pagedDossiers = useMemo(
+    () => filteredDossiers.slice((dossierPage - 1) * dossierPageSize, dossierPage * dossierPageSize),
+    [filteredDossiers, dossierPage, dossierPageSize]
+  );
+  const dossiersByStatus = useMemo(() => {
+    const map: Record<string, AdverseDossier[]> = {};
+    for (const d of pagedDossiers) {
+      if (!map[d.status]) map[d.status] = [];
+      map[d.status].push(d);
     }
-    return true;
-  });
+    return map;
+  }, [pagedDossiers]);
 
   const oppressionCount = dossiers.filter((d) => d.complaint_category === 'FALSE_CASE_OPPRESSION').length;
   const sabotageCount = dossiers.filter((d) => (d.complaint_category || 'ANTI_PARTY_SABOTAGE') === 'ANTI_PARTY_SABOTAGE').length;
@@ -443,7 +465,7 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       {/* 4-Column Kanban Board */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {COLUMNS.map((col) => {
-          const colDossiers = filteredDossiers.filter((d) => d.status === col.id);
+          const colDossiers = dossiersByStatus[col.id] || [];
           return (
             <div
               key={col.id}
@@ -570,6 +592,19 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Pagination Bar for Complaints & Dossiers */}
+      <div className="rounded-2xl overflow-hidden border border-slate-800">
+        <PaginationBar
+          currentPage={dossierPage}
+          totalItems={filteredDossiers.length}
+          pageSize={dossierPageSize}
+          onPageChange={setDossierPage}
+          onPageSizeChange={setDossierPageSize}
+          pageSizeOptions={[12, 24, 48]}
+          itemLabelBn="টি অভিযোগ / ডসিয়ার"
+        />
       </div>
 
       {/* ==================================================================== */}

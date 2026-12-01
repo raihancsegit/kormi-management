@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { PaginationBar } from './PaginationBar';
 import {
   Vote,
   Trophy,
@@ -140,6 +141,8 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
   const [formInvalidVotes, setFormInvalidVotes] = useState('10');
   const [formSheetUrl, setFormSheetUrl] = useState('');
   const [formAgentName, setFormAgentName] = useState(currentUser.full_name);
+  const [tallyPage, setTallyPage] = useState(1);
+  const [tallyPageSize, setTallyPageSize] = useState(10);
   const [validationAlert, setValidationAlert] = useState<string | null>(null);
 
   // Overall Statistics Calculation
@@ -351,7 +354,9 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
-              {filteredResults.map((r) => {
+              {filteredResults
+                .slice((tallyPage - 1) * tallyPageSize, tallyPage * tallyPageSize)
+                .map((r) => {
                 const lead = r.party_votes - r.rival_votes;
                 const isLeading = lead >= 0;
 
@@ -421,6 +426,14 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          currentPage={tallyPage}
+          totalItems={filteredResults.length}
+          pageSize={tallyPageSize}
+          onPageChange={setTallyPage}
+          onPageSizeChange={setTallyPageSize}
+          itemLabelBn="টি ভোটকেন্দ্র"
+        />
       </div>
 
       {/* =================================================================== */}

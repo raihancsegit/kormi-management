@@ -22,7 +22,7 @@ export async function pickPhotoFromGallery(): Promise<PickedPhotoResult | null> 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
-      quality: 0.65,
+      quality: 0.45,
       base64: true,
     });
 
@@ -49,7 +49,7 @@ export async function takePhotoWithCamera(): Promise<PickedPhotoResult | null> {
 
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
-      quality: 0.65,
+      quality: 0.45,
       base64: true,
     });
 
