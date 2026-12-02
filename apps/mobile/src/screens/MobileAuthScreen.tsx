@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -23,6 +23,7 @@ import {
 } from '../config/api';
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface MobileAuthScreenProps {
   appConfig: MobileAppConfig;
@@ -44,6 +45,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   cadres,
   onAuthenticated,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [loading, setLoading] = useState(false);
   const [serverOnline, setServerOnline] = useState<boolean | null>(null);
@@ -809,7 +812,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   scrollContent: { padding: 18, paddingBottom: 44 },
   hero: { alignItems: 'center', marginTop: 12, marginBottom: 16 },

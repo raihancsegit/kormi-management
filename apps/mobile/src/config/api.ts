@@ -7,7 +7,10 @@ import {
   CallLogEntry,
   CitizenServiceGuideItem,
   DailyMissionItem,
+  E10TallySubmission,
+  EmergencySOSAlert,
   FactCheckItem,
+  FieldTaskReport,
   HumanitarianAidRequest,
   LearningModuleItem,
   LocalDirectoryEntry,
@@ -27,6 +30,7 @@ import {
   SocialPost,
   TeamMessage,
   UserRole,
+  VoterRecord,
   VoterSurveyEntry,
   WelfareCaseItem,
   YouthOpportunityItem,
@@ -102,6 +106,65 @@ export function areaMatches(a?: string, b?: string): boolean {
   const nb = normalizeBnArea(b);
   if (!na || !nb) return false;
   return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+// Strict Jurisdictional Communication Policy (mirrors Backend security policy!)
+export function canCommunicateLocal(
+  actor: CadreUser | null | undefined,
+  target: CadreUser | null | undefined
+): { allowed: boolean; reason?: string } {
+  if (!actor || !target) return { allowed: false, reason: 'ব্যবহারকারী পাওয়া যায়নি।' };
+  if (actor.id === target.id) return { allowed: false, reason: 'নিজের সাথে কল বা মেসেজ করা যাবে না।' };
+  if ((actor.approval_status || 'APPROVED') !== 'APPROVED' || actor.is_active === false) {
+    return { allowed: false, reason: 'আপনার আইডি এখনো অনুমোদিত নয়।' };
+  }
+  if ((target.approval_status || 'APPROVED') !== 'APPROVED' || target.is_active === false) {
+    return { allowed: false, reason: 'এই সদস্যের আইডি অনুমোদিত নয়।' };
+  }
+  const actorRank = ROLE_RANK[actor.role] ?? 0;
+  const targetRank = ROLE_RANK[target.role] ?? 0;
+  if (actorRank <= 0) {
+    return { allowed: false, reason: 'সাধারণ সমর্থক একাউন্ট থেকে সরাসরি কল বা মেসেজ অনুমোদিত নয়।' };
+  }
+  if (actorRank >= 7) return { allowed: true };
+  if (actor.supervisor_id === target.id || target.supervisor_id === actor.id) return { allowed: true };
+
+  const sameDiv = Boolean(actor.division_name_bn && target.division_name_bn && areaMatches(actor.division_name_bn, target.division_name_bn));
+  const sameDist = Boolean(actor.district_name_bn && target.district_name_bn && areaMatches(actor.district_name_bn, target.district_name_bn));
+  const sameUpz = Boolean(actor.upazila_name_bn && target.upazila_name_bn && areaMatches(actor.upazila_name_bn, target.upazila_name_bn));
+  const sameUni = Boolean(actor.union_name_bn && target.union_name_bn && areaMatches(actor.union_name_bn, target.union_name_bn));
+
+  if (actorRank === 6) {
+    if (sameDiv || targetRank >= 7) return { allowed: true };
+    return { allowed: false, reason: '🔒 শুধুমাত্র আপনার বিভাগ ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ অনুমোদিত।' };
+  }
+  if (actorRank === 5) {
+    if (sameDist || (targetRank === 6 && sameDiv) || targetRank >= 7) return { allowed: true };
+    return { allowed: false, reason: '🔒 শুধুমাত্র আপনার জেলা, বিভাগীয় নেতা ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ অনুমোদিত।' };
+  }
+  if (actorRank === 4) {
+    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) return { allowed: true };
+    if (targetRank === 5 && sameDist) return { allowed: true };
+    return { allowed: false, reason: '🔒 শুধুমাত্র আপনার উপজেলা টিম ও জেলা নেতার সাথে কল/মেসেজ অনুমোদিত।' };
+  }
+  if (actorRank === 3) {
+    if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz)) return { allowed: true };
+    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist) && targetRank <= 4) return { allowed: true };
+    return { allowed: false, reason: '🔒 শুধুমাত্র আপনার ইউনিয়ন ও উপজেলা টিমের সাথে কল/মেসেজ অনুমোদিত।' };
+  }
+  if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz) && targetRank <= 3) {
+    return { allowed: true };
+  }
+  if (!actor.union_name_bn && sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist) && targetRank <= 4) {
+    return { allowed: true };
+  }
+  if (targetRank === 4 && sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) {
+    return { allowed: true };
+  }
+  return {
+    allowed: false,
+    reason: '🔒 এলাকাভিত্তিক নিরাপত্তা: শুধুমাত্র আপনার নিজ ইউনিয়ন/উপজেলার টিম ও উর্ধ্বতন নেতার সাথেই কল বা মেসেজ অনুমোদিত।'
+  };
 }
 
 export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
@@ -553,8 +616,9 @@ export const mobileApi = {
     return safeRequest<MobileAppConfig>('/app-config', DEFAULT_MOBILE_CONFIG);
   },
 
-  getCadres: async (): Promise<CadreUser[]> => {
-    return safeRequest<CadreUser[]>('/cadres', FALLBACK_CADRES);
+  getCadres: async (requesterId?: string): Promise<CadreUser[]> => {
+    const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
+    return safeRequest<CadreUser[]>(`/cadres${qs}`, []);
   },
 
   loginByPhone: async (phone: string): Promise<CadreUser | null> => {
@@ -801,32 +865,26 @@ export const mobileApi = {
   },
 
   getMessages: async (): Promise<TeamMessage[]> => {
-    return safeRequest<TeamMessage[]>('/messages', [
-      {
-        id: 'm1',
-        sender_id: 'user-001',
-        sender_name: 'মাহবুবউল আলম হানিফ',
-        sender_role: 'কেন্দ্রীয় যুগ্ম সাধারণ সম্পাদক',
-        receiver_id: 'GROUP_ALL',
-        receiver_name: 'সকল অধীনস্থ টিম',
-        is_broadcast: true,
-        text: 'জয় বাংলা! প্রতিটি গ্রাম ও ইউনিয়নের আওয়ামী লীগ কর্মীরা ঐক্যবদ্ধ থাকুন। কারো ওপর মিথ্যা মামলা বা অত্যাচার হলে সাথে সাথে ছবিসহ অভিযোগ পোর্টালে জানান।',
-        created_at: 'সকাল ০৯:০০',
-        read_count: 14,
-      },
-    ]);
+    return safeRequest<TeamMessage[]>('/messages', []);
   },
 
-  sendMessage: async (msg: Omit<TeamMessage, 'id' | 'created_at'>): Promise<TeamMessage> => {
-    const fallback: TeamMessage = {
-      ...msg,
-      id: `msg-${Date.now()}`,
-      created_at: 'এইমাত্র',
-    };
-    return safeRequest<TeamMessage>('/messages', fallback, {
-      method: 'POST',
-      body: JSON.stringify(msg),
-    });
+  sendMessage: async (msg: Omit<TeamMessage, 'id' | 'created_at'>): Promise<TeamMessage | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/messages`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(msg),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return json.data;
+      if (res.status === 403 && json.error) {
+        throw new Error(json.error);
+      }
+      return null;
+    } catch (e: any) {
+      if (e?.message && e.message.includes('🔒')) throw e;
+      return null;
+    }
   },
 
   submitComplaint: async (payload: any): Promise<{ synced: boolean }> => {
@@ -853,7 +911,7 @@ export const mobileApi = {
     try {
       await fetch(`${activeApiBase}/calls`, {
         method: 'POST',
-        headers: API_HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify(payload),
       });
     } catch {
@@ -861,24 +919,9 @@ export const mobileApi = {
     }
   },
 
-  // Party Fund & Subscriptions
+  // Party Fund & Subscriptions (100% live from server, zero static mock data)
   getFunds: async (): Promise<PartyFundTransaction[]> => {
-    return safeRequest<PartyFundTransaction[]>('/funds', [
-      {
-        id: 'fund-local-1',
-        receipt_no: 'KS-FUND-2026-001',
-        cadre_id: 'user-005',
-        cadre_name: 'রাশেদ চৌধুরী জীবন',
-        unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-        tx_type: 'MONTHLY_FEE',
-        payment_method: 'BKASH',
-        trx_id: 'BK98234KL01',
-        amount_bdt: 2500,
-        purpose_bn: 'নভেম্বর মাসের ইউনিয়ন সাংগঠনিক চাঁদা',
-        status: 'VERIFIED',
-        created_at: '২০২৬-১১-২৯',
-      },
-    ]);
+    return safeRequest<PartyFundTransaction[]>('/funds', []);
   },
 
   submitFund: async (
@@ -912,25 +955,9 @@ export const mobileApi = {
     return { item: fallback, synced: false };
   },
 
-  // Blood SOS & Medical Cell
+  // Blood SOS & Medical Cell (100% live from server, zero static mock data)
   getBloodRequests: async (): Promise<BloodSosRequest[]> => {
-    return safeRequest<BloodSosRequest[]>('/blood', [
-      {
-        id: 'bld-local-1',
-        patient_name: 'মো. আরিফুর রহমান (আহত ওয়ার্ড কর্মী)',
-        blood_group: 'O+',
-        bags_needed: 2,
-        hospital_name: 'ঢাকা মেডিকেল কলেজ হাসপাতাল',
-        district_bn: 'ঢাকা',
-        contact_phone: '01711000001',
-        requester_name: 'রাশেদ চৌধুরী জীবন',
-        urgency: 'CRITICAL',
-        is_injured_cadre: true,
-        injury_note: 'শান্তিপূর্ণ মিছিলে আহত, জরুরি O+ রক্ত প্রয়োজন।',
-        status: 'ACTIVE',
-        created_at: '৩০ মিনিট আগে',
-      },
-    ]);
+    return safeRequest<BloodSosRequest[]>('/blood', []);
   },
 
   submitBloodRequest: async (
@@ -964,22 +991,9 @@ export const mobileApi = {
     return { item: fallback, synced: false };
   },
 
-  // QR Events & Merit Attendance
+  // QR Events & Merit Attendance (100% live from server)
   getEvents: async (): Promise<PartyEventItem[]> => {
-    return safeRequest<PartyEventItem[]>('/events', [
-      {
-        id: 'evt-101',
-        event_code: 'KS-SAVAR-2026',
-        title_bn: 'সাভার উপজেলা ও ইউনিয়ন বুথ কমান্ডার প্রস্তুতি সমাবেশ',
-        event_type: 'MEETING',
-        unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-        organizer_name: 'মাহমুদুল হক শাকিল',
-        scheduled_at: 'আজ বিকাল ০৪:০০',
-        points_reward: 50,
-        attendees: [],
-        status: 'ACTIVE',
-      },
-    ]);
+    return safeRequest<PartyEventItem[]>('/events', []);
   },
 
   createEvent: async (
@@ -1027,30 +1041,9 @@ export const mobileApi = {
     }
   },
 
-  // Central Poster Templates
+  // Central Poster Templates (100% live from server)
   getPosterTemplates: async (): Promise<PosterTemplate[]> => {
-    return safeRequest<PosterTemplate[]>('/posters', [
-      {
-        id: 'tpl-01',
-        title_bn: '⛵ নৌকা মার্কার নির্বাচনী প্রচারণা পোস্টার',
-        category: 'ELECTION',
-        slogan_bn: 'জয় বাংলা, জয় বঙ্গবন্ধু! উন্নয়ন, শান্তি ও মুক্তিযুদ্ধের চেতনায় নৌকা মার্কায় ভোট দিন।',
-        leader_line_bn: 'বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় প্রচার সেল',
-        accent_color: '#10b981',
-        bg_color: '#064e3b',
-        is_active: true,
-      },
-      {
-        id: 'tpl-02',
-        title_bn: 'মিথ্যা মামলা ও নির্যাতনের প্রতিবাদ ব্যানার',
-        category: 'PROTEST',
-        slogan_bn: 'আওয়ামী লীগ ও সহযোগী সংগঠনের নেতাকর্মীদের ওপর মিথ্যা মামলা প্রত্যাহার ও নিঃশর্ত মুক্তি চাই!',
-        leader_line_bn: 'বাংলাদেশ আওয়ামী লীগ তৃণমূল ও আইন সহায়তা সেল',
-        accent_color: '#e11d48',
-        bg_color: '#4c0519',
-        is_active: true,
-      },
-    ]);
+    return safeRequest<PosterTemplate[]>('/posters', []);
   },
 
   // Door-to-Door Voter Survey
@@ -1511,6 +1504,131 @@ export const mobileApi = {
       return res.ok;
     } catch {
       return false;
+    }
+  },
+
+  // =========================================================================
+  // REAL FIELD REPORTS, E-10 TALLIES, VOTER ROLL & EMERGENCY SOS (ZERO MOCKS)
+  // =========================================================================
+  getFieldTasks: async (): Promise<FieldTaskReport[]> =>
+    safeRequest<FieldTaskReport[]>('/field-tasks', []),
+
+  submitFieldTask: async (payload: {
+    task_type: FieldTaskReport['task_type'];
+    cadre_id: string;
+    cadre_name: string;
+    unit_id: string;
+    unit_name_bn: string;
+    attendees_count: number;
+    notes: string;
+    photo_url?: string;
+    latitude?: number;
+    longitude?: number;
+  }): Promise<{ item: FieldTaskReport | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/field-tasks`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'রিপোর্ট জমা ব্যর্থ হয়েছে।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  getE10Tallies: async (): Promise<E10TallySubmission[]> =>
+    safeRequest<E10TallySubmission[]>('/e10-tallies', []),
+
+  submitE10Tally: async (payload: {
+    center_name_bn: string;
+    center_code?: string;
+    boat_votes: number;
+    opponent_votes: number;
+    rejected_votes: number;
+    cadre_id: string;
+    cadre_name: string;
+    unit_name_bn: string;
+    district_name_bn?: string;
+    upazila_name_bn?: string;
+    union_name_bn?: string;
+    latitude?: number;
+    longitude?: number;
+  }): Promise<{ item: E10TallySubmission | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/e10-tallies`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'E-10 ফলাফল জমা ব্যর্থ হয়েছে।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  getVoters: async (query?: string): Promise<VoterRecord[]> => {
+    const qs = query && query.trim() ? `?query=${encodeURIComponent(query.trim())}` : '';
+    return safeRequest<VoterRecord[]>(`/voters${qs}`, []);
+  },
+
+  addVoter: async (payload: {
+    nid: string;
+    voter_no?: string;
+    name_bn: string;
+    father_or_husband_bn?: string;
+    booth_bn: string;
+    ward_bn?: string;
+    union_name_bn?: string;
+    upazila_name_bn?: string;
+    district_name_bn?: string;
+    phone?: string;
+    added_by_id?: string;
+  }): Promise<{ item: VoterRecord | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/voters`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'ভোটার যোগ করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  getSosAlerts: async (): Promise<EmergencySOSAlert[]> =>
+    safeRequest<EmergencySOSAlert[]>('/sos', []),
+
+  sendSosAlert: async (payload: {
+    cadre_id: string;
+    cadre_name: string;
+    cadre_phone: string;
+    unit_name_bn: string;
+    district_name_bn?: string;
+    upazila_name_bn?: string;
+    union_name_bn?: string;
+    message_bn?: string;
+    latitude: number;
+    longitude: number;
+  }): Promise<{ item: EmergencySOSAlert | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/sos`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'SOS পাঠানো যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
     }
   },
 };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -23,6 +23,7 @@ import {
 import { mobileApi, ROLE_LABELS_BN } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { getRealGpsLocation, pickPhotoFromGallery } from '../utils/deviceHardware';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface PartyServicesHubScreenProps {
   currentUser: CadreUser;
@@ -43,6 +44,8 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   initialTab,
   onOfflineQueued,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [tab, setTab] = useState<HubTab>(initialTab || 'fund');
 
   useEffect(() => {
@@ -782,7 +785,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   strip: {
     maxHeight: 54,

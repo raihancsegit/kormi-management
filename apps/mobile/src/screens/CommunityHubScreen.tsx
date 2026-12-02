@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -21,7 +21,8 @@ import {
   PartyPollItem,
   YouthOpportunityItem,
 } from '../types';
-import { mobileApi, ROLE_LABELS_BN } from '../config/api';
+import { canCommunicateLocal, mobileApi, ROLE_LABELS_BN } from '../config/api';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 export type CommunitySubTab =
   | 'directory'
@@ -46,10 +47,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
   cadres,
   initialSubTab = 'directory',
   largeTextMode = false,
-  isLight = false,
+  isLight: isLightProp,
   onOpenChatWith,
   onPointsChanged,
 }) => {
+  const theme = useTheme();
+  const isLight = isLightProp !== undefined ? isLightProp : theme.isLight;
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, isLight), [isLight]);
   const [subTab, setSubTab] = useState<CommunitySubTab>(initialSubTab);
   const [directory, setDirectory] = useState<LocalDirectoryEntry[]>([]);
   const [guides, setGuides] = useState<CitizenServiceGuideItem[]>([]);
@@ -209,7 +213,12 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
     );
   };
 
-  const approvedCommittee = cadres.filter((c) => (c.approval_status || 'APPROVED') === 'APPROVED');
+  // Strictly show only authorized Union/Upazila/command-chain teammates!
+  const approvedCommittee = cadres.filter(
+    (c) =>
+      (c.approval_status || 'APPROVED') === 'APPROVED' &&
+      (c.id === currentUser.id || canCommunicateLocal(currentUser, c).allowed)
+  );
 
   return (
     <View style={[styles.container, isLight && { backgroundColor: '#f1f5f9' }]}>
@@ -796,7 +805,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   tabStrip: {
     maxHeight: 52,

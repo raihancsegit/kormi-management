@@ -6,7 +6,7 @@
                  "version":  "1.0.0",
                  "orientation":  "portrait",
                  "icon":  "./assets/icon.png",
-                 "userInterfaceStyle":  "dark",
+                 "userInterfaceStyle":  "automatic",
                  "backgroundColor":  "#080d1a",
                  "splash":  {
                                 "image":  "./assets/splash-icon.png",
@@ -19,7 +19,7 @@
                          },
                  "android":  {
                                  "package":  "com.kormishakti.app",
-                                 "versionCode":  13,
+                                 "versionCode":  14,
                                  "permissions":  [
                                                      "ACCESS_COARSE_LOCATION",
                                                      "ACCESS_FINE_LOCATION",

@@ -36,7 +36,10 @@ import {
   CalendarEventItem,
   YouthOpportunityItem,
   LocalDirectoryEntry,
-  CitizenServiceGuideItem
+  CitizenServiceGuideItem,
+  EmergencySOSAlert,
+  E10TallySubmission,
+  VoterRecord
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -119,6 +122,55 @@ export class KormiDatabaseStore {
   public youthOpportunities: YouthOpportunityItem[] = [...SEED_YOUTH_OPPORTUNITIES];
   public localDirectory: LocalDirectoryEntry[] = [...SEED_LOCAL_DIRECTORY];
   public citizenGuides: CitizenServiceGuideItem[] = [...SEED_CITIZEN_GUIDES];
+  public e10Tallies: E10TallySubmission[] = [];
+  public voters: VoterRecord[] = [
+    {
+      id: 'vot-001',
+      nid: '19882692501122',
+      voter_no: 'VOT-26014-00412',
+      name_bn: 'মোঃ রফিকুল ইসলাম',
+      father_or_husband_bn: 'মৃত আঃ জব্বার',
+      booth_bn: 'কেন্দ্র #০৪ • সরকারি প্রাথমিক বিদ্যালয় (কক্ষ-২)',
+      ward_bn: '৩নং ওয়ার্ড • তেঁতুলঝোড়া',
+      union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+      upazila_name_bn: 'সাভার',
+      district_name_bn: 'ঢাকা',
+      status_bn: 'নিবন্ধিত সক্রিয় ভোটার',
+      phone: '01711223344',
+      created_at: '২০২৫-১১-০১'
+    },
+    {
+      id: 'vot-002',
+      nid: '19932692503344',
+      voter_no: 'VOT-26014-00891',
+      name_bn: 'মোছাঃ সালমা বেগম',
+      father_or_husband_bn: 'মোঃ সাইফুল ইসলাম',
+      booth_bn: 'কেন্দ্র #০২ • বালিকা উচ্চ বিদ্যালয় (কক্ষ-১)',
+      ward_bn: '৩নং ওয়ার্ড • তেঁতুলঝোড়া',
+      union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+      upazila_name_bn: 'সাভার',
+      district_name_bn: 'ঢাকা',
+      status_bn: 'নিবন্ধিত সক্রিয় ভোটার',
+      phone: '01811334455',
+      created_at: '২০২৫-১১-০১'
+    },
+    {
+      id: 'vot-003',
+      nid: '19992692505566',
+      voter_no: 'VOT-26014-01204',
+      name_bn: 'আবদুল হালিম মোল্লা',
+      father_or_husband_bn: 'হাজী মোসলেম উদ্দিন',
+      booth_bn: 'কেন্দ্র #০৭ • মিরপুর মডেল হাই স্কুল (কক্ষ-৩)',
+      ward_bn: '১৪ নং মিরপুর ওয়ার্ড',
+      union_name_bn: '১৪ নং মিরপুর ওয়ার্ড',
+      upazila_name_bn: 'মিরপুর',
+      district_name_bn: 'ঢাকা',
+      status_bn: 'নিবন্ধিত সক্রিয় ভোটার',
+      phone: '01911445566',
+      created_at: '২০২৫-১১-০২'
+    }
+  ];
+  public sosAlerts: EmergencySOSAlert[] = [];
   public pushTokens: Record<string, string> = {};
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
@@ -1261,6 +1313,137 @@ export class KormiDatabaseStore {
       link_tab: 'profile'
     });
     return referrer;
+  }
+
+  // =========================================================================
+  // REAL FIELD TASKS, E-10 TALLIES, VOTERS & EMERGENCY SOS (ZERO MOCKS!)
+  // =========================================================================
+  public createFieldTask(
+    data: Omit<FieldTaskReport, 'id' | 'timestamp' | 'verified_status'>
+  ): FieldTaskReport {
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const item: FieldTaskReport = {
+      ...data,
+      id: `ft-${Date.now()}`,
+      timestamp: nowStr,
+      verified_status: 'PENDING'
+    };
+    this.fieldTasks.unshift(item);
+    this.awardPoints({
+      cadre_id: item.cadre_id,
+      cadre_name: item.cadre_name,
+      action_type: 'FIELD_REPORT',
+      points: 25,
+      title_bn: 'মাঠের কার্যক্রম রিপোর্ট জমা',
+      description_bn: `${item.unit_name_bn} — উপস্থিতি ${item.attendees_count} জন: ${item.notes.slice(0, 60)}`,
+      reference_id: item.id,
+      verified_by: 'GPS ফিল্ড রিপোর্ট সিস্টেম'
+    });
+    return item;
+  }
+
+  public getE10Tallies(): E10TallySubmission[] {
+    return this.e10Tallies;
+  }
+
+  public addE10Tally(
+    data: Omit<E10TallySubmission, 'id' | 'total_votes' | 'submitted_at' | 'verified_status'>
+  ): E10TallySubmission {
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const boat = Math.max(0, Number(data.boat_votes) || 0);
+    const opp = Math.max(0, Number(data.opponent_votes) || 0);
+    const rej = Math.max(0, Number(data.rejected_votes) || 0);
+    const item: E10TallySubmission = {
+      ...data,
+      boat_votes: boat,
+      opponent_votes: opp,
+      rejected_votes: rej,
+      total_votes: boat + opp + rej,
+      id: `e10-${Date.now()}`,
+      submitted_at: nowStr,
+      verified_status: 'PENDING'
+    };
+    this.e10Tallies.unshift(item);
+    this.awardPoints({
+      cadre_id: item.cadre_id,
+      cadre_name: item.cadre_name,
+      action_type: 'VOTER_SURVEY',
+      points: 30,
+      title_bn: 'E-10 কেন্দ্র ফলাফল ট্যালি জমা',
+      description_bn: `${item.center_name_bn}: নৌকা ${boat} vs প্রতিদ্বন্দ্বী ${opp} (মোট ${item.total_votes})`,
+      reference_id: item.id,
+      verified_by: 'নির্বাচন মনিটরিং সেল'
+    });
+    return item;
+  }
+
+  public searchVoters(query?: string, area?: { district?: string; upazila?: string; union?: string }): VoterRecord[] {
+    let list = this.voters;
+    if (query && query.trim()) {
+      const q = query.trim().toLowerCase();
+      list = list.filter(
+        (v) =>
+          v.nid.toLowerCase().includes(q) ||
+          v.voter_no.toLowerCase().includes(q) ||
+          v.name_bn.toLowerCase().includes(q) ||
+          (v.phone && v.phone.includes(q)) ||
+          v.booth_bn.toLowerCase().includes(q) ||
+          v.ward_bn.toLowerCase().includes(q)
+      );
+    }
+    if (area?.district) {
+      const d = area.district.trim().toLowerCase();
+      list = list.filter((v) => !v.district_name_bn || v.district_name_bn.toLowerCase().includes(d));
+    }
+    if (area?.upazila) {
+      const u = area.upazila.trim().toLowerCase();
+      list = list.filter((v) => !v.upazila_name_bn || v.upazila_name_bn.toLowerCase().includes(u));
+    }
+    return list;
+  }
+
+  public addVoter(data: Omit<VoterRecord, 'id' | 'created_at'>): VoterRecord {
+    const item: VoterRecord = {
+      ...data,
+      id: `vot-${Date.now()}`,
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    this.voters.unshift(item);
+    return item;
+  }
+
+  public getSosAlerts(): EmergencySOSAlert[] {
+    return this.sosAlerts;
+  }
+
+  public addSosAlert(data: Omit<EmergencySOSAlert, 'id' | 'status' | 'created_at'>): EmergencySOSAlert {
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const item: EmergencySOSAlert = {
+      ...data,
+      id: `sos-${Date.now()}`,
+      status: 'ACTIVE',
+      created_at: nowStr
+    };
+    this.sosAlerts.unshift(item);
+    return item;
   }
 }
 

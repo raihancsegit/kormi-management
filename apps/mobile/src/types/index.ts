@@ -221,9 +221,50 @@ export interface EmergencySOSAlert {
   cadre_name: string;
   cadre_phone: string;
   unit_name_bn: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  message_bn?: string;
   latitude: number;
   longitude: number;
   status: 'ACTIVE' | 'RESPONDED' | 'RESOLVED';
+  created_at: string;
+}
+
+export interface E10TallySubmission {
+  id: string;
+  center_name_bn: string;
+  center_code?: string;
+  boat_votes: number;
+  opponent_votes: number;
+  rejected_votes: number;
+  total_votes: number;
+  cadre_id: string;
+  cadre_name: string;
+  unit_name_bn: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  latitude?: number;
+  longitude?: number;
+  submitted_at: string;
+  verified_status: 'PENDING' | 'VERIFIED';
+}
+
+export interface VoterRecord {
+  id: string;
+  nid: string;
+  voter_no: string;
+  name_bn: string;
+  father_or_husband_bn?: string;
+  booth_bn: string;
+  ward_bn: string;
+  union_name_bn?: string;
+  upazila_name_bn?: string;
+  district_name_bn?: string;
+  status_bn: string;
+  phone?: string;
+  added_by_id?: string;
   created_at: string;
 }
 

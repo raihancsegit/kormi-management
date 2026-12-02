@@ -21,14 +21,15 @@ import {
   RolePermissions,
 } from './src/types';
 import {
+  canCommunicateLocal,
   DEFAULT_MOBILE_CONFIG,
-  FALLBACK_CADRES,
   getApiBase,
   initSavedApiBase,
   mobileApi,
   ROLE_LABELS_BN,
   setAuthToken,
 } from './src/config/api';
+import { ThemeProvider } from './src/context/ThemeContext';
 import {
   clearUserSession,
   DEFAULT_PASSKEY_CONFIG,
@@ -63,7 +64,7 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<CadreUser | null>(null);
   const [restoringSession, setRestoringSession] = useState(true);
   const [appConfig, setAppConfig] = useState<MobileAppConfig>(DEFAULT_MOBILE_CONFIG);
-  const [cadres, setCadres] = useState<CadreUser[]>(FALLBACK_CADRES);
+  const [cadres, setCadres] = useState<CadreUser[]>([]);
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
   const [homeSubTab, setHomeSubTab] = useState<HomeSubTab>('menu');
   const [commsViewMode, setCommsViewMode] = useState<'chat' | 'calls'>('chat');
@@ -144,16 +145,16 @@ export default function App() {
   };
 
   const syncOfflineAndConfig = useCallback(async (userOverride?: CadreUser | null) => {
+    const activeUser = userOverride !== undefined ? userOverride : currentUser;
     const [cfg, team, queueRes] = await Promise.all([
       mobileApi.getAppConfig(),
-      mobileApi.getCadres(),
+      mobileApi.getCadres(activeUser?.id),
       flushOfflineQueue(getApiBase()),
     ]);
     if (cfg && cfg.role_permissions) setAppConfig(cfg);
-    if (team && team.length > 0) setCadres(team);
+    if (Array.isArray(team)) setCadres(team);
     setOfflinePendingCount(queueRes.remainingCount);
 
-    const activeUser = userOverride !== undefined ? userOverride : currentUser;
     if (activeUser) {
       const [fresh] = await Promise.all([
         mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone),
@@ -326,24 +327,30 @@ export default function App() {
 
   // 1. Unauthenticated -> Easy Universal Login (Google, Facebook, Phone/OTP, Register)
   if (!currentUser) {
+    const isLightAuth = themeMode === 'light';
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
-        <MobileAuthScreen
-          appConfig={appConfig}
-          cadres={cadres}
-          onAuthenticated={async (user, syncedToServer) => {
-            setCurrentUser(user);
-            await saveUserSession(user);
-            setActiveTab('home');
-            if (syncedToServer === false) {
-              refreshPendingOfflineCount();
-            } else {
-              syncOfflineAndConfig(user);
-            }
-          }}
-        />
-      </SafeAreaView>
+      <ThemeProvider mode={themeMode}>
+        <SafeAreaView style={[styles.safeArea, isLightAuth && { backgroundColor: '#eef2f6' }]}>
+          <StatusBar
+            barStyle={isLightAuth ? 'dark-content' : 'light-content'}
+            backgroundColor={isLightAuth ? '#eef2f6' : '#080d1a'}
+          />
+          <MobileAuthScreen
+            appConfig={appConfig}
+            cadres={cadres}
+            onAuthenticated={async (user, syncedToServer) => {
+              setCurrentUser(user);
+              await saveUserSession(user);
+              setActiveTab('home');
+              if (syncedToServer === false) {
+                refreshPendingOfflineCount();
+              } else {
+                syncOfflineAndConfig(user);
+              }
+            }}
+          />
+        </SafeAreaView>
+      </ThemeProvider>
     );
   }
 
@@ -682,6 +689,7 @@ export default function App() {
       (c) =>
         c.id !== currentUser.id &&
         (c.approval_status || 'APPROVED') === 'APPROVED' &&
+        canCommunicateLocal(currentUser, c).allowed &&
         !existingPeerIds.has(c.id)
     )
     .slice(0, 6);
@@ -697,7 +705,8 @@ export default function App() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, isLight && { backgroundColor: '#f1f5f9' }]}>
+    <ThemeProvider mode={themeMode}>
+    <SafeAreaView style={[styles.safeArea, isLight && { backgroundColor: '#eef2f6' }]}>
       <StatusBar
         barStyle={isLight ? 'dark-content' : 'light-content'}
         backgroundColor={isLight ? '#ffffff' : '#051a14'}
@@ -836,15 +845,20 @@ export default function App() {
 
       {/* Central Admin Live Announcement Ticker */}
       {Boolean(appConfig.app_announcement_bn) && (
-        <View style={styles.noticeBar}>
-          <Text style={styles.noticeText} numberOfLines={2}>
+        <View
+          style={[
+            styles.noticeBar,
+            isLight && { backgroundColor: '#ecfdf5', borderBottomColor: '#a7f3d0' },
+          ]}
+        >
+          <Text style={[styles.noticeText, isLight && { color: '#047857' }]} numberOfLines={2}>
             📢 কেন্দ্রীয় নির্দেশনা: {appConfig.app_announcement_bn}
           </Text>
         </View>
       )}
 
       {/* Active Screen Content */}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, backgroundColor: isLight ? '#eef2f6' : '#050814' }}>
         {safeActiveTab === 'home' && (
           <FeedAndOpsScreen
             currentUser={currentUser}
@@ -942,10 +956,10 @@ export default function App() {
         animationType="slide"
         onRequestClose={() => setShowMsgModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
-          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '82%' }}>
+        <View style={{ flex: 1, backgroundColor: isLight ? 'rgba(15,23,42,0.48)' : 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: isLight ? '#ffffff' : '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: isLight ? '#cbd5e1' : '#334155', maxHeight: '82%' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
                 💬 মেসেঞ্জার চ্যাট {unreadMsgCount > 0 ? `(${unreadMsgCount} নতুন)` : ''}
               </Text>
               <TouchableOpacity
@@ -954,14 +968,14 @@ export default function App() {
                   setActiveTab('comms');
                 }}
               >
-                <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>পূর্ণ ইনবক্স →</Text>
+                <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '900' }}>পূর্ণ ইনবক্স →</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView contentContainerStyle={{ gap: 8 }}>
               {inboxConversations.length === 0 ? (
-                <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', paddingVertical: 14 }}>
-                  এখনও কোনো মেসেজ নেই। নিচের যেকোনো সহযোদ্ধাকে ট্যাপ করে চ্যাট শুরু করুন!
+                <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 12, textAlign: 'center', paddingVertical: 14 }}>
+                  এখনও কোনো মেসেজ নেই। নিচের আপনার এলাকার অনুমোদিত সহযোদ্ধাকে ট্যাপ করে চ্যাট শুরু করুন!
                 </Text>
               ) : (
                 inboxConversations.map((conv) => {
@@ -971,11 +985,11 @@ export default function App() {
                       key={conv.thread_id}
                       onPress={() => handleOpenChatFromInbox(conv.peer_id)}
                       style={{
-                        backgroundColor: hasUnread ? '#052e16' : '#080d1a',
+                        backgroundColor: hasUnread ? (isLight ? '#ecfdf5' : '#052e16') : (isLight ? '#f8fafc' : '#080d1a'),
                         borderRadius: 14,
                         padding: 11,
                         borderWidth: 1,
-                        borderColor: hasUnread ? '#10b98166' : '#1e293b',
+                        borderColor: hasUnread ? '#10b98166' : (isLight ? '#cbd5e1' : '#1e293b'),
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 10,
@@ -986,7 +1000,7 @@ export default function App() {
                           width: 40,
                           height: 40,
                           borderRadius: 20,
-                          backgroundColor: conv.is_broadcast ? '#78350f' : '#065f46',
+                          backgroundColor: conv.is_broadcast ? '#d97706' : '#006A4E',
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
@@ -998,7 +1012,7 @@ export default function App() {
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                           <Text
-                            style={{ color: '#fff', fontSize: 12, fontWeight: hasUnread ? '900' : '700', flex: 1 }}
+                            style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12, fontWeight: hasUnread ? '900' : '700', flex: 1 }}
                             numberOfLines={1}
                           >
                             {conv.peer_name}
@@ -1007,7 +1021,7 @@ export default function App() {
                         </View>
                         <Text
                           style={{
-                            color: hasUnread ? '#6ee7b7' : '#94a3b8',
+                            color: hasUnread ? (isLight ? '#047857' : '#6ee7b7') : (isLight ? '#475569' : '#94a3b8'),
                             fontSize: 11,
                             fontWeight: hasUnread ? '800' : '500',
                             marginTop: 2,
@@ -1042,8 +1056,8 @@ export default function App() {
 
               {quickChatTeammates.length > 0 && (
                 <View style={{ marginTop: 6 }}>
-                  <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: '800', marginBottom: 6 }}>
-                    নতুন চ্যাট শুরু করুন
+                  <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10, fontWeight: '800', marginBottom: 6 }}>
+                    🛡️ আপনার এলাকার অনুমোদিত টিমের সাথে চ্যাট শুরু করুন
                   </Text>
                   <View style={{ gap: 6 }}>
                     {quickChatTeammates.map((person) => (
@@ -1051,25 +1065,25 @@ export default function App() {
                         key={person.id}
                         onPress={() => handleOpenChatFromInbox(person.id)}
                         style={{
-                          backgroundColor: '#080d1a',
+                          backgroundColor: isLight ? '#f8fafc' : '#080d1a',
                           borderRadius: 12,
                           padding: 10,
                           borderWidth: 1,
-                          borderColor: '#1e293b',
+                          borderColor: isLight ? '#cbd5e1' : '#1e293b',
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                         }}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: '#e2e8f0', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
+                          <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 12, fontWeight: '800' }} numberOfLines={1}>
                             {person.full_name}
                           </Text>
                           <Text style={{ color: '#64748b', fontSize: 10 }} numberOfLines={1}>
                             {person.designation_bn || person.unit_name_bn}
                           </Text>
                         </View>
-                        <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>মেসেজ →</Text>
+                        <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '900' }}>মেসেজ →</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -1079,9 +1093,9 @@ export default function App() {
 
             <TouchableOpacity
               onPress={() => setShowMsgModal(false)}
-              style={{ marginTop: 12, backgroundColor: '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
+              style={{ marginTop: 12, backgroundColor: isLight ? '#e2e8f0' : '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1094,10 +1108,10 @@ export default function App() {
         animationType="slide"
         onRequestClose={() => setShowNotiModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
-          <View style={{ backgroundColor: '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: '#334155', maxHeight: '82%' }}>
+        <View style={{ flex: 1, backgroundColor: isLight ? 'rgba(15,23,42,0.48)' : 'rgba(2,6,23,0.88)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: isLight ? '#ffffff' : '#0f172a', borderRadius: 22, padding: 16, borderWidth: 1, borderColor: isLight ? '#cbd5e1' : '#334155', maxHeight: '82%' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 16, fontWeight: '900' }} numberOfLines={1}>
                 🔔 নোটিফিকেশন ({unreadNotiCount} নতুন)
               </Text>
               {unreadNotiCount > 0 && (
@@ -1107,7 +1121,7 @@ export default function App() {
                     await mobileApi.markAllNotificationsRead(currentUser.id);
                   }}
                 >
-                  <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>✓ সব পঠিত</Text>
+                  <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '900' }}>✓ সব পঠিত</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -1120,12 +1134,12 @@ export default function App() {
                   paddingHorizontal: 12,
                   paddingVertical: 5,
                   borderRadius: 99,
-                  backgroundColor: notiFilter === 'ALL' ? '#10b98133' : '#1e293b',
+                  backgroundColor: notiFilter === 'ALL' ? (isLight ? '#dcfce7' : '#10b98133') : (isLight ? '#f1f5f9' : '#1e293b'),
                   borderWidth: 1,
-                  borderColor: notiFilter === 'ALL' ? '#10b981' : '#334155',
+                  borderColor: notiFilter === 'ALL' ? '#10b981' : (isLight ? '#cbd5e1' : '#334155'),
                 }}
               >
-                <Text style={{ color: notiFilter === 'ALL' ? '#34d399' : '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                <Text style={{ color: notiFilter === 'ALL' ? (isLight ? '#047857' : '#34d399') : (isLight ? '#475569' : '#94a3b8'), fontSize: 11, fontWeight: '800' }}>
                   সব ({notifications.length})
                 </Text>
               </TouchableOpacity>
@@ -1135,12 +1149,12 @@ export default function App() {
                   paddingHorizontal: 12,
                   paddingVertical: 5,
                   borderRadius: 99,
-                  backgroundColor: notiFilter === 'UNREAD' ? '#0ea5e933' : '#1e293b',
+                  backgroundColor: notiFilter === 'UNREAD' ? (isLight ? '#e0f2fe' : '#0ea5e933') : (isLight ? '#f1f5f9' : '#1e293b'),
                   borderWidth: 1,
-                  borderColor: notiFilter === 'UNREAD' ? '#38bdf8' : '#334155',
+                  borderColor: notiFilter === 'UNREAD' ? '#38bdf8' : (isLight ? '#cbd5e1' : '#334155'),
                 }}
               >
-                <Text style={{ color: notiFilter === 'UNREAD' ? '#38bdf8' : '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                <Text style={{ color: notiFilter === 'UNREAD' ? (isLight ? '#0369a1' : '#38bdf8') : (isLight ? '#475569' : '#94a3b8'), fontSize: 11, fontWeight: '800' }}>
                   অপঠিত ({unreadNotiCount})
                 </Text>
               </TouchableOpacity>
@@ -1148,7 +1162,7 @@ export default function App() {
 
             <ScrollView contentContainerStyle={{ gap: 8 }}>
               {filteredNotis.length === 0 ? (
-                <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center', padding: 20 }}>
+                <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 12, textAlign: 'center', padding: 20 }}>
                   {notiFilter === 'UNREAD' ? 'সব নোটিফিকেশন পড়া হয়ে গেছে ✓' : 'কোনো নোটিফিকেশন নেই ✓'}
                 </Text>
               ) : (
@@ -1157,11 +1171,11 @@ export default function App() {
                     key={n.id}
                     onPress={() => handleTapNotification(n)}
                     style={{
-                      backgroundColor: n.is_read ? '#080d1a' : '#052e16',
+                      backgroundColor: n.is_read ? (isLight ? '#f8fafc' : '#080d1a') : (isLight ? '#ecfdf5' : '#052e16'),
                       borderRadius: 14,
                       padding: 11,
                       borderWidth: 1,
-                      borderColor: n.is_read ? '#1e293b' : '#10b98166',
+                      borderColor: n.is_read ? (isLight ? '#cbd5e1' : '#1e293b') : '#10b98166',
                       flexDirection: 'row',
                       alignItems: 'flex-start',
                       gap: 10,
@@ -1172,7 +1186,7 @@ export default function App() {
                         width: 36,
                         height: 36,
                         borderRadius: 18,
-                        backgroundColor: '#1e293b',
+                        backgroundColor: isLight ? '#e2e8f0' : '#1e293b',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
@@ -1180,18 +1194,18 @@ export default function App() {
                       <Text style={{ fontSize: 16 }}>{getNotiEmoji(n.category)}</Text>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: n.is_read ? '700' : '900' }}>
+                      <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12, fontWeight: n.is_read ? '700' : '900' }}>
                         {n.title_bn}
                       </Text>
-                      <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 2 }} numberOfLines={2}>
+                      <Text style={{ color: isLight ? '#334155' : '#cbd5e1', fontSize: 11, marginTop: 2 }} numberOfLines={2}>
                         {n.body_bn}
                       </Text>
-                      <Text style={{ color: '#34d399', fontSize: 9, fontWeight: '700', marginTop: 4 }}>
+                      <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 9, fontWeight: '700', marginTop: 4 }}>
                         {n.created_at}
                       </Text>
                     </View>
                     {!n.is_read && (
-                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#38bdf8', marginTop: 6 }} />
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#0ea5e9', marginTop: 6 }} />
                     )}
                   </TouchableOpacity>
                 ))
@@ -1199,9 +1213,9 @@ export default function App() {
             </ScrollView>
             <TouchableOpacity
               onPress={() => setShowNotiModal(false)}
-              style={{ marginTop: 12, backgroundColor: '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
+              style={{ marginTop: 12, backgroundColor: isLight ? '#e2e8f0' : '#1e293b', borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontWeight: '900', fontSize: 12 }}>বন্ধ করুন</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1408,6 +1422,7 @@ export default function App() {
         })}
       </View>
     </SafeAreaView>
+    </ThemeProvider>
   );
 }
 

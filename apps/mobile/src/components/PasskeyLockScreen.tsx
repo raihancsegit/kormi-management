@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { hashPasskey, PasskeyConfig, savePasskeyConfig } from '../utils/offlineQueue';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface PasskeyLockScreenProps {
   userName: string;
@@ -28,6 +29,8 @@ export const PasskeyLockScreen: React.FC<PasskeyLockScreenProps> = ({
   onUnlock,
   onLogoutReset,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [entered, setEntered] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [failedAttempts, setFailedAttempts] = useState(0);
@@ -243,6 +246,8 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
   onSaved,
   onLockNow,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [pin1, setPin1] = useState('');
   const [pin2, setPin2] = useState('');
   const [currentPin, setCurrentPin] = useState('');
@@ -466,7 +471,7 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#051a14' },
   container: {
     flex: 1,

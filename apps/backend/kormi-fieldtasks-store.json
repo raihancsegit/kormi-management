@@ -1,0 +1,47 @@
+[
+  {
+    "task_type": "MEETING_UTTHAN",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "unit_id": "uni-savar-union",
+    "unit_name_bn": "তেঁতুলঝোড়া ইউনিয়ন • ৩নং ওয়ার্ড",
+    "attendees_count": 85,
+    "notes": "তেঁতুলঝোড়া উঠান বৈঠক সফল",
+    "photo_url": "",
+    "latitude": 23.84,
+    "longitude": 90.26,
+    "id": "ft-1796214866076",
+    "timestamp": "০২/১২/২০২৬, ০৬:৩৪ PM",
+    "verified_status": "PENDING"
+  },
+  {
+    "id": "task-501",
+    "task_type": "MEETING_UTTHAN",
+    "cadre_id": "user-005",
+    "cadre_name": "রাশেদ চৌধুরী জীবন",
+    "unit_id": "uni-savar-union",
+    "unit_name_bn": "তেঁতুলঝোড়া ৩নং ওয়ার্ড",
+    "attendees_count": 140,
+    "notes": "উঠান বৈঠক সফলভাবে সম্পন্ন হয়েছে। মহিলাদের অংশগ্রহণ ছিল চোখে পড়ার মতো।",
+    "photo_url": "https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=600",
+    "latitude": 23.8115,
+    "longitude": 90.2854,
+    "timestamp": "2026-11-30 08:30",
+    "verified_status": "VERIFIED"
+  },
+  {
+    "id": "task-502",
+    "task_type": "DOOR_TO_DOOR",
+    "cadre_id": "user-006",
+    "cadre_name": "আব্দুর রহমান নোমান",
+    "unit_id": "uni-mirpur-10",
+    "unit_name_bn": "১৪ নং মিরপুর ওয়ার্ড",
+    "attendees_count": 85,
+    "notes": "মিরপুর এলাকায় পাতা প্রমুখ ভোটারদের সাথে সরাসরি মতবিনিময় এবং ভোটার আইডি তালিকা আপডেট।",
+    "photo_url": "https://images.unsplash.com/photo-1511578314322-379afb476865?w=600",
+    "latitude": 23.8067,
+    "longitude": 90.3687,
+    "timestamp": "2026-11-30 09:45",
+    "verified_status": "VERIFIED"
+  }
+]

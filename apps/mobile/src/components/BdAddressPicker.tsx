@@ -15,6 +15,7 @@ import {
   getBdUpazilasByDistrict,
   getBdVillagesByUnion,
 } from '../config/bdGeoData';
+import { useTheme } from '../context/ThemeContext';
 
 export interface BdAddressValue {
   division: string;
@@ -37,8 +38,10 @@ export const BdAddressPicker: React.FC<BdAddressPickerProps> = ({
   value,
   onChange,
   showUnionVillage = true,
-  isLight = false,
+  isLight: isLightProp,
 }) => {
+  const theme = useTheme();
+  const isLight = isLightProp !== undefined ? isLightProp : theme.isLight;
   const [activeLevel, setActiveLevel] = useState<LevelKey | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [customInput, setCustomInput] = useState('');

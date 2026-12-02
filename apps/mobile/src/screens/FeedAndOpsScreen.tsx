@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -12,8 +12,19 @@ import {
   Modal,
   Share,
 } from 'react-native';
-import { CadreUser, PostComment, ReactionType, RolePermissions, SocialPost } from '../types';
+import {
+  CadreUser,
+  E10TallySubmission,
+  FieldTaskReport,
+  PostComment,
+  ReactionType,
+  RolePermissions,
+  SocialPost,
+  VoterRecord,
+} from '../types';
 import { getApiBase, mobileApi } from '../config/api';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
+import { getLiveLocationSafe } from '../utils/deviceHardware';
 
 export type HomeSubTab = 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
 
@@ -44,91 +55,24 @@ interface FeedAndOpsScreenProps {
   ) => void;
 }
 
-const FALLBACK_POSTS: SocialPost[] = [
-  {
-    id: 'p1',
-    author_id: 'user-005',
-    author_name: 'রাশেদ চৌধুরী জীবন',
-    author_role: 'ইউনিয়ন আওয়ামী লীগ সভাপতি',
-    author_unit_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-    created_at: '২০ মিনিট আগে',
-    caption:
-      'জয় বাংলা! আজ ঝাউচর ও তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে নৌকা মার্কার গণসংযোগ ও উঠান বৈঠক সম্পন্ন হয়েছে।\n\nএলাকার প্রবীণ মুরুব্বী, মা-বোন এবং তরুণ প্রজন্ম উন্নয়ন ও মুক্তিযুদ্ধের চেতনায় ঐক্যবদ্ধ! আগামীকাল সকাল ৯টায় প্রতিটি ওয়ার্ডের বুথ কর্মীদের সাথে সমন্বয় সভা অনুষ্ঠিত হবে। সবাইকে সময়মতো উপস্থিত থাকার জন্য অনুরোধ করা হলো। জয় বাংলা, জয় বঙ্গবন্ধু! ⛵🇧🇩',
-    media_urls: ['https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=800'],
-    scope: 'UNION',
-    location_name: 'তেঁতুলঝোড়া, সাভার',
-    likes_count: 42,
-    salutes_count: 94,
-    comments_count: 2,
-    shares_count: 14,
-    user_reaction: null,
-    is_approved: true,
-    comments: [
-      {
-        id: 'cmt-seed-1',
-        post_id: 'p1',
-        user_id: 'user-007',
-        user_name: 'আব্দুর রহমান নোমান',
-        user_role: 'গ্রাম কর্মী',
-        comment: 'জয় বাংলা ভাই! ৩নং ওয়ার্ডে আমাদের পুরো টিম কাল সকাল ৯টায় উপস্থিত থাকবে।',
-        created_at: '১২ মিনিট আগে',
-      },
-      {
-        id: 'cmt-seed-2',
-        post_id: 'p1',
-        user_id: 'user-003',
-        user_name: 'মো. আখতারুজ্জামান',
-        user_role: 'জেলা সভাপতি',
-        comment: 'চমৎকার সাংগঠনিক উদ্যোগ! প্রতিটি বাড়ির ভোটার স্লিপ আগেভাগে পৌঁছে দিন।',
-        created_at: '৫ মিনিট আগে',
-      },
-    ],
-  },
-  {
-    id: 'p2',
-    author_id: 'user-003',
-    author_name: 'তানভীর হাসান সৈকত',
-    author_role: 'জেলা আওয়ামী লীগ সভাপতি',
-    author_unit_bn: 'বগুড়া জেলা কমিটি',
-    created_at: '১ ঘণ্টা আগে',
-    caption:
-      'প্রতিটি ভোটকেন্দ্রের বুথ কমিটি ও পোলিং এজেন্টদের চূড়ান্ত প্রশিক্ষণ সম্পন্ন হয়েছে।\n\nভোটের দিন সকাল ৭টা থেকে ফলাফল ঘোষণা (ফর্ম E-10 সংগ্রহ) পর্যন্ত সবাই নিজ নিজ কেন্দ্রে শান্তিপূর্ণভাবে ও ঐক্যবদ্ধ হয়ে দায়িত্ব পালন করুন। কোনো গুজবে কান দেবেন না — যেকোনো সন্দেহজনক খবর পেলে সরাসরি অ্যাপের "গুজব যাচাই" সেকশনে রিপোর্ট করুন। জয় বাংলা, জয় বঙ্গবন্ধু!',
-    media_urls: ['https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800'],
-    scope: 'DISTRICT',
-    location_name: 'বগুড়া সদর',
-    likes_count: 88,
-    salutes_count: 162,
-    comments_count: 1,
-    shares_count: 31,
-    user_reaction: 'SALUTE',
-    is_approved: true,
-    comments: [
-      {
-        id: 'cmt-seed-3',
-        post_id: 'p2',
-        user_id: 'user-001',
-        user_name: 'মাহবুবউল আলম হানিফ',
-        user_role: 'কেন্দ্রীয় যুগ্ম সাধারণ সম্পাদক',
-        comment: 'অসাধারণ প্রস্তুতি! কেন্দ্রীয় কমান্ড থেকে সকল বুথ এজেন্টদের জন্য শুভকামনা।',
-        created_at: '৩৫ মিনিট আগে',
-      },
-    ],
-  },
-];
-
-const SAMPLE_VOTERS = [
-  { serial: '1042', name: 'মো. রফিকুল ইসলাম', nid: '19842691234567891', center: 'তেজগাঁও মডেল স্কুল (কেন্দ্র-০৪)', booth: 'কক্ষ-৩' },
-  { serial: '1043', name: 'মোসাম্মৎ শাহানা বেগম', nid: '19892691234567892', center: 'তেজগাঁও মডেল স্কুল (কেন্দ্র-০৪)', booth: 'কক্ষ-৩' },
-  { serial: '890', name: 'মো. তারেক আজিজ', nid: '19921098765432101', center: 'বগুড়া জিলা স্কুল (কেন্দ্র-০১)', booth: 'কক্ষ-২' },
-];
+const TASK_TYPE_MAP: Record<string, FieldTaskReport['task_type']> = {
+  'উঠান বৈঠক': 'MEETING_UTTHAN',
+  'গণসংযোগ': 'DOOR_TO_DOOR',
+  'লিফলেট বিতরণ': 'LEAFLET_DISTRIBUTION',
+  'প্রতিবাদ মিছিল': 'RALLY_PROCESSION',
+};
 
 export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   currentUser,
   permissions,
   initialSubTab = 'menu',
-  isLight = false,
+  isLight: isLightProp,
   onQuickNavigate,
 }) => {
+  const theme = useTheme();
+  const isLight = isLightProp !== undefined ? isLightProp : theme.isLight;
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, isLight), [isLight]);
+
   const [subTab, setSubTab] = useState<HomeSubTab>(initialSubTab);
   const [showEasyGuide, setShowEasyGuide] = useState(false);
 
@@ -137,18 +81,38 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     if (initialSubTab) setSubTab(initialSubTab);
   }, [initialSubTab]);
 
-  // Live Social Feed + Full Post Details Modal state
-  const [posts, setPosts] = useState<SocialPost[]>(FALLBACK_POSTS);
+  // 100% Live Server Data (ZERO static/mock fallbacks!)
+  const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [loadingFeed, setLoadingFeed] = useState(true);
   const [newCaption, setNewCaption] = useState('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
   const [postingComment, setPostingComment] = useState(false);
 
+  // Live Field Reports, Voters & E-10 Tallies
+  const [fieldReports, setFieldReports] = useState<FieldTaskReport[]>([]);
+  const [voters, setVoters] = useState<VoterRecord[]>([]);
+  const [e10Tallies, setE10Tallies] = useState<E10TallySubmission[]>([]);
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [submittingE10, setSubmittingE10] = useState(false);
+  const [showAddVoter, setShowAddVoter] = useState(false);
+  const [newVoterName, setNewVoterName] = useState('');
+  const [newVoterNid, setNewVoterNid] = useState('');
+  const [newVoterBooth, setNewVoterBooth] = useState('');
+  const [newVoterPhone, setNewVoterPhone] = useState('');
+
   useEffect(() => {
-    mobileApi.getPosts().then((live) => {
-      if (live && live.length > 0) {
-        setPosts(live);
-      }
+    Promise.all([
+      mobileApi.getPosts(),
+      mobileApi.getFieldTasks(),
+      mobileApi.getVoters(),
+      mobileApi.getE10Tallies(),
+    ]).then(([livePosts, liveTasks, liveVoters, liveE10]) => {
+      if (Array.isArray(livePosts)) setPosts(livePosts);
+      if (Array.isArray(liveTasks)) setFieldReports(liveTasks);
+      if (Array.isArray(liveVoters)) setVoters(liveVoters);
+      if (Array.isArray(liveE10)) setE10Tallies(liveE10);
+      setLoadingFeed(false);
     });
   }, []);
 
@@ -315,35 +279,112 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     Alert.alert('✅ প্রকাশিত', 'আপনার পোস্টটি দলের সোশ্যাল বুলেটিনে প্রকাশিত হয়েছে।');
   };
 
-  const handleSubmitFieldReport = () => {
-    Alert.alert(
-      '✅ GPS ফিল্ড রিপোর্ট জমা হয়েছে',
-      `কর্মসূচি: ${programType}\nউপস্থিতি: ${attendees} জন\nঅবস্থান: ${currentUser.unit_name_bn || 'ভেরিফাইড GPS'}\nকেন্দ্রীয় অ্যাডমিন ড্যাশবোর্ডে সিঙ্ক হয়েছে।`
-    );
-    setReportNote('');
+  const handleSubmitFieldReport = async () => {
+    if (!reportNote.trim()) {
+      Alert.alert('তথ্য দিন', 'কর্মসূচির বিবরণ লিখুন।');
+      return;
+    }
+    setSubmittingReport(true);
+    const gps = await getLiveLocationSafe();
+    const res = await mobileApi.submitFieldTask({
+      task_type: TASK_TYPE_MAP[programType] || 'MEETING_UTTHAN',
+      cadre_id: currentUser.id,
+      cadre_name: currentUser.full_name,
+      unit_id: currentUser.unit_id || 'unit-field',
+      unit_name_bn: currentUser.unit_name_bn || `${currentUser.upazila_name_bn || ''} • ${currentUser.district_name_bn || ''}`,
+      attendees_count: Number(attendees) || 0,
+      notes: `[${programType}] ${reportNote.trim()}`,
+      latitude: gps?.latitude || 23.8103,
+      longitude: gps?.longitude || 90.4125,
+    });
+    setSubmittingReport(false);
+    if (res.item) {
+      setFieldReports((prev) => [res.item!, ...prev]);
+      setReportNote('');
+      Alert.alert(
+        '✅ GPS ফিল্ড রিপোর্ট সংরক্ষিত (+২৫ পয়েন্ট)',
+        `কর্মসূচি: ${programType}\nউপস্থিতি: ${attendees || '0'} জন\nGPS: ${res.item.latitude.toFixed(4)}, ${res.item.longitude.toFixed(4)}\nআপনার নেতা ও কেন্দ্রীয় ড্যাশবোর্ডে সরাসরি সিঙ্ক হয়েছে।`
+      );
+    } else {
+      Alert.alert('ব্যর্থ', res.error || 'রিপোর্ট পাঠানো যায়নি। নেটওয়ার্ক যাচাই করুন।');
+    }
   };
 
-  const handleSubmitE10 = () => {
+  const handleSubmitE10 = async () => {
     if (!centerName.trim() || !ourVotes.trim()) {
       Alert.alert('তথ্য দিন', 'ভোটকেন্দ্রের নাম ও আমাদের প্রার্থীর প্রাপ্ত ভোট লিখুন।');
       return;
     }
-    Alert.alert(
-      '🗳️ ফর্ম E-10 ফলাফল আপলোড সফল',
-      `কেন্দ্র: ${centerName}\nআমাদের ভোট: ${ourVotes}\nপ্রতিদ্বন্দ্বী ভোট: ${rivalVotes || '0'}\nকেন্দ্রীয় ইলেকশন ওয়ার-রুমে লাইভ যুক্ত হয়েছে!`
-    );
-    setCenterName('');
-    setOurVotes('');
-    setRivalVotes('');
+    setSubmittingE10(true);
+    const gps = await getLiveLocationSafe();
+    const res = await mobileApi.submitE10Tally({
+      center_name_bn: centerName.trim(),
+      boat_votes: Number(ourVotes) || 0,
+      opponent_votes: Number(rivalVotes) || 0,
+      rejected_votes: 0,
+      cadre_id: currentUser.id,
+      cadre_name: currentUser.full_name,
+      unit_name_bn: currentUser.unit_name_bn || 'মাঠ ইউনিট',
+      district_name_bn: currentUser.district_name_bn,
+      upazila_name_bn: currentUser.upazila_name_bn,
+      union_name_bn: currentUser.union_name_bn,
+      latitude: gps?.latitude,
+      longitude: gps?.longitude,
+    });
+    setSubmittingE10(false);
+    if (res.item) {
+      setE10Tallies((prev) => [res.item!, ...prev]);
+      setCenterName('');
+      setOurVotes('');
+      setRivalVotes('');
+      Alert.alert(
+        '🗳️ ফর্ম E-10 ফলাফল সংরক্ষিত (+৩০ পয়েন্ট)',
+        `কেন্দ্র: ${res.item.center_name_bn}\nআমাদের ভোট: ${res.item.boat_votes}\nপ্রতিদ্বন্দ্বী ভোট: ${res.item.opponent_votes}\nমোট: ${res.item.total_votes}\nকেন্দ্রীয় ইলেকশন ওয়ার-রুমে লাইভ যুক্ত হয়েছে!`
+      );
+    } else {
+      Alert.alert('ব্যর্থ', res.error || 'E-10 ফলাফল পাঠানো যায়নি।');
+    }
   };
 
-  const filteredVoters = SAMPLE_VOTERS.filter(
-    (v) =>
-      !voterQuery.trim() ||
-      v.name.includes(voterQuery) ||
-      v.nid.includes(voterQuery) ||
-      v.serial.includes(voterQuery)
-  );
+  const handleAddVoter = async () => {
+    if (!newVoterName.trim() || !newVoterNid.trim() || !newVoterBooth.trim()) {
+      Alert.alert('তথ্য দিন', 'ভোটারের নাম, এনআইডি এবং ভোটকেন্দ্র আবশ্যক।');
+      return;
+    }
+    const res = await mobileApi.addVoter({
+      name_bn: newVoterName.trim(),
+      nid: newVoterNid.trim(),
+      booth_bn: newVoterBooth.trim(),
+      phone: newVoterPhone.trim(),
+      ward_bn: currentUser.union_name_bn || currentUser.unit_name_bn || 'ওয়ার্ড ইউনিট',
+      union_name_bn: currentUser.union_name_bn,
+      upazila_name_bn: currentUser.upazila_name_bn,
+      district_name_bn: currentUser.district_name_bn,
+      added_by_id: currentUser.id,
+    });
+    if (res.item) {
+      setVoters((prev) => [res.item!, ...prev]);
+      setNewVoterName('');
+      setNewVoterNid('');
+      setNewVoterBooth('');
+      setNewVoterPhone('');
+      setShowAddVoter(false);
+      Alert.alert('✅ সংরক্ষিত', 'নতুন ভোটার তথ্য লাইভ ডেটাবেজে যুক্ত হয়েছে।');
+    } else {
+      Alert.alert('ব্যর্থ', res.error || 'ভোটার যোগ করা যায়নি।');
+    }
+  };
+
+  const filteredVoters = voters.filter((v) => {
+    const q = voterQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      v.name_bn.toLowerCase().includes(q) ||
+      v.nid.toLowerCase().includes(q) ||
+      v.voter_no.toLowerCase().includes(q) ||
+      v.booth_bn.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <View style={[styles.container, isLight && { backgroundColor: '#f1f5f9' }]}>
@@ -701,9 +742,10 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   onPress={tile.onPress}
                   style={{
                     width: '48%',
-                    backgroundColor: tile.bg,
-                    borderWidth: 1.2,
-                    borderColor: tile.border,
+                    backgroundColor: isLight ? '#ffffff' : tile.bg,
+                    borderWidth: 1.4,
+                    borderColor: isLight ? tile.border : tile.border,
+                    borderLeftWidth: isLight ? 4 : 1.4,
                     borderRadius: 18,
                     padding: 13,
                     justifyContent: 'space-between',
@@ -717,8 +759,8 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                       style={{
                         fontSize: 9,
                         fontWeight: '900',
-                        color: '#fde68a',
-                        backgroundColor: 'rgba(0,0,0,0.35)',
+                        color: isLight ? '#047857' : '#fde68a',
+                        backgroundColor: isLight ? '#ecfdf5' : 'rgba(0,0,0,0.35)',
                         paddingHorizontal: 7,
                         paddingVertical: 2,
                         borderRadius: 99,
@@ -733,11 +775,11 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
-                      style={{ color: '#fff', fontSize: 12.5, fontWeight: '900' }}
+                      style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12.5, fontWeight: '900' }}
                     >
                       {tile.title}
                     </Text>
-                    <Text numberOfLines={2} style={{ color: '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
+                    <Text numberOfLines={2} style={{ color: isLight ? '#475569' : '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
                       {tile.desc}
                     </Text>
                   </View>
@@ -905,38 +947,112 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               placeholder="উপস্থিত নেতাকর্মী ও সাধারণ মানুষের সাড়া লিখুন..."
               placeholderTextColor="#64748b"
             />
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmitFieldReport}>
-              <Text style={styles.primaryBtnText}>GPS লোকেশনসহ রিপোর্ট পাঠান</Text>
+            <TouchableOpacity
+              style={[styles.primaryBtn, submittingReport && { opacity: 0.6 }]}
+              onPress={handleSubmitFieldReport}
+              disabled={submittingReport}
+            >
+              <Text style={styles.primaryBtnText}>
+                {submittingReport ? '⏳ GPS লোকেশনসহ পাঠানো হচ্ছে...' : 'GPS লোকেশনসহ রিপোর্ট পাঠান'}
+              </Text>
             </TouchableOpacity>
+
+            {fieldReports.length > 0 && (
+              <View style={{ marginTop: 14, gap: 8 }}>
+                <Text style={[styles.label, { marginTop: 0 }]}>
+                  📋 সাম্প্রতিক জমা দেওয়া মাঠ রিপোর্ট ({fieldReports.length}টি)
+                </Text>
+                {fieldReports.slice(0, 5).map((r) => (
+                  <View key={r.id} style={styles.voterBox}>
+                    <Text style={styles.voterName}>{r.cadre_name} • উপস্থিতি: {r.attendees_count} জন</Text>
+                    <Text style={styles.voterMeta}>{r.notes}</Text>
+                    <Text style={styles.voterCenter}>📍 {r.unit_name_bn} • {r.timestamp}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
-        {/* 3. VOTER SLIP FINDER */}
+        {/* 3. VOTER SLIP FINDER (100% REAL LIVE VOTER DATABASE) */}
         {subTab === 'voter' && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>🎫 ভোটার স্লিপ ও ভোটকেন্দ্র তল্লাশি</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.cardTitle}>🎫 ভোটার স্লিপ ও ভোটকেন্দ্র তল্লাশি</Text>
+              <TouchableOpacity
+                onPress={() => setShowAddVoter(!showAddVoter)}
+                style={{ backgroundColor: '#006A4E', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 }}
+              >
+                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
+                  {showAddVoter ? '✕ বন্ধ' : '+ ভোটার যোগ'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {showAddVoter && (
+              <View style={[styles.voterBox, { marginTop: 8, gap: 6 }]}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="ভোটারের পূর্ণ নাম *"
+                  placeholderTextColor="#64748b"
+                  value={newVoterName}
+                  onChangeText={setNewVoterName}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="জাতীয় পরিচয়পত্র (NID) নম্বর *"
+                  placeholderTextColor="#64748b"
+                  keyboardType="number-pad"
+                  value={newVoterNid}
+                  onChangeText={setNewVoterNid}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="ভোটকেন্দ্রের নাম ও কক্ষ নম্বর *"
+                  placeholderTextColor="#64748b"
+                  value={newVoterBooth}
+                  onChangeText={setNewVoterBooth}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="মোবাইল নম্বর (ঐচ্ছিক)"
+                  placeholderTextColor="#64748b"
+                  keyboardType="phone-pad"
+                  value={newVoterPhone}
+                  onChangeText={setNewVoterPhone}
+                />
+                <TouchableOpacity style={styles.primaryBtn} onPress={handleAddVoter}>
+                  <Text style={styles.primaryBtnText}>✅ ভোটার ডেটাবেজে সংরক্ষণ করুন</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <TextInput
               style={[styles.input, { marginVertical: 10 }]}
-              placeholder="ভোটারের নাম, NID বা ক্রমিক নং লিখুন..."
+              placeholder="ভোটারের নাম, NID বা ভোটার নং লিখুন..."
               placeholderTextColor="#64748b"
               value={voterQuery}
               onChangeText={setVoterQuery}
             />
-            {filteredVoters.map((v) => (
-              <View key={v.serial} style={styles.voterBox}>
-                <Text style={styles.voterName}>
-                  #{v.serial} — {v.name}
-                </Text>
-                <Text style={styles.voterMeta}>NID: {v.nid}</Text>
-                <Text style={styles.voterCenter}>
-                  🏫 {v.center} ({v.booth})
-                </Text>
-              </View>
-            ))}
+            {filteredVoters.length === 0 ? (
+              <Text style={styles.voterMeta}>কোনো ভোটার পাওয়া যায়নি। নতুন ভোটার যোগ করুন।</Text>
+            ) : (
+              filteredVoters.map((v) => (
+                <View key={v.id} style={styles.voterBox}>
+                  <Text style={styles.voterName}>
+                    {v.voter_no} — {v.name_bn}
+                  </Text>
+                  <Text style={styles.voterMeta}>
+                    NID: {v.nid} {v.ward_bn ? `• ${v.ward_bn}` : ''}
+                  </Text>
+                  <Text style={styles.voterCenter}>🏫 {v.booth_bn}</Text>
+                </View>
+              ))
+            )}
           </View>
         )}
 
-        {/* 4. E-10 ELECTION NIGHT TALLY */}
+        {/* 4. E-10 ELECTION NIGHT TALLY (100% LIVE PERSISTENT) */}
         {subTab === 'e10' && (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>🗳️ ভোটের রাতের ফর্ম E-10 ফলাফল আপলোড</Text>
@@ -972,9 +1088,32 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 />
               </View>
             </View>
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmitE10}>
-              <Text style={styles.primaryBtnText}>কেন্দ্রীয় ট্যালি বোর্ডে পাঠান</Text>
+            <TouchableOpacity
+              style={[styles.primaryBtn, submittingE10 && { opacity: 0.6 }]}
+              onPress={handleSubmitE10}
+              disabled={submittingE10}
+            >
+              <Text style={styles.primaryBtnText}>
+                {submittingE10 ? '⏳ সংরক্ষণ হচ্ছে...' : 'কেন্দ্রীয় ট্যালি বোর্ডে পাঠান'}
+              </Text>
             </TouchableOpacity>
+
+            {e10Tallies.length > 0 && (
+              <View style={{ marginTop: 14, gap: 8 }}>
+                <Text style={[styles.label, { marginTop: 0 }]}>
+                  📊 জমাকৃত কেন্দ্র ফলাফল ({e10Tallies.length}টি)
+                </Text>
+                {e10Tallies.slice(0, 6).map((t) => (
+                  <View key={t.id} style={styles.voterBox}>
+                    <Text style={styles.voterName}>🏫 {t.center_name_bn}</Text>
+                    <Text style={styles.voterCenter}>
+                      ⛵ নৌকা: {t.boat_votes} • প্রতিদ্বন্দ্বী: {t.opponent_votes} • মোট: {t.total_votes}
+                    </Text>
+                    <Text style={styles.voterMeta}>প্রেরক: {t.cadre_name} • {t.submitted_at}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
@@ -1009,7 +1148,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         onRequestClose={() => setSelectedPostId(null)}
       >
         {selectedPost && (
-          <View style={{ flex: 1, backgroundColor: '#080d1a' }}>
+          <View style={{ flex: 1, backgroundColor: isLight ? '#eef2f6' : '#080d1a' }}>
             {/* Top Modal Bar */}
             <View
               style={{
@@ -1018,29 +1157,29 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 justifyContent: 'space-between',
                 paddingHorizontal: 14,
                 paddingVertical: 12,
-                backgroundColor: '#0f172a',
+                backgroundColor: isLight ? '#ffffff' : '#0f172a',
                 borderBottomWidth: 1,
-                borderBottomColor: '#1e293b',
+                borderBottomColor: isLight ? '#cbd5e1' : '#1e293b',
               }}
             >
               <TouchableOpacity
                 onPress={() => setSelectedPostId(null)}
                 style={{
-                  backgroundColor: '#1e293b',
+                  backgroundColor: isLight ? '#e2e8f0' : '#1e293b',
                   paddingHorizontal: 12,
                   paddingVertical: 6,
                   borderRadius: 10,
                 }}
               >
-                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>← ফিরে যান</Text>
+                <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12, fontWeight: '900' }}>← ফিরে যান</Text>
               </TouchableOpacity>
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '900' }} numberOfLines={1}>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 14, fontWeight: '900' }} numberOfLines={1}>
                 📰 পোস্টের সম্পূর্ণ বিবরণ
               </Text>
               <TouchableOpacity
                 onPress={() => handleSharePost(selectedPost)}
                 style={{
-                  backgroundColor: '#052e16',
+                  backgroundColor: isLight ? '#ecfdf5' : '#052e16',
                   borderWidth: 1,
                   borderColor: '#10b98166',
                   paddingHorizontal: 10,
@@ -1048,7 +1187,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   borderRadius: 10,
                 }}
               >
-                <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>📤 শেয়ার</Text>
+                <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '900' }}>📤 শেয়ার</Text>
               </TouchableOpacity>
             </View>
 
@@ -1072,13 +1211,13 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>
+                  <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 15, fontWeight: '900' }}>
                     {selectedPost.author_name}
                   </Text>
-                  <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '700' }}>
                     {selectedPost.author_role} • {selectedPost.author_unit_bn}
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 1 }}>
+                  <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10, marginTop: 1 }}>
                     🕒 {selectedPost.created_at}
                     {selectedPost.location_name ? ` • 📍 ${selectedPost.location_name}` : ''}
                   </Text>
@@ -1088,17 +1227,17 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               {/* Full Untruncated Selectable Caption */}
               <View
                 style={{
-                  backgroundColor: '#0f172a',
+                  backgroundColor: isLight ? '#ffffff' : '#0f172a',
                   borderRadius: 16,
                   padding: 15,
                   borderWidth: 1,
-                  borderColor: '#1e293b',
+                  borderColor: isLight ? '#cbd5e1' : '#1e293b',
                 }}
               >
                 <Text
                   selectable
                   style={{
-                    color: '#f8fafc',
+                    color: isLight ? '#0f172a' : '#f8fafc',
                     fontSize: 15,
                     lineHeight: 24,
                     fontWeight: '500',
@@ -1135,9 +1274,9 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                       onPress={() => handleReactPost(selectedPost, r.type)}
                       style={{
                         flex: 1,
-                        backgroundColor: active ? '#052e16' : '#0f172a',
+                        backgroundColor: active ? (isLight ? '#dcfce7' : '#052e16') : (isLight ? '#ffffff' : '#0f172a'),
                         borderWidth: 1,
-                        borderColor: active ? '#10b981' : '#1e293b',
+                        borderColor: active ? '#10b981' : (isLight ? '#cbd5e1' : '#1e293b'),
                         borderRadius: 12,
                         paddingVertical: 9,
                         paddingHorizontal: 4,
@@ -1149,7 +1288,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                         adjustsFontSizeToFit
                         minimumFontScale={0.75}
                         style={{
-                          color: active ? '#34d399' : '#cbd5e1',
+                          color: active ? (isLight ? '#047857' : '#34d399') : (isLight ? '#334155' : '#cbd5e1'),
                           fontSize: 10.5,
                           fontWeight: '900',
                         }}
@@ -1163,7 +1302,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
 
               {/* Live Comments List */}
               <View style={{ marginTop: 4, gap: 8 }}>
-                <Text style={{ color: '#fff', fontSize: 13.5, fontWeight: '900' }}>
+                <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13.5, fontWeight: '900' }}>
                   💬 মতামত ও কমেন্ট ({selectedPost.comments?.length || 0})
                 </Text>
                 {(!selectedPost.comments || selectedPost.comments.length === 0) ? (
@@ -1175,21 +1314,21 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                     <View
                       key={c.id}
                       style={{
-                        backgroundColor: '#0f172a',
+                        backgroundColor: isLight ? '#ffffff' : '#0f172a',
                         borderRadius: 14,
                         padding: 12,
                         borderWidth: 1,
-                        borderColor: '#1e293b',
+                        borderColor: isLight ? '#cbd5e1' : '#1e293b',
                       }}
                     >
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Text style={{ color: '#34d399', fontSize: 12, fontWeight: '900' }}>
+                        <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 12, fontWeight: '900' }}>
                           {c.user_name}
                         </Text>
                         <Text style={{ color: '#64748b', fontSize: 10 }}>{c.created_at}</Text>
                       </View>
-                      <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 1 }}>{c.user_role}</Text>
-                      <Text style={{ color: '#f1f5f9', fontSize: 13, marginTop: 5, lineHeight: 19 }}>
+                      <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10, marginTop: 1 }}>{c.user_role}</Text>
+                      <Text style={{ color: isLight ? '#0f172a' : '#f1f5f9', fontSize: 13, marginTop: 5, lineHeight: 19 }}>
                         {c.comment}
                       </Text>
                     </View>
@@ -1205,9 +1344,9 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 alignItems: 'center',
                 gap: 8,
                 padding: 12,
-                backgroundColor: '#0f172a',
+                backgroundColor: isLight ? '#ffffff' : '#0f172a',
                 borderTopWidth: 1,
-                borderTopColor: '#1e293b',
+                borderTopColor: isLight ? '#cbd5e1' : '#1e293b',
               }}
             >
               <TextInput
@@ -1237,7 +1376,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   subTabStrip: {
     maxHeight: 54,

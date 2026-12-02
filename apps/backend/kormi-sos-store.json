@@ -1,0 +1,17 @@
+[
+  {
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল ইসলাম বাবু",
+    "cadre_phone": "01722000007",
+    "unit_name_bn": "তেঁতুলঝোড়া ইউনিয়ন • ৩নং ওয়ার্ড",
+    "district_name_bn": "ঢাকা",
+    "upazila_name_bn": "সাভার",
+    "union_name_bn": "তেঁতুলঝোড়া ইউনিয়ন",
+    "message_bn": "পরীক্ষামূলক জরুরি অ্যালার্ট",
+    "latitude": 23.845,
+    "longitude": 90.265,
+    "id": "sos-1796214866128",
+    "status": "ACTIVE",
+    "created_at": "০২/১২/২০২৬, ০৬:৩৪ PM"
+  }
+]

@@ -169,3 +169,5 @@ export async function getRealGpsLocation(): Promise<GpsFixResult> {
     };
   }
 }
+
+export const getLiveLocationSafe = getRealGpsLocation;

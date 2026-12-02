@@ -21,6 +21,12 @@ const DOSSIERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-dossiers-store.j
 const POINTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-points-store.json');
 const NOTIFICATIONS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-notifications-store.json');
 const MESSAGES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-messages-store.json');
+const POSTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-posts-store.json');
+const FIELDTASKS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-fieldtasks-store.json');
+const E10_PERSIST_FILE = path.join(__dirname, '..', 'kormi-e10-store.json');
+const VOTERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-voters-store.json');
+const SOS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-sos-store.json');
+const COMMUNITY_PERSIST_FILE = path.join(__dirname, '..', 'kormi-community-store.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -79,6 +85,113 @@ function areaMatches(a?: string, b?: string): boolean {
   const nb = normalizeBnArea(b);
   if (!na || !nb) return false;
   return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+// =========================================================================
+// STRICT JURISDICTIONAL COMMUNICATION & DIRECTORY SECURITY POLICY
+// Users can ONLY call, direct-message, or view phone/contact of approved
+// teammates within their own Union / Upazila / District & direct command chain.
+// =========================================================================
+function canCommunicate(
+  actor: CadreUser,
+  target: CadreUser
+): { allowed: boolean; reason?: string } {
+  if (!actor || !target) {
+    return { allowed: false, reason: 'ব্যবহারকারী পাওয়া যায়নি।' };
+  }
+  if (actor.id === target.id) {
+    return { allowed: false, reason: 'নিজের সাথে কল বা ডাইরেক্ট মেসেজ করা যাবে না।' };
+  }
+  if ((actor.approval_status || 'APPROVED') !== 'APPROVED' || actor.is_active === false) {
+    return { allowed: false, reason: 'আপনার আইডি এখনো অনুমোদিত বা সক্রিয় নয়।' };
+  }
+  if ((target.approval_status || 'APPROVED') !== 'APPROVED' || target.is_active === false) {
+    return { allowed: false, reason: 'এই ব্যবহারকারীর আইডি অনুমোদিত বা সক্রিয় নয়।' };
+  }
+
+  const actorRank = ROLE_RANK[actor.role] ?? 0;
+  const targetRank = ROLE_RANK[target.role] ?? 0;
+
+  // Public citizens cannot initiate private calls or direct messages
+  if (actorRank <= 0) {
+    return {
+      allowed: false,
+      reason: 'সাধারণ নাগরিক একাউন্ট থেকে সরাসরি কল বা ব্যক্তিগত মেসেজ পাঠানো অনুমোদিত নয়।'
+    };
+  }
+
+  // Central High Command has nationwide authority
+  if (actorRank >= 7) {
+    return { allowed: true };
+  }
+
+  // Direct supervisor / subordinate link is always allowed
+  if (actor.supervisor_id === target.id || target.supervisor_id === actor.id) {
+    return { allowed: true };
+  }
+
+  const sameDiv = Boolean(actor.division_name_bn && target.division_name_bn && areaMatches(actor.division_name_bn, target.division_name_bn));
+  const sameDist = Boolean(actor.district_name_bn && target.district_name_bn && areaMatches(actor.district_name_bn, target.district_name_bn));
+  const sameUpz = Boolean(actor.upazila_name_bn && target.upazila_name_bn && areaMatches(actor.upazila_name_bn, target.upazila_name_bn));
+  const sameUni = Boolean(actor.union_name_bn && target.union_name_bn && areaMatches(actor.union_name_bn, target.union_name_bn));
+
+  // Division Leader (rank 6): same division OR Central Command
+  if (actorRank === 6) {
+    if (sameDiv || targetRank >= 7) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার বিভাগের নেতাকর্মী ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ করতে পারবেন।' };
+  }
+
+  // District Leader (rank 5): same district OR own Division Leader OR Central Command
+  if (actorRank === 5) {
+    if (sameDist || (targetRank === 6 && sameDiv) || targetRank >= 7) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার জেলার নেতাকর্মী, বিভাগীয় নেতা ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ করতে পারবেন।' };
+  }
+
+  // Upazila Leader (rank 4): same upazila (within district) OR own District Leader
+  if (actorRank === 4) {
+    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) return { allowed: true };
+    if (targetRank === 5 && sameDist) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার উপজেলার নেতাকর্মী এবং আপনার জেলা নেতার সাথেই কল/মেসেজ করতে পারবেন।' };
+  }
+
+  // Union Leader (rank 3): same union OR own Upazila Leader / peer union leaders in same upazila
+  if (actorRank === 3) {
+    if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz)) return { allowed: true };
+    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist) && targetRank <= 4) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার নিজ ইউনিয়ন ও উপজেলার অনুমোদিত টিমের সাথেই কল/মেসেজ করতে পারবেন।' };
+  }
+
+  // Village Cadre / Page Pramukh (rank 1-2):
+  // STRICTLY own Union teammates/Union Leader OR own Upazila Leader (never other unions/upazilas/districts or Central!)
+  if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz) && targetRank <= 3) {
+    return { allowed: true };
+  }
+  if (!actor.union_name_bn && sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist) && targetRank <= 4) {
+    return { allowed: true };
+  }
+  if (targetRank === 4 && sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) {
+    return { allowed: true };
+  }
+
+  return {
+    allowed: false,
+    reason: '🔒 এলাকাভিত্তিক নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার নিজ ইউনিয়ন/উপজেলার অনুমোদিত টিম ও সরাসরি উর্ধ্বতন নেতার সাথেই কল বা মেসেজ করতে পারবেন।'
+  };
+}
+
+function maskCadreForViewer(viewer: CadreUser, target: CadreUser): CadreUser {
+  const viewerRank = ROLE_RANK[viewer.role] ?? 0;
+  if (viewer.id === target.id || viewerRank >= 4) {
+    return target;
+  }
+  const maskedNid = target.nid_number
+    ? `••••••••••${target.nid_number.slice(-4)}`
+    : '';
+  return {
+    ...target,
+    nid_number: maskedNid,
+    email: undefined
+  };
 }
 
 // Load persisted cadres, config & dossiers on startup so mobile data survives restarts
@@ -154,8 +267,85 @@ try {
       });
     }
   }
+  if (fs.existsSync(POSTS_PERSIST_FILE)) {
+    const savedPosts = JSON.parse(fs.readFileSync(POSTS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedPosts) && savedPosts.length > 0) {
+      dbStore.posts = savedPosts;
+    }
+  }
+  if (fs.existsSync(FIELDTASKS_PERSIST_FILE)) {
+    const savedFt = JSON.parse(fs.readFileSync(FIELDTASKS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedFt) && savedFt.length > 0) {
+      dbStore.fieldTasks = savedFt;
+    }
+  }
+  if (fs.existsSync(E10_PERSIST_FILE)) {
+    const savedE10 = JSON.parse(fs.readFileSync(E10_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedE10)) {
+      dbStore.e10Tallies = savedE10;
+    }
+  }
+  if (fs.existsSync(VOTERS_PERSIST_FILE)) {
+    const savedVoters = JSON.parse(fs.readFileSync(VOTERS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedVoters) && savedVoters.length > 0) {
+      dbStore.voters = savedVoters;
+    }
+  }
+  if (fs.existsSync(SOS_PERSIST_FILE)) {
+    const savedSos = JSON.parse(fs.readFileSync(SOS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedSos)) {
+      dbStore.sosAlerts = savedSos;
+    }
+  }
+  if (fs.existsSync(COMMUNITY_PERSIST_FILE)) {
+    const savedCom = JSON.parse(fs.readFileSync(COMMUNITY_PERSIST_FILE, 'utf8'));
+    if (savedCom && typeof savedCom === 'object') {
+      if (Array.isArray(savedCom.partyPolls)) dbStore.partyPolls = savedCom.partyPolls;
+      if (Array.isArray(savedCom.partyNotices)) dbStore.partyNotices = savedCom.partyNotices;
+      if (Array.isArray(savedCom.aidRequests)) dbStore.aidRequests = savedCom.aidRequests;
+      if (Array.isArray(savedCom.calendarEvents)) dbStore.calendarEvents = savedCom.calendarEvents;
+      if (Array.isArray(savedCom.youthOpportunities)) dbStore.youthOpportunities = savedCom.youthOpportunities;
+      if (Array.isArray(savedCom.callLogs)) dbStore.callLogs = savedCom.callLogs;
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
+}
+
+function savePostsToDisk() {
+  try { fs.writeFileSync(POSTS_PERSIST_FILE, JSON.stringify(dbStore.posts.slice(0, 200), null, 2), 'utf8'); } catch {}
+}
+function saveFieldTasksToDisk() {
+  try { fs.writeFileSync(FIELDTASKS_PERSIST_FILE, JSON.stringify(dbStore.fieldTasks.slice(0, 300), null, 2), 'utf8'); } catch {}
+}
+function saveE10ToDisk() {
+  try { fs.writeFileSync(E10_PERSIST_FILE, JSON.stringify(dbStore.e10Tallies.slice(0, 300), null, 2), 'utf8'); } catch {}
+}
+function saveVotersToDisk() {
+  try { fs.writeFileSync(VOTERS_PERSIST_FILE, JSON.stringify(dbStore.voters.slice(0, 1000), null, 2), 'utf8'); } catch {}
+}
+function saveSosToDisk() {
+  try { fs.writeFileSync(SOS_PERSIST_FILE, JSON.stringify(dbStore.sosAlerts.slice(0, 200), null, 2), 'utf8'); } catch {}
+}
+function saveCommunityToDisk() {
+  try {
+    fs.writeFileSync(
+      COMMUNITY_PERSIST_FILE,
+      JSON.stringify(
+        {
+          partyPolls: dbStore.partyPolls,
+          partyNotices: dbStore.partyNotices,
+          aidRequests: dbStore.aidRequests,
+          calendarEvents: dbStore.calendarEvents,
+          youthOpportunities: dbStore.youthOpportunities,
+          callLogs: dbStore.callLogs.slice(0, 200)
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+  } catch {}
 }
 
 function saveNotificationsToDisk() {
@@ -430,19 +620,32 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 6. Cadres List & Search (Paginated + Wing Filter + Zero N+1)
+    // 6. Cadres List & Search (Paginated + Wing Filter + Strict Jurisdictional Scoping & PII Masking)
     if (pathname === '/api/cadres' && method === 'GET') {
       const role = urlObj.searchParams.get('role') || undefined;
       const query = urlObj.searchParams.get('query') || undefined;
       const unitId = urlObj.searchParams.get('unitId') || undefined;
       const approvalStatus = urlObj.searchParams.get('approvalStatus') || undefined;
       const wing = urlObj.searchParams.get('wing') || undefined;
+      const requesterId = urlObj.searchParams.get('requesterId') || (authToken && (ROLE_RANK[authToken.role] ?? 0) < 7 ? authToken.sub : undefined);
       let cadres = dbStore.getUsers({ role, query, unitId });
       if (approvalStatus && approvalStatus !== 'ALL') {
         cadres = cadres.filter((c) => (c.approval_status || 'APPROVED') === approvalStatus);
       }
       if (wing && wing !== 'ALL') {
         cadres = cadres.filter((c) => (c.wing || 'AWAMI_LEAGUE') === wing);
+      }
+      if (requesterId) {
+        const viewer = dbStore.getUserById(requesterId);
+        if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+          cadres = cadres
+            .filter((c) => {
+              if (c.id === viewer.id) return true;
+              if ((c.approval_status || 'APPROVED') === 'PENDING' && c.requested_leader_id === viewer.id) return true;
+              return canCommunicate(viewer, c).allowed;
+            })
+            .map((c) => maskCadreForViewer(viewer, c));
+        }
       }
       return sendList(res, cadres, urlObj);
     }
@@ -622,6 +825,7 @@ const server = http.createServer(async (req, res) => {
       });
       saveCadresToDisk();
       savePointsToDisk();
+      savePostsToDisk();
       return sendJson(res, 201, {
         success: true,
         message: 'সোশ্যাল পোস্ট সফলভাবে প্রকাশিত হয়েছে।',
@@ -638,6 +842,7 @@ const server = http.createServer(async (req, res) => {
       if (!updatedPost) {
         return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
       }
+      savePostsToDisk();
       const reactorId = authToken?.sub || body.user_id;
       const reactor = reactorId ? dbStore.getUserById(reactorId) : undefined;
       if (updatedPost.author_id && updatedPost.author_id !== reactorId) {
@@ -689,6 +894,7 @@ const server = http.createServer(async (req, res) => {
       if (!result) {
         return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
       }
+      savePostsToDisk();
       if (result.post.author_id && result.post.author_id !== userId) {
         dbStore.addNotification({
           target_user_id: result.post.author_id,
@@ -791,11 +997,181 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 15. Field Task Reports
+    // 15. Field Task Reports (GET + Real Persistent POST with GPS & +25 Points)
     if (pathname === '/api/field-tasks' && method === 'GET') {
-      return sendJson(res, 200, {
+      return sendList(res, dbStore.fieldTasks, urlObj);
+    }
+
+    if (pathname === '/api/field-tasks' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const notes = (body.notes || '').trim();
+      if (!notes) {
+        return sendJson(res, 400, { success: false, error: 'মাঠের কার্যক্রমের বিবরণ আবশ্যক।' });
+      }
+      const cadreId = authToken?.sub || body.cadre_id || 'user-007';
+      const cadre = dbStore.getUserById(cadreId);
+      const created = dbStore.createFieldTask({
+        task_type: body.task_type || 'MEETING_UTTHAN',
+        cadre_id: cadreId,
+        cadre_name: cadre?.full_name || body.cadre_name || 'মাঠ কর্মী',
+        unit_id: cadre?.unit_id || body.unit_id || 'unit-field',
+        unit_name_bn: cadre?.unit_name_bn || body.unit_name_bn || 'তৃণমূল ইউনিট',
+        attendees_count: Math.max(0, Number(body.attendees_count) || 0),
+        notes,
+        photo_url: body.photo_url || '',
+        latitude: Number(body.latitude) || 23.8103,
+        longitude: Number(body.longitude) || 90.4125
+      });
+      saveFieldTasksToDisk();
+      saveCadresToDisk();
+      savePointsToDisk();
+      const targetLeader = cadre?.supervisor_id || 'user-001';
+      dbStore.addNotification({
+        target_user_id: targetLeader,
+        title_bn: `📋 নতুন মাঠ রিপোর্ট — ${created.cadre_name}`,
+        body_bn: `${created.unit_name_bn} (উপস্থিতি: ${created.attendees_count} জন): ${created.notes.slice(0, 75)}`,
+        category: 'MISSION',
+        sender_id: cadreId,
+        sender_name: created.cadre_name,
+        link_tab: 'social_feed',
+        link_id: created.id
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 201, {
         success: true,
-        data: dbStore.fieldTasks
+        message: 'মাঠের কার্যক্রম রিপোর্ট GPS লোকেশনসহ সফলভাবে জমা হয়েছে (+২৫ পয়েন্ট)!',
+        data: created
+      });
+    }
+
+    // 15B. Election E-10 Center Result Tallies (GET + Real Persistent POST)
+    if (pathname === '/api/e10-tallies' && method === 'GET') {
+      return sendList(res, dbStore.getE10Tallies(), urlObj);
+    }
+
+    if (pathname === '/api/e10-tallies' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const centerName = (body.center_name_bn || '').trim();
+      if (!centerName) {
+        return sendJson(res, 400, { success: false, error: 'ভোটকেন্দ্রের নাম আবশ্যক।' });
+      }
+      const cadreId = authToken?.sub || body.cadre_id || 'user-007';
+      const cadre = dbStore.getUserById(cadreId);
+      const created = dbStore.addE10Tally({
+        center_name_bn: centerName,
+        center_code: body.center_code || '',
+        boat_votes: Number(body.boat_votes) || 0,
+        opponent_votes: Number(body.opponent_votes) || 0,
+        rejected_votes: Number(body.rejected_votes) || 0,
+        cadre_id: cadreId,
+        cadre_name: cadre?.full_name || body.cadre_name || 'বুথ এজেন্ট',
+        unit_name_bn: cadre?.unit_name_bn || body.unit_name_bn || 'মাঠ ইউনিট',
+        district_name_bn: cadre?.district_name_bn || body.district_name_bn,
+        upazila_name_bn: cadre?.upazila_name_bn || body.upazila_name_bn,
+        union_name_bn: cadre?.union_name_bn || body.union_name_bn,
+        latitude: body.latitude ? Number(body.latitude) : undefined,
+        longitude: body.longitude ? Number(body.longitude) : undefined
+      });
+      saveE10ToDisk();
+      saveCadresToDisk();
+      savePointsToDisk();
+      dbStore.addNotification({
+        target_user_id: 'user-001',
+        title_bn: `🗳️ E-10 কেন্দ্র ফলাফল জমা — ${created.center_name_bn}`,
+        body_bn: `নৌকা: ${created.boat_votes} • প্রতিদ্বন্দ্বী: ${created.opponent_votes} • বাতিল: ${created.rejected_votes} (প্রেরক: ${created.cadre_name})`,
+        category: 'GENERAL',
+        sender_id: cadreId,
+        sender_name: created.cadre_name,
+        link_tab: 'e10',
+        link_id: created.id
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: 'কেন্দ্রের E-10 ফলাফল সফলভাবে কেন্দ্রীয় কমান্ডে সংরক্ষিত হয়েছে (+৩০ পয়েন্ট)!',
+        data: created
+      });
+    }
+
+    // 15C. Real Voter Slip & Electoral Roll Search + Add (GET + POST)
+    if (pathname === '/api/voters' && method === 'GET') {
+      const q = urlObj.searchParams.get('query') || undefined;
+      const district = urlObj.searchParams.get('district') || undefined;
+      const upazila = urlObj.searchParams.get('upazila') || undefined;
+      const list = dbStore.searchVoters(q, { district, upazila });
+      return sendList(res, list, urlObj);
+    }
+
+    if (pathname === '/api/voters' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.name_bn || !body.nid || !body.booth_bn) {
+        return sendJson(res, 400, { success: false, error: 'ভোটারের নাম, এনআইডি এবং ভোটকেন্দ্র আবশ্যক।' });
+      }
+      const cadreId = authToken?.sub || body.added_by_id || 'user-007';
+      const cadre = dbStore.getUserById(cadreId);
+      const created = dbStore.addVoter({
+        nid: String(body.nid).trim(),
+        voter_no: (body.voter_no || `VOT-${Math.floor(10000 + Math.random() * 90000)}`).trim(),
+        name_bn: String(body.name_bn).trim(),
+        father_or_husband_bn: body.father_or_husband_bn || '',
+        booth_bn: String(body.booth_bn).trim(),
+        ward_bn: body.ward_bn || cadre?.union_name_bn || 'ওয়ার্ড ইউনিট',
+        union_name_bn: body.union_name_bn || cadre?.union_name_bn,
+        upazila_name_bn: body.upazila_name_bn || cadre?.upazila_name_bn,
+        district_name_bn: body.district_name_bn || cadre?.district_name_bn,
+        status_bn: body.status_bn || 'নিবন্ধিত সক্রিয় ভোটার',
+        phone: body.phone || '',
+        added_by_id: cadreId
+      });
+      saveVotersToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: 'নতুন ভোটার তথ্য সফলভাবে ভোটার তালিকায় যুক্ত হয়েছে।',
+        data: created
+      });
+    }
+
+    // 15D. Real GPS Emergency SOS Panic Alerts (GET + POST -> Alerts Superior Leader + Central Admin!)
+    if (pathname === '/api/sos' && method === 'GET') {
+      return sendList(res, dbStore.getSosAlerts(), urlObj);
+    }
+
+    if (pathname === '/api/sos' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const cadreId = authToken?.sub || body.cadre_id || 'user-007';
+      const cadre = dbStore.getUserById(cadreId);
+      const created = dbStore.addSosAlert({
+        cadre_id: cadreId,
+        cadre_name: cadre?.full_name || body.cadre_name || 'মাঠ কর্মী',
+        cadre_phone: cadre?.phone || body.cadre_phone || '',
+        unit_name_bn: cadre?.unit_name_bn || body.unit_name_bn || 'মাঠ ইউনিট',
+        district_name_bn: cadre?.district_name_bn || body.district_name_bn,
+        upazila_name_bn: cadre?.upazila_name_bn || body.upazila_name_bn,
+        union_name_bn: cadre?.union_name_bn || body.union_name_bn,
+        message_bn: body.message_bn || 'জরুরি নিরাপত্তা সহায়তা প্রয়োজন!',
+        latitude: Number(body.latitude) || 23.8103,
+        longitude: Number(body.longitude) || 90.4125
+      });
+      saveSosToDisk();
+      const sosTargets = Array.from(new Set([cadre?.supervisor_id, 'user-001'].filter(Boolean))) as string[];
+      for (const tid of sosTargets) {
+        dbStore.addNotification({
+          target_user_id: tid,
+          title_bn: `🆘 জরুরি রেড অ্যালার্ট (SOS) — ${created.cadre_name}`,
+          body_bn: `${created.unit_name_bn} • মোবাইল: ${created.cadre_phone} • GPS: ${created.latitude.toFixed(4)}, ${created.longitude.toFixed(4)} — ${created.message_bn}`,
+          category: 'EMERGENCY',
+          sender_id: cadreId,
+          sender_name: created.cadre_name,
+          link_tab: 'walkie',
+          link_id: created.id
+        });
+        sendExpoPush(tid, `🆘 জরুরি SOS: ${created.cadre_name}`, `${created.unit_name_bn} — ${created.message_bn}`);
+      }
+      saveNotificationsToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: 'জরুরি SOS রেড অ্যালার্ট GPS লোকেশনসহ আপনার উর্ধ্বতন নেতা ও কেন্দ্রীয় কমান্ডে পাঠানো হয়েছে!',
+        data: created
       });
     }
 
@@ -1003,16 +1379,40 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/messages' && method === 'POST') {
       const body = await parseJsonBody(req);
-      if (!body.sender_id || (!body.text && !body.image_data_url && !body.audio_data_url)) {
+      const senderId = authToken?.sub || body.sender_id;
+      if (!senderId || (!body.text && !body.image_data_url && !body.audio_data_url)) {
         return sendJson(res, 400, { success: false, error: 'মেসেজ বা মিডিয়া আবশ্যক।' });
       }
       const isBroadcast = Boolean(body.is_broadcast || body.receiver_id === 'GROUP_ALL');
       const receiverId = isBroadcast ? 'GROUP_ALL' : (body.receiver_id || 'GROUP_ALL');
+      const senderUser = dbStore.getUserById(senderId);
+
+      // Strict Jurisdictional & Role Security on Messaging!
+      if (senderUser) {
+        const senderRank = ROLE_RANK[senderUser.role] ?? 0;
+        if (isBroadcast && senderRank < 3) {
+          return sendJson(res, 403, {
+            success: false,
+            error: '🔒 নিরাপত্তা নীতি: সাধারণ কর্মী সার্বজনীন টিম ব্রডকাস্ট পাঠাতে পারবেন না। শুধুমাত্র ইউনিয়ন পর্যায় বা তদূর্ধ্ব নেতৃবৃন্দ ব্রডকাস্ট করতে পারবেন।'
+          });
+        }
+        if (!isBroadcast && receiverId !== 'GROUP_ALL') {
+          const receiverUser = dbStore.getUserById(receiverId);
+          if (!receiverUser) {
+            return sendJson(res, 404, { success: false, error: 'প্রাপক পাওয়া যায়নি।' });
+          }
+          const check = canCommunicate(senderUser, receiverUser);
+          if (!check.allowed) {
+            return sendJson(res, 403, { success: false, error: check.reason });
+          }
+        }
+      }
+
       const created = dbStore.addTeamMessage({
-        sender_id: body.sender_id,
-        sender_name: body.sender_name || 'নেতাকর্মী',
-        sender_role: body.sender_role || 'কর্মী',
-        sender_avatar: body.sender_avatar,
+        sender_id: senderId,
+        sender_name: senderUser?.full_name || body.sender_name || 'নেতাকর্মী',
+        sender_role: senderUser?.designation_bn || body.sender_role || 'কর্মী',
+        sender_avatar: senderUser?.avatar_url || body.sender_avatar,
         receiver_id: receiverId,
         receiver_name: body.receiver_name,
         is_broadcast: isBroadcast,
@@ -1060,16 +1460,31 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/calls' && method === 'POST') {
       const body = await parseJsonBody(req);
+      const callerId = authToken?.sub || body.caller_id || 'user-001';
+      const caller = dbStore.getUserById(callerId);
+      const targetIds: string[] = Array.isArray(body.target_ids) ? body.target_ids : [];
+      if (caller && targetIds.length > 0) {
+        for (const tid of targetIds) {
+          const target = dbStore.getUserById(tid);
+          if (target) {
+            const check = canCommunicate(caller, target);
+            if (!check.allowed) {
+              return sendJson(res, 403, { success: false, error: check.reason });
+            }
+          }
+        }
+      }
       const created = dbStore.addCallLog({
-        caller_id: body.caller_id || 'user-001',
-        caller_name: body.caller_name || 'নেতা',
-        target_ids: body.target_ids || [],
+        caller_id: callerId,
+        caller_name: caller?.full_name || body.caller_name || 'নেতা',
+        target_ids: targetIds,
         target_names: body.target_names || [],
         call_type: body.call_type || 'DIRECT_VOICE',
         duration_seconds: Number(body.duration_seconds) || 0,
         status: body.status || 'COMPLETED',
         started_at: body.started_at || 'এইমাত্র'
       });
+      saveCommunityToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
 
@@ -1289,6 +1704,7 @@ const server = http.createServer(async (req, res) => {
       });
       saveCadresToDisk();
       savePointsToDisk();
+      savePostsToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/funds/') && (method === 'PATCH' || method === 'POST')) {
@@ -1427,6 +1843,7 @@ const server = http.createServer(async (req, res) => {
       });
       saveCadresToDisk();
       savePointsToDisk();
+      savePostsToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
 
@@ -1678,20 +2095,36 @@ const server = http.createServer(async (req, res) => {
     }
 
     // =========================================================================
-    // 35. WEBRTC LIVE VOICE CALL SIGNALING RELAY
+    // 35. WEBRTC LIVE VOICE CALL SIGNALING RELAY (STRICT UNION/UPAZILA SECURITY!)
     // =========================================================================
     if (pathname === '/api/rtc/signal' && method === 'POST') {
       const body = await parseJsonBody(req);
       if (!body.to_user_id || !body.signal) {
         return sendJson(res, 400, { success: false, error: 'Invalid RTC signal' });
       }
-      const list = rtcSignalInbox.get(body.to_user_id) || [];
       const fromId = authToken?.sub || body.from_user_id;
-      const fromName = body.from_name || 'নেতা';
+      const fromUser = fromId ? dbStore.getUserById(fromId) : undefined;
+      const toUser = dbStore.getUserById(body.to_user_id);
+      if (fromUser && toUser) {
+        const sigType = body.signal?.type;
+        const forward = canCommunicate(fromUser, toUser);
+        const reverse = canCommunicate(toUser, fromUser);
+        // Initiating a call (CALL_INVITE) requires caller -> callee permission;
+        // Answering / ending an incoming call from a superior is allowed if reverse is permitted.
+        if (sigType === 'CALL_INVITE' || !sigType) {
+          if (!forward.allowed) {
+            return sendJson(res, 403, { success: false, error: forward.reason });
+          }
+        } else if (!forward.allowed && !reverse.allowed) {
+          return sendJson(res, 403, { success: false, error: forward.reason });
+        }
+      }
+      const list = rtcSignalInbox.get(body.to_user_id) || [];
+      const fromName = fromUser?.full_name || body.from_name || 'নেতা';
       list.push({
         from_user_id: fromId,
         from_name: fromName,
-        from_phone: body.from_phone || '',
+        from_phone: fromUser?.phone || body.from_phone || '',
         call_type: body.call_type || 'DIRECT',
         signal: body.signal,
         at: Date.now()
@@ -1739,6 +2172,7 @@ const server = http.createServer(async (req, res) => {
         created_by_name: body.created_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
       });
       saveNotificationsToDisk();
+      saveCommunityToDisk();
       sendExpoPush('ALL', '🗳️ নতুন দলীয় মতামত পোল', created.question_bn.slice(0, 80));
       return sendJson(res, 201, { success: true, data: created });
     }
@@ -1754,6 +2188,7 @@ const server = http.createServer(async (req, res) => {
       if (!updated) return sendJson(res, 404, { success: false, error: 'পোল পাওয়া যায়নি।' });
       saveCadresToDisk();
       savePointsToDisk();
+      saveCommunityToDisk();
       return sendJson(res, 200, { success: true, data: updated });
     }
 
@@ -1773,6 +2208,7 @@ const server = http.createServer(async (req, res) => {
         issued_by_bn: body.issued_by_bn || 'কেন্দ্রীয় দপ্তর সেল'
       });
       saveNotificationsToDisk();
+      saveCommunityToDisk();
       sendExpoPush('ALL', `📚 নতুন বিজ্ঞপ্তি`, created.title_bn.slice(0, 80));
       return sendJson(res, 201, { success: true, data: created });
     }
@@ -1795,6 +2231,7 @@ const server = http.createServer(async (req, res) => {
         description_bn: body.description_bn
       });
       saveNotificationsToDisk();
+      saveCommunityToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/aid/') && (method === 'PATCH' || method === 'POST')) {
@@ -1803,6 +2240,7 @@ const server = http.createServer(async (req, res) => {
       const updated = dbStore.updateAidStatus(id, body.status || 'APPROVED');
       if (!updated) return sendJson(res, 404, { success: false, error: 'আবেদন পাওয়া যায়নি।' });
       saveNotificationsToDisk();
+      saveCommunityToDisk();
       return sendJson(res, 200, { success: true, data: updated });
     }
 
@@ -1823,6 +2261,7 @@ const server = http.createServer(async (req, res) => {
         description_bn: body.description_bn || body.title_bn
       });
       saveNotificationsToDisk();
+      saveCommunityToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname.startsWith('/api/calendar/') && pathname.endsWith('/rsvp') && method === 'POST') {
@@ -1836,6 +2275,7 @@ const server = http.createServer(async (req, res) => {
       if (!updated) return sendJson(res, 404, { success: false, error: 'ইভেন্ট পাওয়া যায়নি।' });
       saveCadresToDisk();
       savePointsToDisk();
+      saveCommunityToDisk();
       return sendJson(res, 200, { success: true, data: updated });
     }
 
@@ -1853,6 +2293,7 @@ const server = http.createServer(async (req, res) => {
         details_bn: body.details_bn || body.title_bn,
         contact_or_link: body.contact_or_link || '01711000001'
       });
+      saveCommunityToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
 

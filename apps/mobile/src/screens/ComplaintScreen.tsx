@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,6 +13,7 @@ import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
 import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface ComplaintScreenProps {
   currentUser: CadreUser;
@@ -20,22 +21,13 @@ interface ComplaintScreenProps {
   onOfflineQueued?: () => void;
 }
 
-const SAMPLE_EVIDENCE_PHOTOS = [
-  {
-    name: 'ঘটনাস্থলের_ছবি_প্রমাণ.jpg',
-    url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=600',
-  },
-  {
-    name: 'এজাহার_বা_নথি_স্ক্যান.jpg',
-    url: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=600',
-  },
-];
-
 export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   currentUser,
   appConfig,
   onOfflineQueued,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [category, setCategory] = useState<ComplaintCategory>('FALSE_CASE_OPPRESSION');
   const [division, setDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
   const [district, setDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
@@ -324,7 +316,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   banner: {
     backgroundColor: '#1f1018',

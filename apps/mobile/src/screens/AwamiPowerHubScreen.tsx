@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -19,6 +19,7 @@ import {
   WelfareCaseItem,
 } from '../types';
 import { mobileApi, PARTY_WING_LABELS_BN } from '../config/api';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 export type PowerHubSubTab = 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare';
 
@@ -33,6 +34,8 @@ export const AwamiPowerHubScreen: React.FC<AwamiPowerHubScreenProps> = ({
   initialSubTab,
   onPointsChanged,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [subTab, setSubTab] = useState<PowerHubSubTab>(initialSubTab || 'missions');
 
   const [missions, setMissions] = useState<DailyMissionItem[]>([]);
@@ -473,7 +476,7 @@ export const AwamiPowerHubScreen: React.FC<AwamiPowerHubScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   strip: {
     maxHeight: 50,

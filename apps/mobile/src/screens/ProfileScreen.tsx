@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -24,6 +24,7 @@ import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { clearLocalPrivacyCache, saveDisguisePin } from '../utils/offlineQueue';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface ProfileScreenProps {
   currentUser: CadreUser;
@@ -54,6 +55,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onProfileUpdated,
   onLogout,
 }) => {
+  const theme = useTheme();
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [serverInput, setServerInput] = useState(getApiBase());
   const [pinDraft, setPinDraft] = useState(disguisePin);
   const [syncing, setSyncing] = useState(false);
@@ -718,7 +721,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   idCard: {
     backgroundColor: '#0f172a',

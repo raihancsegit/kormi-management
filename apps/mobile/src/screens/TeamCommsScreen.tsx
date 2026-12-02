@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -11,8 +11,9 @@ import {
   Linking,
 } from 'react-native';
 import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
-import { areaMatches, mobileApi, ROLE_RANK } from '../config/api';
+import { areaMatches, canCommunicateLocal, mobileApi, ROLE_RANK } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface TeamCommsScreenProps {
   currentUser: CadreUser;
@@ -35,6 +36,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   onUpdateCadre,
   onMessagesRead,
 }) => {
+  const theme = useTheme();
+  const isLight = theme.isLight;
+  const styles = useMemo(() => adaptStylesForTheme(baseStyles, isLight), [isLight]);
+
   const [commsView, setCommsView] = useState<'chat' | 'calls'>(initialView);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
@@ -58,7 +63,14 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
     if (initialView) setCommsView(initialView);
   }, [initialView]);
 
-  const safeSimCall = async (phone?: string, name?: string) => {
+  const safeSimCall = async (phone?: string, name?: string, targetUser?: CadreUser) => {
+    if (targetUser) {
+      const check = canCommunicateLocal(currentUser, targetUser);
+      if (!check.allowed) {
+        Alert.alert('🔒 কল অনুমোদিত নয়', check.reason || 'অন্য এলাকার সদস্যকে কল করা নিষিদ্ধ।');
+        return;
+      }
+    }
     const clean = (phone || '').replace(/[^\d+]/g, '');
     if (!clean) {
       Alert.alert('নম্বর নেই', 'এই কর্মীর মোবাইল নম্বর পাওয়া যায়নি।');
@@ -153,17 +165,8 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   };
 
   const myRank = ROLE_RANK[currentUser.role] ?? 1;
-  const teamMembers = cadres.filter((c) => {
-    if (c.id === currentUser.id) return false;
-    if ((c.approval_status || 'APPROVED') !== 'APPROVED') return false;
-    if (c.supervisor_id === currentUser.id) return true;
-    if (!permissions.can_view_subordinates) {
-      // Field cadres can still message their direct supervisor
-      return c.id === currentUser.supervisor_id || (ROLE_RANK[c.role] ?? 1) >= myRank;
-    }
-    if (myRank >= 6) return true;
-    return (ROLE_RANK[c.role] ?? 1) <= myRank;
-  });
+  // STRICT UNION / UPAZILA / COMMAND-CHAIN SECURITY FILTER!
+  const teamMembers = cadres.filter((c) => canCommunicateLocal(currentUser, c).allowed);
 
   useEffect(() => {
     mobileApi.getMessages().then((list) => setMessages(list));
@@ -217,32 +220,52 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
 
   const handleSend = async (isVoice = false) => {
     if (!isVoice && !draftText.trim()) return;
-    if (activeTargetId === 'GROUP_ALL' && !permissions.can_broadcast_team) {
-      Alert.alert('অনুমতি নেই', 'অ্যাডমিন প্যানেল থেকে আপনার রোলের জন্য টিম ব্রডকাস্ট বন্ধ করা আছে।');
+    if (activeTargetId === 'GROUP_ALL' && (!permissions.can_broadcast_team || myRank < 3)) {
+      Alert.alert(
+        '🔒 অনুমতি নেই',
+        'শুধুমাত্র ইউনিয়ন পর্যায় বা তদূর্ধ্ব নেতৃবৃন্দ টিম ব্রডকাস্ট পাঠাতে পারবেন।'
+      );
       return;
     }
-    if (activeTargetId !== 'GROUP_ALL' && !permissions.can_send_direct_message) {
-      Alert.alert('অনুমতি নেই', 'অ্যাডমিন প্যানেল থেকে সরাসরি মেসেজ বন্ধ করা আছে।');
-      return;
+    if (activeTargetId !== 'GROUP_ALL') {
+      if (!permissions.can_send_direct_message) {
+        Alert.alert('অনুমতি নেই', 'অ্যাডমিন প্যানেল থেকে সরাসরি মেসেজ বন্ধ করা আছে।');
+        return;
+      }
+      if (selectedTarget !== 'GROUP_ALL') {
+        const check = canCommunicateLocal(currentUser, selectedTarget);
+        if (!check.allowed) {
+          Alert.alert('🔒 নিরাপত্তা নীতি', check.reason || 'অন্য এলাকার সদস্যকে মেসেজ পাঠানো নিষিদ্ধ।');
+          return;
+        }
+      }
     }
 
-    const created = await mobileApi.sendMessage({
-      sender_id: currentUser.id,
-      sender_name: currentUser.full_name,
-      sender_role: currentUser.designation_bn || currentUser.role,
-      receiver_id: activeTargetId,
-      receiver_name:
-        selectedTarget === 'GROUP_ALL'
-          ? `সকল অধীনস্থ (${teamMembers.length} জন)`
-          : selectedTarget.full_name,
-      is_broadcast: activeTargetId === 'GROUP_ALL',
-      text: isVoice ? '🎙️ ভয়েস নির্দেশনা (০০:০৮ সে.)' : draftText.trim(),
-      audio_data_url: isVoice ? 'simulated-voice' : undefined,
-      audio_duration_sec: isVoice ? 8 : undefined,
-      read_count: activeTargetId === 'GROUP_ALL' ? teamMembers.length : 1,
-    });
-    setMessages((prev) => [...prev, created]);
-    setDraftText('');
+    try {
+      const created = await mobileApi.sendMessage({
+        sender_id: currentUser.id,
+        sender_name: currentUser.full_name,
+        sender_role: currentUser.designation_bn || currentUser.role,
+        receiver_id: activeTargetId,
+        receiver_name:
+          selectedTarget === 'GROUP_ALL'
+            ? `সকল অধীনস্থ (${teamMembers.length} জন)`
+            : selectedTarget.full_name,
+        is_broadcast: activeTargetId === 'GROUP_ALL',
+        text: isVoice ? '🎙️ ভয়েস নির্দেশনা (০০:০৮ সে.)' : draftText.trim(),
+        audio_data_url: isVoice ? 'simulated-voice' : undefined,
+        audio_duration_sec: isVoice ? 8 : undefined,
+        read_count: activeTargetId === 'GROUP_ALL' ? teamMembers.length : 1,
+      });
+      if (created) {
+        setMessages((prev) => [...prev, created]);
+        setDraftText('');
+      } else {
+        Alert.alert('ব্যর্থ', 'মেসেজ পাঠানো যায়নি। নেটওয়ার্ক সংযোগ যাচাই করুন।');
+      }
+    } catch (e: any) {
+      Alert.alert('🔒 নিরাপত্তা সতর্কতা', e?.message || 'এই সদস্যকে মেসেজ পাঠানোর অনুমতি নেই।');
+    }
   };
 
   const handleVoiceNotePress = () => {
@@ -260,24 +283,28 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       Alert.alert('অনুমতি নেই', 'অ্যাডমিন ড্যাশবোর্ড থেকে আপনার রোলের জন্য অ্যাপ ভয়েস কল বন্ধ রাখা হয়েছে।');
       return;
     }
-    if (targets.length === 0) {
-      Alert.alert('সদস্য পাওয়া যায়নি', 'কল করার জন্য আগে একজন নেতাকর্মী নির্বাচন করুন।');
+    const allowedTargets = targets.filter((t) => canCommunicateLocal(currentUser, t).allowed);
+    if (allowedTargets.length === 0) {
+      Alert.alert(
+        '🔒 কল অনুমোদিত নয়',
+        'এলাকাভিত্তিক নিরাপত্তা নীতি অনুযায়ী আপনি শুধুমাত্র আপনার নিজ ইউনিয়ন/উপজেলার অনুমোদিত টিম ও সরাসরি উর্ধ্বতন নেতাকেই কল করতে পারবেন।'
+      );
       return;
     }
     const callId = `call-${Date.now()}`;
     setCallState({
       callId,
       type,
-      targets,
+      targets: allowedTargets,
       connected: false,
       seconds: 0,
       muted: false,
       speakerOn: true,
       signalSent: false,
     });
-    // Send real live CALL_INVITE signal + push/bell alert to every target!
+    // Send real live CALL_INVITE signal + push/bell alert to every authorized target!
     const results = await Promise.all(
-      targets.map((t) =>
+      allowedTargets.map((t) =>
         mobileApi.sendRtcSignal({
           to_user_id: t.id,
           from_user_id: currentUser.id,
@@ -498,31 +525,53 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
         </TouchableOpacity>
       )}
 
+      {/* Jurisdictional Security Notice Strip */}
+      <View
+        style={{
+          backgroundColor: isLight ? '#ecfdf5' : '#052e16',
+          borderBottomWidth: 1,
+          borderBottomColor: isLight ? '#a7f3d0' : '#065f46',
+          paddingHorizontal: 14,
+          paddingVertical: 7,
+        }}
+      >
+        <Text style={{ color: isLight ? '#047857' : '#6ee7b7', fontSize: 10.5, fontWeight: '800' }}>
+          🛡️ এলাকাভিত্তিক নিরাপত্তা: শুধুমাত্র আপনার নিজ ইউনিয়ন/উপজেলার অনুমোদিত টিম ও উর্ধ্বতন নেতার সাথেই কল ও মেসেজ অনুমোদিত ({teamMembers.length} জন)
+        </Text>
+      </View>
+
       {commsView === 'calls' ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 34, gap: 12 }}>
-          <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900' }}>
+          <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13, fontWeight: '900' }}>
             📞 সরাসরি কল করুন (অ্যাপ ভয়েস বা সিম কল)
           </Text>
 
-          {teamMembers.map((member) => (
+          {teamMembers.length === 0 ? (
+            <View style={styles.emptyChat}>
+              <Text style={styles.emptyChatText}>
+                আপনার নিজ ইউনিয়ন/উপজেলায় এই মুহূর্তে অন্য কোনো অনুমোদিত সদস্য পাওয়া যায়নি।
+              </Text>
+            </View>
+          ) : (
+          teamMembers.map((member) => (
             <View
               key={member.id}
               style={{
-                backgroundColor: '#0f172a',
+                backgroundColor: isLight ? '#ffffff' : '#0f172a',
                 borderRadius: 14,
                 padding: 12,
                 borderWidth: 1,
-                borderColor: '#1e293b',
+                borderColor: isLight ? '#cbd5e1' : '#1e293b',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }} numberOfLines={1}>
+                <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900' }} numberOfLines={1}>
                   🟢 {member.full_name}
                 </Text>
-                <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
+                <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
                   {member.designation_bn} • {member.phone}
                 </Text>
               </View>
@@ -539,7 +588,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 )}
                 <TouchableOpacity
                   style={styles.simCallBtn}
-                  onPress={() => safeSimCall(member.phone, member.full_name)}
+                  onPress={() => safeSimCall(member.phone, member.full_name, member)}
                 >
                   <Text style={styles.simCallText} numberOfLines={1}>
                     📞 সিম
@@ -547,9 +596,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
-          ))}
+          ))
+          )}
 
-          <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900', marginTop: 8 }}>
+          <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13, fontWeight: '900', marginTop: 8 }}>
             📜 সাম্প্রতিক কল হিস্ট্রি ({callLogs.length})
           </Text>
           {callLogs.length === 0 ? (
@@ -558,16 +608,16 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
             </View>
           ) : (
             callLogs.slice(0, 20).map((log) => {
-              const targetObj = cadres.find((c) => log.target_ids?.includes(c.id));
+              const targetObj = teamMembers.find((c) => log.target_ids?.includes(c.id));
               return (
                 <View
                   key={log.id}
                   style={{
-                    backgroundColor: '#0f172a',
+                    backgroundColor: isLight ? '#ffffff' : '#0f172a',
                     borderRadius: 14,
                     padding: 12,
                     borderWidth: 1,
-                    borderColor: '#1e293b',
+                    borderColor: isLight ? '#cbd5e1' : '#1e293b',
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -575,11 +625,11 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
+                    <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
                       {log.call_type === 'GROUP_CONFERENCE' ? '👥 গ্রুপ কল' : '📞 ভয়েস কল'} —{' '}
                       {log.target_names?.join(', ') || log.caller_name}
                     </Text>
-                    <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
+                    <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
                       {log.started_at} • সময়: {fmt(log.duration_seconds || 0)} •{' '}
                       {log.status === 'COMPLETED' ? '✅ সংযুক্ত' : '⚠️ মিসড'}
                     </Text>
@@ -942,7 +992,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#080d1a' },
   headerCard: {
     flexDirection: 'row',
