@@ -10,7 +10,7 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import { CadreUser, RolePermissions, TeamMessage } from '../types';
+import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
 import { areaMatches, mobileApi, ROLE_RANK } from '../config/api';
 
 interface TeamCommsScreenProps {
@@ -18,6 +18,7 @@ interface TeamCommsScreenProps {
   permissions: RolePermissions;
   cadres: CadreUser[];
   initialTargetId?: string | null;
+  initialView?: 'chat' | 'calls';
   onAddSubordinate: (cadre: CadreUser) => void;
   onUpdateCadre?: (cadre: CadreUser) => void;
   onMessagesRead?: () => void;
@@ -28,23 +29,52 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   permissions,
   cadres,
   initialTargetId,
+  initialView = 'chat',
   onAddSubordinate,
   onUpdateCadre,
   onMessagesRead,
 }) => {
+  const [commsView, setCommsView] = useState<'chat' | 'calls'>(initialView);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
+  const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
   const [selectedTarget, setSelectedTarget] = useState<'GROUP_ALL' | CadreUser>('GROUP_ALL');
   const [draftText, setDraftText] = useState('');
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
 
-  // Active Call Modal
+  // Active Call Modal (with Mute + Speaker + Live Signaling + SIM Switch)
   const [callState, setCallState] = useState<{
+    callId: string;
     type: 'DIRECT' | 'GROUP';
     targets: CadreUser[];
     connected: boolean;
     seconds: number;
     muted: boolean;
+    speakerOn: boolean;
+    signalSent: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (initialView) setCommsView(initialView);
+  }, [initialView]);
+
+  const safeSimCall = async (phone?: string, name?: string) => {
+    const clean = (phone || '').replace(/[^\d+]/g, '');
+    if (!clean) {
+      Alert.alert('নম্বর নেই', 'এই কর্মীর মোবাইল নম্বর পাওয়া যায়নি।');
+      return;
+    }
+    try {
+      const url = `tel:${clean}`;
+      const can = await Linking.canOpenURL(url);
+      if (can) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert(`📞 ${name || 'কল করুন'}`, `মোবাইল নম্বর: ${clean}`);
+      }
+    } catch {
+      Alert.alert(`📞 ${name || 'কল করুন'}`, `মোবাইল নম্বর: ${clean}`);
+    }
+  };
 
   // Add Subordinate Modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -133,6 +163,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
 
   useEffect(() => {
     mobileApi.getMessages().then((list) => setMessages(list));
+    mobileApi.getCallLogs().then((logs) => setCallLogs(logs));
     if (initialTargetId) {
       if (initialTargetId === 'GROUP_ALL') {
         setSelectedTarget('GROUP_ALL');
@@ -220,28 +251,70 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
     }
   };
 
-  const startCall = (targets: CadreUser[], type: 'DIRECT' | 'GROUP') => {
+  const startCall = async (targets: CadreUser[], type: 'DIRECT' | 'GROUP') => {
     if (!permissions.can_voice_call) {
       Alert.alert('অনুমতি নেই', 'অ্যাডমিন ড্যাশবোর্ড থেকে আপনার রোলের জন্য অ্যাপ ভয়েস কল বন্ধ রাখা হয়েছে।');
       return;
     }
-    if (targets.length === 0) return;
-    setCallState({ type, targets, connected: false, seconds: 0, muted: false });
+    if (targets.length === 0) {
+      Alert.alert('সদস্য পাওয়া যায়নি', 'কল করার জন্য আগে একজন নেতাকর্মী নির্বাচন করুন।');
+      return;
+    }
+    const callId = `call-${Date.now()}`;
+    setCallState({
+      callId,
+      type,
+      targets,
+      connected: false,
+      seconds: 0,
+      muted: false,
+      speakerOn: true,
+      signalSent: false,
+    });
+    // Send real live CALL_INVITE signal + push/bell alert to every target!
+    const results = await Promise.all(
+      targets.map((t) =>
+        mobileApi.sendRtcSignal({
+          to_user_id: t.id,
+          from_user_id: currentUser.id,
+          from_name: currentUser.full_name,
+          from_phone: currentUser.phone,
+          call_type: type,
+          signal: { type: 'CALL_INVITE', call_id: callId },
+        })
+      )
+    );
+    if (results.some(Boolean)) {
+      setCallState((prev) => (prev && prev.callId === callId ? { ...prev, signalSent: true } : prev));
+    }
   };
 
   const endCall = async () => {
     if (!callState) return;
-    await mobileApi.logCall({
-      caller_id: currentUser.id,
-      caller_name: currentUser.full_name,
-      target_ids: callState.targets.map((t) => t.id),
-      target_names: callState.targets.map((t) => t.full_name),
-      call_type: callState.type === 'GROUP' ? 'GROUP_CONFERENCE' : 'DIRECT_VOICE',
-      duration_seconds: callState.seconds,
-      status: callState.connected ? 'COMPLETED' : 'MISSED',
-      started_at: 'এইমাত্র',
-    });
+    const finished = callState;
     setCallState(null);
+    await Promise.all([
+      ...finished.targets.map((t) =>
+        mobileApi.sendRtcSignal({
+          to_user_id: t.id,
+          from_user_id: currentUser.id,
+          from_name: currentUser.full_name,
+          call_type: finished.type,
+          signal: { type: 'CALL_END', call_id: finished.callId },
+        })
+      ),
+      mobileApi.logCall({
+        caller_id: currentUser.id,
+        caller_name: currentUser.full_name,
+        target_ids: finished.targets.map((t) => t.id),
+        target_names: finished.targets.map((t) => t.full_name),
+        call_type: finished.type === 'GROUP' ? 'GROUP_CONFERENCE' : 'DIRECT_VOICE',
+        duration_seconds: finished.seconds,
+        status: finished.connected ? 'COMPLETED' : 'MISSED',
+        started_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }),
+      }),
+    ]);
+    mobileApi.getCallLogs().then((logs) => setCallLogs(logs));
   };
 
   const handleAddMember = async () => {
@@ -332,6 +405,71 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
         </View>
       </View>
 
+      {/* Single-Line Switch: Messenger Chat vs Direct Call & History */}
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 8,
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          backgroundColor: '#0b1224',
+          borderBottomWidth: 1,
+          borderBottomColor: '#1e293b',
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => setCommsView('chat')}
+          style={{
+            flex: 1,
+            paddingVertical: 8,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: commsView === 'chat' ? '#052e16' : '#0f172a',
+            borderWidth: 1,
+            borderColor: commsView === 'chat' ? '#10b981' : '#1e293b',
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color: commsView === 'chat' ? '#34d399' : '#94a3b8',
+              fontSize: 11.5,
+              fontWeight: '900',
+            }}
+          >
+            💬 মেসেঞ্জার চ্যাট
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            setCommsView('calls');
+            mobileApi.getCallLogs().then((logs) => setCallLogs(logs));
+          }}
+          style={{
+            flex: 1,
+            paddingVertical: 8,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: commsView === 'calls' ? '#052e16' : '#0f172a',
+            borderWidth: 1,
+            borderColor: commsView === 'calls' ? '#10b981' : '#1e293b',
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color: commsView === 'calls' ? '#34d399' : '#94a3b8',
+              fontSize: 11.5,
+              fontWeight: '900',
+            }}
+          >
+            📞 কল ও হিস্ট্রি ({callLogs.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Leader Pending Approvals Banner */}
       {permissions.can_view_subordinates && pendingApplicants.length > 0 && (
         <TouchableOpacity
@@ -356,127 +494,238 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
         </TouchableOpacity>
       )}
 
-      {/* Horizontal Contact & Broadcast Selector */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.contactStrip}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
-      >
-        {permissions.can_broadcast_team && (
-          <TouchableOpacity
-            style={[
-              styles.contactPill,
-              selectedTarget === 'GROUP_ALL' && styles.contactPillActive,
-            ]}
-            onPress={() => setSelectedTarget('GROUP_ALL')}
-          >
-            <Text style={styles.contactPillName}>📢 টিম ব্রডকাস্ট</Text>
-            <Text style={styles.contactPillSub}>সবাই ({teamMembers.length})</Text>
-          </TouchableOpacity>
-        )}
+      {commsView === 'calls' ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 34, gap: 12 }}>
+          <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900' }}>
+            📞 সরাসরি কল করুন (অ্যাপ ভয়েস বা সিম কল)
+          </Text>
 
-        {teamMembers.map((member) => {
-          const isSel = selectedTarget !== 'GROUP_ALL' && selectedTarget.id === member.id;
-          return (
-            <TouchableOpacity
+          {teamMembers.map((member) => (
+            <View
               key={member.id}
-              style={[styles.contactPill, isSel && styles.contactPillActive]}
-              onPress={() => setSelectedTarget(member)}
+              style={{
+                backgroundColor: '#0f172a',
+                borderRadius: 14,
+                padding: 12,
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}
             >
-              <Text style={styles.contactPillName} numberOfLines={1}>
-                🟢 {member.full_name}
-              </Text>
-              <Text style={styles.contactPillSub} numberOfLines={1}>
-                {member.village_name_bn || member.union_name_bn || member.designation_bn}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* Active Target Bar with Call Buttons */}
-      {selectedTarget !== 'GROUP_ALL' && (
-        <View style={styles.activeBar}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.activeName}>{selectedTarget.full_name}</Text>
-            <Text style={styles.activeSub}>
-              {selectedTarget.designation_bn} • {selectedTarget.phone}
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {permissions.can_voice_call && (
-              <TouchableOpacity
-                style={styles.callNowBtn}
-                onPress={() => startCall([selectedTarget], 'DIRECT')}
-              >
-                <Text style={styles.callNowText}>🎙️ অ্যাপ কল</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              style={styles.simCallBtn}
-              onPress={() => Linking.openURL(`tel:${selectedTarget.phone}`)}
-            >
-              <Text style={styles.simCallText}>📞 সিম কল</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* Messages List */}
-      <ScrollView style={styles.chatArea} contentContainerStyle={{ padding: 14, gap: 10 }}>
-        {visibleMessages.length === 0 ? (
-          <View style={styles.emptyChat}>
-            <Text style={styles.emptyChatText}>
-              কোনো মেসেজ নেই — নিচে লিখে অথবা 🎙️ বাটনে চাপ দিয়ে ভয়েস নির্দেশনা পাঠান।
-            </Text>
-          </View>
-        ) : (
-          visibleMessages.map((msg) => {
-            const mine = msg.sender_id === currentUser.id;
-            return (
-              <View
-                key={msg.id}
-                style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}
-              >
-                <Text style={styles.bubbleSender}>{msg.sender_name}</Text>
-                <Text style={styles.bubbleText}>{msg.text}</Text>
-                <Text style={styles.bubbleMeta}>
-                  {msg.created_at} {mine ? '✓✓' : ''}
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }} numberOfLines={1}>
+                  🟢 {member.full_name}
+                </Text>
+                <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
+                  {member.designation_bn} • {member.phone}
                 </Text>
               </View>
-            );
-          })
-        )}
-      </ScrollView>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {permissions.can_voice_call && (
+                  <TouchableOpacity
+                    style={styles.callNowBtn}
+                    onPress={() => startCall([member], 'DIRECT')}
+                  >
+                    <Text style={styles.callNowText} numberOfLines={1}>
+                      🎙️ অ্যাপ
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.simCallBtn}
+                  onPress={() => safeSimCall(member.phone, member.full_name)}
+                >
+                  <Text style={styles.simCallText} numberOfLines={1}>
+                    📞 সিম
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
 
-      {/* Composer */}
-      <View style={styles.composer}>
-        <TouchableOpacity
-          style={[styles.micBtn, isRecordingVoice && styles.micBtnRecording]}
-          onPress={handleVoiceNotePress}
-        >
-          <Text style={{ color: '#fff', fontSize: 16 }}>
-            {isRecordingVoice ? '⏹' : '🎙️'}
+          <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900', marginTop: 8 }}>
+            📜 সাম্প্রতিক কল হিস্ট্রি ({callLogs.length})
           </Text>
-        </TouchableOpacity>
-        <TextInput
-          style={styles.composerInput}
-          placeholder={
-            selectedTarget === 'GROUP_ALL'
-              ? 'সকল অধীনস্থকে নির্দেশনা লিখুন...'
-              : `${selectedTarget.full_name}-কে মেসেজ লিখুন...`
-          }
-          placeholderTextColor="#64748b"
-          value={draftText}
-          onChangeText={setDraftText}
-        />
-        <TouchableOpacity style={styles.sendBtn} onPress={() => handleSend(false)}>
-          <Text style={styles.sendBtnText}>পাঠান</Text>
-        </TouchableOpacity>
-      </View>
+          {callLogs.length === 0 ? (
+            <View style={styles.emptyChat}>
+              <Text style={styles.emptyChatText}>এখনও কোনো কল রেকর্ড নেই।</Text>
+            </View>
+          ) : (
+            callLogs.slice(0, 20).map((log) => {
+              const targetObj = cadres.find((c) => log.target_ids?.includes(c.id));
+              return (
+                <View
+                  key={log.id}
+                  style={{
+                    backgroundColor: '#0f172a',
+                    borderRadius: 14,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: '#1e293b',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }} numberOfLines={1}>
+                      {log.call_type === 'GROUP_CONFERENCE' ? '👥 গ্রুপ কল' : '📞 ভয়েস কল'} —{' '}
+                      {log.target_names?.join(', ') || log.caller_name}
+                    </Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
+                      {log.started_at} • সময়: {fmt(log.duration_seconds || 0)} •{' '}
+                      {log.status === 'COMPLETED' ? '✅ সংযুক্ত' : '⚠️ মিসড'}
+                    </Text>
+                  </View>
+                  {targetObj && (
+                    <TouchableOpacity
+                      style={styles.callNowBtn}
+                      onPress={() => startCall([targetObj], 'DIRECT')}
+                    >
+                      <Text style={styles.callNowText} numberOfLines={1}>
+                        আবার কল
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      ) : (
+        <>
+          {/* Horizontal Contact & Broadcast Selector */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.contactStrip}
+            contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
+          >
+            {permissions.can_broadcast_team && (
+              <TouchableOpacity
+                style={[
+                  styles.contactPill,
+                  selectedTarget === 'GROUP_ALL' && styles.contactPillActive,
+                ]}
+                onPress={() => setSelectedTarget('GROUP_ALL')}
+              >
+                <Text style={styles.contactPillName}>📢 টিম ব্রডকাস্ট</Text>
+                <Text style={styles.contactPillSub}>সবাই ({teamMembers.length})</Text>
+              </TouchableOpacity>
+            )}
 
-      {/* LIVE CALL MODAL */}
+            {teamMembers.map((member) => {
+              const isSel = selectedTarget !== 'GROUP_ALL' && selectedTarget.id === member.id;
+              return (
+                <TouchableOpacity
+                  key={member.id}
+                  style={[styles.contactPill, isSel && styles.contactPillActive]}
+                  onPress={() => setSelectedTarget(member)}
+                >
+                  <Text style={styles.contactPillName} numberOfLines={1}>
+                    🟢 {member.full_name}
+                  </Text>
+                  <Text style={styles.contactPillSub} numberOfLines={1}>
+                    {member.village_name_bn || member.union_name_bn || member.designation_bn}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {/* Active Target Bar with Call Buttons */}
+          {selectedTarget !== 'GROUP_ALL' && (
+            <View style={styles.activeBar}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.activeName} numberOfLines={1}>
+                  {selectedTarget.full_name}
+                </Text>
+                <Text style={styles.activeSub} numberOfLines={1}>
+                  {selectedTarget.designation_bn} • {selectedTarget.phone}
+                </Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {permissions.can_voice_call && (
+                  <TouchableOpacity
+                    style={styles.callNowBtn}
+                    onPress={() => startCall([selectedTarget], 'DIRECT')}
+                  >
+                    <Text style={styles.callNowText} numberOfLines={1}>
+                      🎙️ অ্যাপ কল
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.simCallBtn}
+                  onPress={() => safeSimCall(selectedTarget.phone, selectedTarget.full_name)}
+                >
+                  <Text style={styles.simCallText} numberOfLines={1}>
+                    📞 সিম কল
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* Messages List */}
+          <ScrollView style={styles.chatArea} contentContainerStyle={{ padding: 14, gap: 10 }}>
+            {visibleMessages.length === 0 ? (
+              <View style={styles.emptyChat}>
+                <Text style={styles.emptyChatText}>
+                  কোনো মেসেজ নেই — নিচে লিখে অথবা 🎙️ বাটনে চাপ দিয়ে ভয়েস নির্দেশনা পাঠান।
+                </Text>
+              </View>
+            ) : (
+              visibleMessages.map((msg) => {
+                const mine = msg.sender_id === currentUser.id;
+                return (
+                  <View
+                    key={msg.id}
+                    style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther]}
+                  >
+                    <Text style={styles.bubbleSender}>{msg.sender_name}</Text>
+                    <Text style={styles.bubbleText}>{msg.text}</Text>
+                    <Text style={styles.bubbleMeta}>
+                      {msg.created_at} {mine ? '✓✓' : ''}
+                    </Text>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+
+          {/* Composer */}
+          <View style={styles.composer}>
+            <TouchableOpacity
+              style={[styles.micBtn, isRecordingVoice && styles.micBtnRecording]}
+              onPress={handleVoiceNotePress}
+            >
+              <Text style={{ color: '#fff', fontSize: 16 }}>
+                {isRecordingVoice ? '⏹' : '🎙️'}
+              </Text>
+            </TouchableOpacity>
+            <TextInput
+              style={styles.composerInput}
+              placeholder={
+                selectedTarget === 'GROUP_ALL'
+                  ? 'সকল অধীনস্থকে নির্দেশনা লিখুন...'
+                  : `${selectedTarget.full_name}-কে মেসেজ লিখুন...`
+              }
+              placeholderTextColor="#64748b"
+              value={draftText}
+              onChangeText={setDraftText}
+            />
+            <TouchableOpacity style={styles.sendBtn} onPress={() => handleSend(false)}>
+              <Text style={styles.sendBtnText}>পাঠান</Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+      {/* LIVE CALL MODAL — Mute + Speaker + Instant SIM Switch + Signaling */}
       <Modal visible={callState !== null} transparent animationType="fade">
         <View style={styles.callOverlay}>
           <View style={styles.callBox}>
@@ -491,7 +740,11 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 : callState?.targets[0]?.full_name}
             </Text>
             <Text style={styles.callTimer}>
-              {callState?.connected ? `সংযুক্ত • ${fmt(callState.seconds)}` : 'রিং হচ্ছে...'}
+              {callState?.connected
+                ? `🟢 সংযুক্ত • ${fmt(callState.seconds)}`
+                : callState?.signalSent
+                ? '🔔 রিং পাঠানো হয়েছে...'
+                : 'সংযোগ হচ্ছে...'}
             </Text>
 
             <View style={styles.callParticipants}>
@@ -509,14 +762,40 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                   setCallState((prev) => (prev ? { ...prev, muted: !prev.muted } : null))
                 }
               >
-                <Text style={styles.ctrlBtnText}>
+                <Text style={styles.ctrlBtnText} numberOfLines={1}>
                   {callState?.muted ? '🔇 মিউট' : '🎙️ মাইক'}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.hangupBtn} onPress={endCall}>
-                <Text style={styles.hangupText}>কল কাটুন</Text>
+              <TouchableOpacity
+                style={[styles.ctrlBtn, callState?.speakerOn && { backgroundColor: '#0284c7' }]}
+                onPress={() =>
+                  setCallState((prev) => (prev ? { ...prev, speakerOn: !prev.speakerOn } : null))
+                }
+              >
+                <Text style={styles.ctrlBtnText} numberOfLines={1}>
+                  {callState?.speakerOn ? '🔊 স্পিকার' : '🔈 নরমাল'}
+                </Text>
               </TouchableOpacity>
             </View>
+
+            {callState?.type === 'DIRECT' && callState.targets[0]?.phone && (
+              <TouchableOpacity
+                style={[styles.simCallBtn, { marginTop: 10, paddingVertical: 10, alignItems: 'center' }]}
+                onPress={() => {
+                  const t = callState.targets[0];
+                  endCall();
+                  safeSimCall(t.phone, t.full_name);
+                }}
+              >
+                <Text style={styles.simCallText}>
+                  📞 নেট দুর্বল? সরাসরি সিম কল করুন ({callState.targets[0].phone})
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity style={[styles.hangupBtn, { marginTop: 10 }]} onPress={endCall}>
+              <Text style={styles.hangupText}>🔴 কল কাটুন</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>

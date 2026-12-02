@@ -4,6 +4,7 @@ export * from './seed-data';
 import {
   CadreUser,
   SocialPost,
+  PostComment,
   AdverseDossier,
   FieldTaskReport,
   DashboardKPIs,
@@ -362,6 +363,28 @@ export class KormiDatabaseStore {
       post.user_reaction = reaction;
     }
     return post;
+  }
+
+  public getPostById(postId: string): SocialPost | undefined {
+    return this.posts.find((p) => p.id === postId);
+  }
+
+  public addPostComment(
+    postId: string,
+    data: Omit<PostComment, 'id' | 'post_id' | 'created_at'>
+  ): { post: SocialPost; comment: PostComment } | null {
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) return null;
+    if (!post.comments) post.comments = [];
+    const comment: PostComment = {
+      ...data,
+      id: `cmt-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      post_id: postId,
+      created_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+    };
+    post.comments.push(comment);
+    post.comments_count = Math.max(post.comments_count + 1, post.comments.length);
+    return { post, comment };
   }
 
   // Adverse Dossier Methods

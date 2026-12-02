@@ -9,6 +9,8 @@ import {
   Alert,
   Modal,
   ScrollView,
+  Vibration,
+  Linking,
 } from 'react-native';
 import {
   AppNotificationItem,
@@ -35,9 +37,10 @@ import {
   saveUserSession,
 } from './src/utils/offlineQueue';
 import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
+import { AppDrawerMenu, DrawerAction } from './src/components/AppDrawerMenu';
 import { AwamiPowerHubScreen, PowerHubSubTab } from './src/screens/AwamiPowerHubScreen';
 import { MobileAuthScreen } from './src/screens/MobileAuthScreen';
-import { FeedAndOpsScreen } from './src/screens/FeedAndOpsScreen';
+import { FeedAndOpsScreen, HomeSubTab } from './src/screens/FeedAndOpsScreen';
 import { TeamCommsScreen } from './src/screens/TeamCommsScreen';
 import { ComplaintScreen } from './src/screens/ComplaintScreen';
 import { PartyServicesHubScreen } from './src/screens/PartyServicesHubScreen';
@@ -53,9 +56,25 @@ export default function App() {
   const [appConfig, setAppConfig] = useState<MobileAppConfig>(DEFAULT_MOBILE_CONFIG);
   const [cadres, setCadres] = useState<CadreUser[]>(FALLBACK_CADRES);
   const [activeTab, setActiveTab] = useState<MobileTab>('home');
+  const [homeSubTab, setHomeSubTab] = useState<HomeSubTab>('menu');
+  const [commsViewMode, setCommsViewMode] = useState<'chat' | 'calls'>('chat');
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('fund');
   const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
+
+  // Slide-in Drawer Menu + Live Incoming Voice Call State
+  const [showDrawer, setShowDrawer] = useState(false);
+  const [incomingCall, setIncomingCall] = useState<{
+    callId: string;
+    fromId: string;
+    fromName: string;
+    fromPhone?: string;
+    callType: 'DIRECT' | 'GROUP';
+    accepted: boolean;
+    seconds: number;
+    muted: boolean;
+    speakerOn: boolean;
+  } | null>(null);
 
   // Panic Calculator Disguise Lock + Facebook-Style Bell Notifications & Messenger Inbox
   const [disguiseLocked, setDisguiseLocked] = useState(false);
@@ -147,6 +166,48 @@ export default function App() {
     }, 8000);
     return () => clearInterval(interval);
   }, [currentUser?.id, currentUser?.approval_status, pollAlertsAndInbox]);
+
+  // Live Incoming Voice Call Polling (every 4s via /api/rtc/signal)
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.approval_status === 'PENDING' || currentUser.approval_status === 'REJECTED') {
+      return;
+    }
+    const callPoll = setInterval(async () => {
+      const signals = await mobileApi.pollRtcSignals(currentUser.id);
+      for (const s of signals) {
+        if (s.signal?.type === 'CALL_INVITE') {
+          try {
+            Vibration.vibrate([0, 350, 200, 350]);
+          } catch {}
+          setIncomingCall({
+            callId: s.signal.call_id || `in-${Date.now()}`,
+            fromId: s.from_user_id,
+            fromName: s.from_name || 'নেতাকর্মী',
+            fromPhone: s.from_phone,
+            callType: s.call_type === 'GROUP' ? 'GROUP' : 'DIRECT',
+            accepted: false,
+            seconds: 0,
+            muted: false,
+            speakerOn: true,
+          });
+        } else if (s.signal?.type === 'CALL_END') {
+          setIncomingCall((prev) =>
+            prev && (!s.signal.call_id || prev.callId === s.signal.call_id) ? null : prev
+          );
+        }
+      }
+    }, 4000);
+    return () => clearInterval(callPoll);
+  }, [currentUser?.id, currentUser?.approval_status]);
+
+  // Incoming accepted call timer
+  useEffect(() => {
+    if (!incomingCall?.accepted) return;
+    const tick = setInterval(() => {
+      setIncomingCall((prev) => (prev && prev.accepted ? { ...prev, seconds: prev.seconds + 1 } : prev));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [incomingCall?.accepted]);
 
   const refreshPendingOfflineCount = useCallback(async () => {
     const list = await getOfflineQueue();
@@ -423,9 +484,83 @@ export default function App() {
       setActiveTab('profile');
     } else if (n.category === 'EMERGENCY') {
       setActiveTab(n.link_tab === 'party_ops' ? 'services' : 'complaint');
+    } else if (n.category === 'POST_REACTION' || n.link_tab === 'social_feed') {
+      setHomeSubTab('feed');
+      setActiveTab('home');
     } else {
       setActiveTab('home');
     }
+  };
+
+  const handleDrawerAction = async (action: DrawerAction) => {
+    switch (action.type) {
+      case 'HOME_SUB':
+        setHomeSubTab(action.subTab);
+        setActiveTab('home');
+        break;
+      case 'TAB':
+        if (action.tab === 'comms' && action.commsSub) {
+          setCommsViewMode(action.commsSub);
+        }
+        setActiveTab(action.tab);
+        break;
+      case 'SERVICES':
+        setServiceSubTab(action.subTab);
+        setActiveTab('services');
+        break;
+      case 'POWER':
+        setPowerSubTab(action.subTab);
+        setActiveTab('power');
+        break;
+      case 'OPEN_NOTIFICATIONS':
+        pollAlertsAndInbox(currentUser.id);
+        setShowNotiModal(true);
+        break;
+      case 'OPEN_MESSENGER_INBOX':
+        pollAlertsAndInbox(currentUser.id);
+        setShowMsgModal(true);
+        break;
+      case 'DISGUISE_LOCK':
+        setDisguiseLocked(true);
+        break;
+      case 'SYNC_NOW':
+        await syncOfflineAndConfig();
+        Alert.alert('✅ সিঙ্ক সম্পন্ন', 'সকল তথ্য, নোটিফিকেশন ও পারমিশন আপডেট হয়েছে।');
+        break;
+      case 'LOGOUT':
+        setAuthToken(null);
+        await clearUserSession();
+        setCurrentUser(null);
+        break;
+    }
+  };
+
+  const fmtCallSec = (sec: number) =>
+    `${Math.floor(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}`;
+
+  const acceptIncomingCall = async () => {
+    if (!incomingCall) return;
+    setIncomingCall((prev) => (prev ? { ...prev, accepted: true } : null));
+    await mobileApi.sendRtcSignal({
+      to_user_id: incomingCall.fromId,
+      from_user_id: currentUser.id,
+      from_name: currentUser.full_name,
+      call_type: incomingCall.callType,
+      signal: { type: 'CALL_ACCEPT', call_id: incomingCall.callId },
+    });
+  };
+
+  const endOrDeclineIncomingCall = async () => {
+    if (!incomingCall) return;
+    const c = incomingCall;
+    setIncomingCall(null);
+    await mobileApi.sendRtcSignal({
+      to_user_id: c.fromId,
+      from_user_id: currentUser.id,
+      from_name: currentUser.full_name,
+      call_type: c.callType,
+      signal: { type: c.accepted ? 'CALL_END' : 'CALL_DECLINE', call_id: c.callId },
+    });
   };
 
   const filteredNotis =
@@ -445,15 +580,19 @@ export default function App() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#051a14" />
 
-      {/* Top Mobile Command Header — Facebook-Style Messenger 💬 + Bell 🔔 Badges + Calculator */}
+      {/* Top Mobile Command Header — ☰ Drawer + Facebook Messenger 💬 + Bell 🔔 + Calculator */}
       <View style={styles.topHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-          <View style={styles.miniLogo}>
-            <Text style={styles.miniLogoText}>⛵</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.drawerHamburgerBtn}
+            onPress={() => setShowDrawer(true)}
+            activeOpacity={0.75}
+          >
+            <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>☰</Text>
+          </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={styles.topUserName} numberOfLines={1}>
-              জয় বাংলা • {currentUser.full_name}
+              ⛵ {currentUser.full_name}
             </Text>
             <Text style={styles.topUserRole} numberOfLines={1}>
               {ROLE_LABELS_BN[currentUser.role]} • 🏅 {currentUser.loyalty_points} পয়েন্ট
@@ -553,6 +692,7 @@ export default function App() {
           <FeedAndOpsScreen
             currentUser={currentUser}
             permissions={permissions}
+            initialSubTab={homeSubTab}
             onQuickNavigate={handleQuickNavigate}
           />
         )}
@@ -563,6 +703,7 @@ export default function App() {
             permissions={permissions}
             cadres={cadres}
             initialTargetId={commsTargetId}
+            initialView={commsViewMode}
             onAddSubordinate={(newSub) => setCadres((prev) => [newSub, ...prev])}
             onUpdateCadre={(updated) =>
               setCadres((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
@@ -893,6 +1034,149 @@ export default function App() {
         </View>
       </Modal>
 
+      {/* Slide-In Drawer Menu with Rich Awami League Options & Hotlines */}
+      <AppDrawerMenu
+        visible={showDrawer}
+        onClose={() => setShowDrawer(false)}
+        currentUser={currentUser}
+        permissions={permissions}
+        unreadNotiCount={unreadNotiCount}
+        unreadMsgCount={unreadMsgCount}
+        offlinePendingCount={offlinePendingCount}
+        onSelectAction={handleDrawerAction}
+      />
+
+      {/* Live Incoming Voice Call Modal (via /api/rtc/signal) */}
+      <Modal
+        visible={incomingCall !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={endOrDeclineIncomingCall}
+      >
+        {incomingCall && (
+          <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.92)', justifyContent: 'center', padding: 20 }}>
+            <View
+              style={{
+                backgroundColor: '#0f172a',
+                borderRadius: 24,
+                padding: 22,
+                borderWidth: 1.5,
+                borderColor: '#10b98188',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#34d399', fontSize: 12, fontWeight: '900' }}>
+                {incomingCall.callType === 'GROUP' ? '👥 ইনকামিং গ্রুপ কল' : '📞 ইনকামিং ভয়েস কল'}
+              </Text>
+              <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 8, textAlign: 'center' }}>
+                {incomingCall.fromName}
+              </Text>
+              <Text style={{ color: '#fbbf24', fontSize: 13, fontWeight: '800', marginTop: 6 }}>
+                {incomingCall.accepted
+                  ? `🟢 সংযুক্ত • ${fmtCallSec(incomingCall.seconds)}`
+                  : '🔔 রিং হচ্ছে... রিসিভ করতে চাপ দিন'}
+              </Text>
+
+              {!incomingCall.accepted ? (
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 22, width: '100%' }}>
+                  <TouchableOpacity
+                    onPress={endOrDeclineIncomingCall}
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#e11d48',
+                      borderRadius: 14,
+                      paddingVertical: 13,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>❌ কেটে দিন</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={acceptIncomingCall}
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#10b981',
+                      borderRadius: 14,
+                      paddingVertical: 13,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#03150e', fontWeight: '900', fontSize: 13 }}>✅ রিসিভ করুন</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={{ width: '100%', marginTop: 18, gap: 10 }}>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        setIncomingCall((prev) => (prev ? { ...prev, muted: !prev.muted } : null))
+                      }
+                      style={{
+                        flex: 1,
+                        backgroundColor: incomingCall.muted ? '#d97706' : '#1e293b',
+                        borderRadius: 12,
+                        paddingVertical: 11,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>
+                        {incomingCall.muted ? '🔇 মিউট' : '🎙️ মাইক'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() =>
+                        setIncomingCall((prev) => (prev ? { ...prev, speakerOn: !prev.speakerOn } : null))
+                      }
+                      style={{
+                        flex: 1,
+                        backgroundColor: incomingCall.speakerOn ? '#0284c7' : '#1e293b',
+                        borderRadius: 12,
+                        paddingVertical: 11,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>
+                        {incomingCall.speakerOn ? '🔊 স্পিকার' : '🔈 নরমাল'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  {Boolean(incomingCall.fromPhone) && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        const ph = incomingCall.fromPhone;
+                        endOrDeclineIncomingCall();
+                        if (ph) Linking.openURL(`tel:${ph}`).catch(() => {});
+                      }}
+                      style={{
+                        backgroundColor: '#1e293b',
+                        borderRadius: 12,
+                        paddingVertical: 10,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: '#38bdf8', fontWeight: '800', fontSize: 12 }}>
+                        📞 সরাসরি সিম কল করুন ({incomingCall.fromPhone})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  <TouchableOpacity
+                    onPress={endOrDeclineIncomingCall}
+                    style={{
+                      backgroundColor: '#e11d48',
+                      borderRadius: 14,
+                      paddingVertical: 13,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontWeight: '900', fontSize: 13 }}>🔴 কল কাটুন</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+      </Modal>
+
       {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels + Messenger Badge */}
       <View style={styles.bottomBar}>
         {allowedTabs.map((tab) => {
@@ -953,6 +1237,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   miniLogoText: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  drawerHamburgerBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: '#006A4E',
+    borderWidth: 1.5,
+    borderColor: '#DC143C',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   topUserName: { color: '#fff', fontSize: 13, fontWeight: '900' },
   topUserRole: { color: '#34d399', fontSize: 10, fontWeight: '700' },
   syncPill: {

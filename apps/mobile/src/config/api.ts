@@ -3,6 +3,7 @@ import {
   BloodSosRequest,
   BoothVoterFamily,
   CadreUser,
+  CallLogEntry,
   DailyMissionItem,
   FactCheckItem,
   LearningModuleItem,
@@ -13,8 +14,11 @@ import {
   PartyWing,
   PointActionType,
   PointActivityEntry,
+  PostComment,
   PosterTemplate,
+  ReactionType,
   RolePermissions,
+  SocialPost,
   TeamMessage,
   UserRole,
   VoterSurveyEntry,
@@ -1313,5 +1317,92 @@ export const mobileApi = {
         body: JSON.stringify({ user_id: userId, peer_id: peerId }),
       });
     } catch {}
+  },
+
+  // Live Social Posts, Full Details, Reactions & Comments
+  getPosts: async (): Promise<SocialPost[]> => {
+    return safeRequest<SocialPost[]>('/posts', []);
+  },
+
+  getPostById: async (postId: string): Promise<SocialPost | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/posts/${encodeURIComponent(postId)}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  reactToPost: async (
+    postId: string,
+    reaction: ReactionType,
+    userId?: string,
+    userName?: string
+  ): Promise<SocialPost | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/posts/${encodeURIComponent(postId)}/react`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ reaction, user_id: userId, user_name: userName }),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  commentOnPost: async (
+    postId: string,
+    payload: { user_id: string; user_name: string; user_role: string; user_avatar?: string; comment: string }
+  ): Promise<{ post: SocialPost; comment: PostComment } | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/posts/${encodeURIComponent(postId)}/comment`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  // Live Call Logs & Real-Time Call Signaling (Incoming / Accept / Hangup)
+  getCallLogs: async (): Promise<CallLogEntry[]> => {
+    return safeRequest<CallLogEntry[]>('/calls', []);
+  },
+
+  sendRtcSignal: async (payload: {
+    to_user_id: string;
+    from_user_id: string;
+    from_name: string;
+    from_phone?: string;
+    call_type?: 'DIRECT' | 'GROUP';
+    signal: { type: 'CALL_INVITE' | 'CALL_ACCEPT' | 'CALL_DECLINE' | 'CALL_END'; call_id?: string };
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch(`${activeApiBase}/rtc/signal`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  pollRtcSignals: async (
+    userId: string
+  ): Promise<
+    {
+      from_user_id: string;
+      from_name: string;
+      from_phone?: string;
+      call_type?: 'DIRECT' | 'GROUP';
+      signal: { type: 'CALL_INVITE' | 'CALL_ACCEPT' | 'CALL_DECLINE' | 'CALL_END'; call_id?: string };
+      at: number;
+    }[]
+  > => {
+    return safeRequest(`/rtc/signal?userId=${encodeURIComponent(userId)}`, []);
   },
 };

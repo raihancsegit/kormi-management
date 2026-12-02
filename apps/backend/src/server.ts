@@ -661,6 +661,56 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 11B. Single Post Full Details (Full Caption + Comments)
+    if (pathname.startsWith('/api/posts/') && method === 'GET' && pathname.split('/').length === 4) {
+      const postId = pathname.split('/')[3];
+      const post = dbStore.getPostById(postId);
+      if (!post) return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
+      return sendJson(res, 200, { success: true, data: post });
+    }
+
+    // 11C. Add Comment to Social Post + Facebook-Style Bell Notification
+    if (pathname.startsWith('/api/posts/') && pathname.endsWith('/comment') && method === 'POST') {
+      const postId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const commentText = (body.comment || '').trim();
+      if (!commentText) {
+        return sendJson(res, 400, { success: false, error: 'কমেন্ট লিখুন।' });
+      }
+      const userId = authToken?.sub || body.user_id || 'user-007';
+      const commenter = dbStore.getUserById(userId);
+      const result = dbStore.addPostComment(postId, {
+        user_id: userId,
+        user_name: commenter?.full_name || body.user_name || 'কর্মী',
+        user_role: commenter?.designation_bn || body.user_role || 'মাঠ কর্মী',
+        user_avatar: commenter?.avatar_url || body.user_avatar,
+        comment: commentText
+      });
+      if (!result) {
+        return sendJson(res, 404, { success: false, error: 'পোস্ট পাওয়া যায়নি।' });
+      }
+      if (result.post.author_id && result.post.author_id !== userId) {
+        dbStore.addNotification({
+          target_user_id: result.post.author_id,
+          title_bn: `💬 ${result.comment.user_name} আপনার পোস্টে কমেন্ট করেছেন`,
+          body_bn: `"${commentText.slice(0, 90)}"`,
+          category: 'POST_REACTION',
+          sender_id: userId,
+          sender_name: result.comment.user_name,
+          sender_avatar: result.comment.user_avatar,
+          link_tab: 'social_feed',
+          link_id: postId
+        });
+        saveNotificationsToDisk();
+        sendExpoPush(
+          result.post.author_id,
+          `💬 ${result.comment.user_name} কমেন্ট করেছেন`,
+          commentText.slice(0, 90)
+        );
+      }
+      return sendJson(res, 201, { success: true, data: result });
+    }
+
     // 12. Adverse Dossiers (Paginated)
     if (pathname === '/api/dossiers' && method === 'GET') {
       const status = urlObj.searchParams.get('status') || undefined;
@@ -1626,13 +1676,32 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { success: false, error: 'Invalid RTC signal' });
       }
       const list = rtcSignalInbox.get(body.to_user_id) || [];
+      const fromId = authToken?.sub || body.from_user_id;
+      const fromName = body.from_name || 'নেতা';
       list.push({
-        from_user_id: authToken?.sub || body.from_user_id,
-        from_name: body.from_name || 'নেতা',
+        from_user_id: fromId,
+        from_name: fromName,
+        from_phone: body.from_phone || '',
+        call_type: body.call_type || 'DIRECT',
         signal: body.signal,
         at: Date.now()
       });
       rtcSignalInbox.set(body.to_user_id, list.slice(-20));
+      if (body.signal?.type === 'CALL_INVITE') {
+        const callLabel = body.call_type === 'GROUP' ? 'গ্রুপ কনফারেন্স কল' : 'ভয়েস কল';
+        dbStore.addNotification({
+          target_user_id: body.to_user_id,
+          title_bn: `📞 ${fromName} আপনাকে ${callLabel} করেছেন`,
+          body_bn: 'কল রিসিভ করতে বা ফিরতি কল করতে এখানে ট্যাপ করুন।',
+          category: 'MESSAGE',
+          sender_id: fromId,
+          sender_name: fromName,
+          link_tab: 'comms',
+          link_id: fromId
+        });
+        saveNotificationsToDisk();
+        sendExpoPush(body.to_user_id, `📞 ইনকামিং ${callLabel}`, `${fromName} আপনাকে কল করছেন`);
+      }
       return sendJson(res, 200, { success: true });
     }
     if (pathname === '/api/rtc/signal' && method === 'GET') {

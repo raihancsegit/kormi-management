@@ -110,6 +110,7 @@ export interface SocialPost {
   is_approved: boolean;
   created_at: string;
   tags?: string[];
+  comments?: PostComment[];
 }
 
 export interface PostReaction {

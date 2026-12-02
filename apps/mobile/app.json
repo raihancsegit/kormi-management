@@ -1,9 +1,9 @@
-﻿{
+{
     "expo":  {
                  "name":  "আওয়ামী লীগ কর্মী অ্যাপ",
                  "slug":  "kormi-management",
                  "scheme":  "kormishakti",
-                 "version":  "2.1.0",
+                 "version":  "2.2.0",
                  "orientation":  "portrait",
                  "icon":  "./assets/icon.png",
                  "userInterfaceStyle":  "dark",
@@ -19,7 +19,7 @@
                          },
                  "android":  {
                                  "package":  "com.kormishakti.app",
-                                 "versionCode":  9,
+                                 "versionCode":  10,
                                  "permissions":  [
                                                      "ACCESS_COARSE_LOCATION",
                                                      "ACCESS_FINE_LOCATION",
@@ -47,6 +47,11 @@
                                                      }
                                      }
                                  ]
-                             ]
+                             ],
+                 "extra":  {
+                               "eas":  {
+                                           "projectId":  "51b123a2-4524-43d7-8a07-54fe4218ad98"
+                                       }
+                           }
              }
 }

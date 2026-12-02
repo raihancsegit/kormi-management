@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,18 +9,95 @@ import {
   Image,
   Alert,
   Linking,
+  Modal,
+  Share,
 } from 'react-native';
-import { CadreUser, RolePermissions } from '../types';
-import { getApiBase } from '../config/api';
+import { CadreUser, PostComment, ReactionType, RolePermissions, SocialPost } from '../types';
+import { getApiBase, mobileApi } from '../config/api';
+
+export type HomeSubTab = 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
 
 interface FeedAndOpsScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
+  initialSubTab?: HomeSubTab;
   onQuickNavigate?: (
     tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'ptt' | 'profile',
     subTab?: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' | 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare'
   ) => void;
 }
+
+const FALLBACK_POSTS: SocialPost[] = [
+  {
+    id: 'p1',
+    author_id: 'user-005',
+    author_name: 'রাশেদ চৌধুরী জীবন',
+    author_role: 'ইউনিয়ন আওয়ামী লীগ সভাপতি',
+    author_unit_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
+    created_at: '২০ মিনিট আগে',
+    caption:
+      'জয় বাংলা! আজ ঝাউচর ও তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে নৌকা মার্কার গণসংযোগ ও উঠান বৈঠক সম্পন্ন হয়েছে।\n\nএলাকার প্রবীণ মুরুব্বী, মা-বোন এবং তরুণ প্রজন্ম উন্নয়ন ও মুক্তিযুদ্ধের চেতনায় ঐক্যবদ্ধ! আগামীকাল সকাল ৯টায় প্রতিটি ওয়ার্ডের বুথ কর্মীদের সাথে সমন্বয় সভা অনুষ্ঠিত হবে। সবাইকে সময়মতো উপস্থিত থাকার জন্য অনুরোধ করা হলো। জয় বাংলা, জয় বঙ্গবন্ধু! ⛵🇧🇩',
+    media_urls: ['https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=800'],
+    scope: 'UNION',
+    location_name: 'তেঁতুলঝোড়া, সাভার',
+    likes_count: 42,
+    salutes_count: 94,
+    comments_count: 2,
+    shares_count: 14,
+    user_reaction: null,
+    is_approved: true,
+    comments: [
+      {
+        id: 'cmt-seed-1',
+        post_id: 'p1',
+        user_id: 'user-007',
+        user_name: 'আব্দুর রহমান নোমান',
+        user_role: 'গ্রাম কর্মী',
+        comment: 'জয় বাংলা ভাই! ৩নং ওয়ার্ডে আমাদের পুরো টিম কাল সকাল ৯টায় উপস্থিত থাকবে।',
+        created_at: '১২ মিনিট আগে',
+      },
+      {
+        id: 'cmt-seed-2',
+        post_id: 'p1',
+        user_id: 'user-003',
+        user_name: 'মো. আখতারুজ্জামান',
+        user_role: 'জেলা সভাপতি',
+        comment: 'চমৎকার সাংগঠনিক উদ্যোগ! প্রতিটি বাড়ির ভোটার স্লিপ আগেভাগে পৌঁছে দিন।',
+        created_at: '৫ মিনিট আগে',
+      },
+    ],
+  },
+  {
+    id: 'p2',
+    author_id: 'user-003',
+    author_name: 'তানভীর হাসান সৈকত',
+    author_role: 'জেলা আওয়ামী লীগ সভাপতি',
+    author_unit_bn: 'বগুড়া জেলা কমিটি',
+    created_at: '১ ঘণ্টা আগে',
+    caption:
+      'প্রতিটি ভোটকেন্দ্রের বুথ কমিটি ও পোলিং এজেন্টদের চূড়ান্ত প্রশিক্ষণ সম্পন্ন হয়েছে।\n\nভোটের দিন সকাল ৭টা থেকে ফলাফল ঘোষণা (ফর্ম E-10 সংগ্রহ) পর্যন্ত সবাই নিজ নিজ কেন্দ্রে শান্তিপূর্ণভাবে ও ঐক্যবদ্ধ হয়ে দায়িত্ব পালন করুন। কোনো গুজবে কান দেবেন না — যেকোনো সন্দেহজনক খবর পেলে সরাসরি অ্যাপের "গুজব যাচাই" সেকশনে রিপোর্ট করুন। জয় বাংলা, জয় বঙ্গবন্ধু!',
+    media_urls: ['https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800'],
+    scope: 'DISTRICT',
+    location_name: 'বগুড়া সদর',
+    likes_count: 88,
+    salutes_count: 162,
+    comments_count: 1,
+    shares_count: 31,
+    user_reaction: 'SALUTE',
+    is_approved: true,
+    comments: [
+      {
+        id: 'cmt-seed-3',
+        post_id: 'p2',
+        user_id: 'user-001',
+        user_name: 'মাহবুবউল আলম হানিফ',
+        user_role: 'কেন্দ্রীয় যুগ্ম সাধারণ সম্পাদক',
+        comment: 'অসাধারণ প্রস্তুতি! কেন্দ্রীয় কমান্ড থেকে সকল বুথ এজেন্টদের জন্য শুভকামনা।',
+        created_at: '৩৫ মিনিট আগে',
+      },
+    ],
+  },
+];
 
 const SAMPLE_VOTERS = [
   { serial: '1042', name: 'মো. রফিকুল ইসলাম', nid: '19842691234567891', center: 'তেজগাঁও মডেল স্কুল (কেন্দ্র-০৪)', booth: 'কক্ষ-৩' },
@@ -31,37 +108,127 @@ const SAMPLE_VOTERS = [
 export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   currentUser,
   permissions,
+  initialSubTab = 'menu',
   onQuickNavigate,
 }) => {
-  const [subTab, setSubTab] = useState<'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal'>('menu');
+  const [subTab, setSubTab] = useState<HomeSubTab>(initialSubTab);
   const [showEasyGuide, setShowEasyGuide] = useState(false);
 
-  // Social Feed state
-  const [posts, setPosts] = useState([
-    {
-      id: 'p1',
-      author: 'রাশেদ চৌধুরী জীবন',
-      role: 'ইউনিয়ন আওয়ামী লীগ সভাপতি',
-      unit: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার',
-      time: '২০ মিনিট আগে',
-      caption: 'জয় বাংলা! আজ ঝাউচর ও তেঁতুলঝোড়া ৩নং ওয়ার্ডে বাড়ি বাড়ি গিয়ে নৌকা মার্কার গণসংযোগ ও উঠান বৈঠক সম্পন্ন হয়েছে। সাধারণ মানুষ উন্নয়ন ও মুক্তিযুদ্ধের চেতনায় ঐক্যবদ্ধ! ⛵🇧🇩',
-      salutes: 94,
-      saluted: false,
-      image: 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?w=600',
-    },
-    {
-      id: 'p2',
-      author: 'তানভীর হাসান সৈকত',
-      role: 'জেলা আওয়ামী লীগ সভাপতি',
-      unit: 'বগুড়া জেলা কমিটি',
-      time: '১ ঘণ্টা আগে',
-      caption: 'প্রতিটি ভোটকেন্দ্রের বুথ কমিটি ও পোলিং এজেন্টদের চূড়ান্ত প্রশিক্ষণ সম্পন্ন। ভোটের দিন সবাই নিজ নিজ কেন্দ্রে ঐক্যবদ্ধভাবে দায়িত্ব পালন করুন। জয় বাংলা, জয় বঙ্গবন্ধু!',
-      salutes: 162,
-      saluted: true,
-      image: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=600',
-    },
-  ]);
+  // Sync subTab whenever Drawer Menu navigates directly to feed / report / voter / e10 / legal
+  useEffect(() => {
+    if (initialSubTab) setSubTab(initialSubTab);
+  }, [initialSubTab]);
+
+  // Live Social Feed + Full Post Details Modal state
+  const [posts, setPosts] = useState<SocialPost[]>(FALLBACK_POSTS);
   const [newCaption, setNewCaption] = useState('');
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+
+  useEffect(() => {
+    mobileApi.getPosts().then((live) => {
+      if (live && live.length > 0) {
+        setPosts(live);
+      }
+    });
+  }, []);
+
+  const selectedPost = selectedPostId ? posts.find((p) => p.id === selectedPostId) || null : null;
+
+  const openPostDetails = async (post: SocialPost) => {
+    setSelectedPostId(post.id);
+    const fresh = await mobileApi.getPostById(post.id);
+    if (fresh) {
+      setPosts((prev) => prev.map((x) => (x.id === fresh.id ? fresh : x)));
+    }
+  };
+
+  const handleReactPost = async (post: SocialPost, reaction: ReactionType) => {
+    // Optimistic update
+    setPosts((prev) =>
+      prev.map((x) => {
+        if (x.id !== post.id) return x;
+        const already = x.user_reaction === reaction;
+        const nextSalutes =
+          reaction === 'SALUTE'
+            ? already
+              ? Math.max(0, x.salutes_count - 1)
+              : x.salutes_count + 1
+            : x.salutes_count;
+        const nextLikes =
+          reaction !== 'SALUTE'
+            ? already
+              ? Math.max(0, x.likes_count - 1)
+              : x.likes_count + 1
+            : x.likes_count;
+        return {
+          ...x,
+          user_reaction: already ? null : reaction,
+          salutes_count: nextSalutes,
+          likes_count: nextLikes,
+        };
+      })
+    );
+    const updated = await mobileApi.reactToPost(
+      post.id,
+      reaction,
+      currentUser.id,
+      currentUser.full_name
+    );
+    if (updated) {
+      setPosts((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+    }
+  };
+
+  const handleAddComment = async () => {
+    if (!selectedPost || !commentDraft.trim() || postingComment) return;
+    const text = commentDraft.trim();
+    setPostingComment(true);
+    setCommentDraft('');
+    const apiRes = await mobileApi.commentOnPost(selectedPost.id, {
+      user_id: currentUser.id,
+      user_name: currentUser.full_name,
+      user_role: currentUser.designation_bn || currentUser.role,
+      user_avatar: currentUser.avatar_url,
+      comment: text,
+    });
+    if (apiRes?.post) {
+      setPosts((prev) => prev.map((x) => (x.id === apiRes.post.id ? apiRes.post : x)));
+    } else {
+      const localCmt: PostComment = {
+        id: `cmt-local-${Date.now()}`,
+        post_id: selectedPost.id,
+        user_id: currentUser.id,
+        user_name: currentUser.full_name,
+        user_role: currentUser.designation_bn || currentUser.role,
+        comment: text,
+        created_at: 'এইমাত্র',
+      };
+      setPosts((prev) =>
+        prev.map((x) =>
+          x.id === selectedPost.id
+            ? {
+                ...x,
+                comments: [...(x.comments || []), localCmt],
+                comments_count: (x.comments_count || 0) + 1,
+              }
+            : x
+        )
+      );
+    }
+    setPostingComment(false);
+  };
+
+  const handleSharePost = async (post: SocialPost) => {
+    try {
+      await Share.share({
+        message: `⛵ বাংলাদেশ আওয়ামী লীগ — ${post.author_name} (${post.author_unit_bn})\n\n${post.caption}\n\n— জয় বাংলা, জয় বঙ্গবন্ধু!`,
+      });
+    } catch {
+      // ignore
+    }
+  };
 
   // GPS Field Report state
   const [programType, setProgramType] = useState('উঠান বৈঠক');
@@ -78,37 +245,56 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
 
   const handlePublishPost = async () => {
     if (!newCaption.trim()) return;
-    const item = {
+    const fallbackItem: SocialPost = {
       id: `p-${Date.now()}`,
-      author: currentUser.full_name,
-      role: currentUser.designation_bn || currentUser.role,
-      unit: currentUser.unit_name_bn || 'মাঠ ইউনিট',
-      time: 'এইমাত্র',
+      author_id: currentUser.id,
+      author_name: currentUser.full_name,
+      author_role: currentUser.designation_bn || currentUser.role,
+      author_avatar: currentUser.avatar_url,
+      author_unit_bn: currentUser.unit_name_bn || 'মাঠ ইউনিট',
+      created_at: 'এইমাত্র',
       caption: newCaption.trim(),
-      salutes: 1,
-      saluted: true,
-      image: 'https://images.unsplash.com/photo-1511578314322-379afb476865?w=600',
+      media_urls: ['https://images.unsplash.com/photo-1511578314322-379afb476865?w=800'],
+      scope: 'UNION',
+      location_name: currentUser.upazila_name_bn || currentUser.district_name_bn || 'বাংলাদেশ',
+      likes_count: 0,
+      salutes_count: 1,
+      comments_count: 0,
+      shares_count: 0,
+      user_reaction: 'SALUTE',
+      is_approved: true,
+      comments: [],
     };
-    setPosts([item, ...posts]);
     setNewCaption('');
     try {
-      await fetch(`${getApiBase()}/posts`, {
+      const res = await fetch(`${getApiBase()}/posts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'bypass-tunnel-reminder': 'true' },
         body: JSON.stringify({
           author_id: currentUser.id,
-          author_name: item.author,
-          author_role: item.role,
-          author_unit_bn: item.unit,
-          caption: item.caption,
+          author_name: fallbackItem.author_name,
+          author_role: fallbackItem.author_role,
+          author_avatar: fallbackItem.author_avatar,
+          author_unit_bn: fallbackItem.author_unit_bn,
+          caption: fallbackItem.caption,
           scope: 'UNION',
-          media_urls: [item.image],
+          location_name: fallbackItem.location_name,
+          media_urls: fallbackItem.media_urls,
         }),
       });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) {
+          setPosts((prev) => [json.data, ...prev]);
+          Alert.alert('✅ প্রকাশিত', 'আপনার পোস্টটি দলের সোশ্যাল বুলেটিনে প্রকাশিত হয়েছে (+২৫ পয়েন্ট)।');
+          return;
+        }
+      }
     } catch {
       // offline ok
     }
-    Alert.alert('প্রকাশিত', 'আপনার পোস্টটি দলের সোশ্যাল বুলেটিনে প্রকাশিত হয়েছে।');
+    setPosts((prev) => [fallbackItem, ...prev]);
+    Alert.alert('✅ প্রকাশিত', 'আপনার পোস্টটি দলের সোশ্যাল বুলেটিনে প্রকাশিত হয়েছে।');
   };
 
   const handleSubmitFieldReport = () => {
@@ -542,36 +728,77 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               </View>
             )}
 
-            {posts.map((p) => (
-              <View key={p.id} style={styles.card}>
-                <View style={styles.postHeader}>
-                  <View>
-                    <Text style={styles.postAuthor}>{p.author}</Text>
-                    <Text style={styles.postMeta}>
-                      {p.role} • {p.unit} • {p.time}
+            {posts.map((p) => {
+              const coverImg = p.media_urls?.[0];
+              const isSaluted = p.user_reaction === 'SALUTE';
+              return (
+                <View key={p.id} style={styles.card}>
+                  <TouchableOpacity activeOpacity={0.85} onPress={() => openPostDetails(p)}>
+                    <View style={styles.postHeader}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.postAuthor}>{p.author_name}</Text>
+                        <Text style={styles.postMeta}>
+                          {p.author_role} • {p.author_unit_bn} • {p.created_at}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          backgroundColor: '#052e16',
+                          borderColor: '#10b98155',
+                          borderWidth: 1,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 99,
+                          alignSelf: 'flex-start',
+                        }}
+                      >
+                        <Text style={{ color: '#34d399', fontSize: 9.5, fontWeight: '900' }}>
+                          📖 বিস্তারিত
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.postBody} numberOfLines={3}>
+                      {p.caption}
                     </Text>
+                    <Text style={{ color: '#38bdf8', fontSize: 11, fontWeight: '800', marginBottom: 8 }}>
+                      সম্পূর্ণ লেখা ও কমেন্ট পড়ুন →
+                    </Text>
+                    {Boolean(coverImg) && <Image source={{ uri: coverImg }} style={styles.postImage} />}
+                  </TouchableOpacity>
+
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      style={[styles.saluteBtn, { flex: 1 }]}
+                      onPress={() => handleReactPost(p, 'SALUTE')}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.saluteText, isSaluted && { color: '#34d399' }]}
+                      >
+                        ✊ স্যালুট ({p.salutes_count})
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.saluteBtn, { flex: 1 }]}
+                      onPress={() => openPostDetails(p)}
+                    >
+                      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.saluteText}>
+                        💬 কমেন্ট ({p.comments_count || p.comments?.length || 0})
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.saluteBtn, { paddingHorizontal: 12 }]}
+                      onPress={() => handleSharePost(p)}
+                    >
+                      <Text numberOfLines={1} style={styles.saluteText}>
+                        📤 শেয়ার
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
-                <Text style={styles.postBody}>{p.caption}</Text>
-                <Image source={{ uri: p.image }} style={styles.postImage} />
-                <TouchableOpacity
-                  style={styles.saluteBtn}
-                  onPress={() =>
-                    setPosts((prev) =>
-                      prev.map((x) =>
-                        x.id === p.id
-                          ? { ...x, saluted: !x.saluted, salutes: x.saluted ? x.salutes - 1 : x.salutes + 1 }
-                          : x
-                      )
-                    )
-                  }
-                >
-                  <Text style={[styles.saluteText, p.saluted && { color: '#34d399' }]}>
-                    ✊ স্যালুট ({p.salutes})
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ))}
+              );
+            })}
           </>
         )}
 
@@ -702,6 +929,238 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
           </View>
         )}
       </ScrollView>
+
+      {/* FULL-SCREEN FACEBOOK-STYLE POST DETAILS MODAL (FULL TEXT + PHOTO + REACTIONS + COMMENTS) */}
+      <Modal
+        visible={selectedPost !== null}
+        animationType="slide"
+        onRequestClose={() => setSelectedPostId(null)}
+      >
+        {selectedPost && (
+          <View style={{ flex: 1, backgroundColor: '#080d1a' }}>
+            {/* Top Modal Bar */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+                backgroundColor: '#0f172a',
+                borderBottomWidth: 1,
+                borderBottomColor: '#1e293b',
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => setSelectedPostId(null)}
+                style={{
+                  backgroundColor: '#1e293b',
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>← ফিরে যান</Text>
+              </TouchableOpacity>
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '900' }} numberOfLines={1}>
+                📰 পোস্টের সম্পূর্ণ বিবরণ
+              </Text>
+              <TouchableOpacity
+                onPress={() => handleSharePost(selectedPost)}
+                style={{
+                  backgroundColor: '#052e16',
+                  borderWidth: 1,
+                  borderColor: '#10b98166',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>📤 শেয়ার</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 14 }}>
+              {/* Author Identity */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: '#006A4E',
+                    borderWidth: 1.5,
+                    borderColor: '#34d399',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>
+                    {selectedPost.author_name.charAt(0)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900' }}>
+                    {selectedPost.author_name}
+                  </Text>
+                  <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '700' }}>
+                    {selectedPost.author_role} • {selectedPost.author_unit_bn}
+                  </Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 1 }}>
+                    🕒 {selectedPost.created_at}
+                    {selectedPost.location_name ? ` • 📍 ${selectedPost.location_name}` : ''}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Full Untruncated Selectable Caption */}
+              <View
+                style={{
+                  backgroundColor: '#0f172a',
+                  borderRadius: 16,
+                  padding: 15,
+                  borderWidth: 1,
+                  borderColor: '#1e293b',
+                }}
+              >
+                <Text
+                  selectable
+                  style={{
+                    color: '#f8fafc',
+                    fontSize: 15,
+                    lineHeight: 24,
+                    fontWeight: '500',
+                  }}
+                >
+                  {selectedPost.caption}
+                </Text>
+              </View>
+
+              {/* Full Photo Gallery */}
+              {selectedPost.media_urls?.map((uri, i) => (
+                <Image
+                  key={i}
+                  source={{ uri }}
+                  style={{ width: '100%', height: 240, borderRadius: 16 }}
+                  resizeMode="cover"
+                />
+              ))}
+
+              {/* 4 Facebook-Style Reaction Buttons */}
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(
+                  [
+                    { type: 'SALUTE' as ReactionType, label: `✊ স্যালুট (${selectedPost.salutes_count})` },
+                    { type: 'LOVE' as ReactionType, label: `❤️ ভালোবাসা (${selectedPost.likes_count})` },
+                    { type: 'FIRE' as ReactionType, label: '🔥 উদ্দীপনা' },
+                    { type: 'LIKE' as ReactionType, label: '👍 লাইক' },
+                  ]
+                ).map((r) => {
+                  const active = selectedPost.user_reaction === r.type;
+                  return (
+                    <TouchableOpacity
+                      key={r.type}
+                      onPress={() => handleReactPost(selectedPost, r.type)}
+                      style={{
+                        flex: 1,
+                        backgroundColor: active ? '#052e16' : '#0f172a',
+                        borderWidth: 1,
+                        borderColor: active ? '#10b981' : '#1e293b',
+                        borderRadius: 12,
+                        paddingVertical: 9,
+                        paddingHorizontal: 4,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        style={{
+                          color: active ? '#34d399' : '#cbd5e1',
+                          fontSize: 10.5,
+                          fontWeight: '900',
+                        }}
+                      >
+                        {r.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Live Comments List */}
+              <View style={{ marginTop: 4, gap: 8 }}>
+                <Text style={{ color: '#fff', fontSize: 13.5, fontWeight: '900' }}>
+                  💬 মতামত ও কমেন্ট ({selectedPost.comments?.length || 0})
+                </Text>
+                {(!selectedPost.comments || selectedPost.comments.length === 0) ? (
+                  <Text style={{ color: '#64748b', fontSize: 12, paddingVertical: 10 }}>
+                    এখনও কোনো কমেন্ট নেই — নিচে প্রথম কমেন্টটি লিখুন!
+                  </Text>
+                ) : (
+                  selectedPost.comments.map((c) => (
+                    <View
+                      key={c.id}
+                      style={{
+                        backgroundColor: '#0f172a',
+                        borderRadius: 14,
+                        padding: 12,
+                        borderWidth: 1,
+                        borderColor: '#1e293b',
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ color: '#34d399', fontSize: 12, fontWeight: '900' }}>
+                          {c.user_name}
+                        </Text>
+                        <Text style={{ color: '#64748b', fontSize: 10 }}>{c.created_at}</Text>
+                      </View>
+                      <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 1 }}>{c.user_role}</Text>
+                      <Text style={{ color: '#f1f5f9', fontSize: 13, marginTop: 5, lineHeight: 19 }}>
+                        {c.comment}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+
+            {/* Bottom Comment Composer */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                padding: 12,
+                backgroundColor: '#0f172a',
+                borderTopWidth: 1,
+                borderTopColor: '#1e293b',
+              }}
+            >
+              <TextInput
+                style={[styles.input, { flex: 1, paddingVertical: 9 }]}
+                placeholder="আপনার মতামত বা কমেন্ট লিখুন..."
+                placeholderTextColor="#64748b"
+                value={commentDraft}
+                onChangeText={setCommentDraft}
+              />
+              <TouchableOpacity
+                onPress={handleAddComment}
+                disabled={postingComment || !commentDraft.trim()}
+                style={{
+                  backgroundColor: commentDraft.trim() ? '#10b981' : '#334155',
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ color: '#03150e', fontWeight: '900', fontSize: 12 }}>পাঠান</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      </Modal>
     </View>
   );
 };
