@@ -21,6 +21,7 @@ import {
   setApiBase,
 } from '../config/api';
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
+import { BdAddressPicker } from '../components/BdAddressPicker';
 import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { clearLocalPrivacyCache, saveDisguisePin } from '../utils/offlineQueue';
 
@@ -671,63 +672,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               placeholderTextColor="#64748b"
             />
 
-            <Text style={styles.fieldLabel}>বিভাগ</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {BD_DIVISIONS_DISTRICTS.map((d) => (
-                <TouchableOpacity
-                  key={d.id}
-                  style={[styles.chip, editDivision === d.bn && styles.chipActive]}
-                  onPress={() => handleSelectEditDivision(d.bn)}
-                >
-                  <Text style={[styles.chipText, editDivision === d.bn && styles.chipTextActive]}>{d.bn}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <Text style={styles.fieldLabel}>জেলা ({editDivision} বিভাগ)</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {currentDivObj.districts.map((dist) => (
-                <TouchableOpacity
-                  key={dist}
-                  style={[styles.chip, editDistrict === dist && styles.chipActive]}
-                  onPress={() => setEditDistrict(dist)}
-                >
-                  <Text style={[styles.chipText, editDistrict === dist && styles.chipTextActive]}>{dist}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            <Text style={styles.fieldLabel}>থানা / উপজেলা</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={editUpazila}
-              onChangeText={setEditUpazila}
-              placeholder="থানা / উপজেলা"
-              placeholderTextColor="#64748b"
+            <Text style={styles.fieldLabel}>ঠিকানা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)</Text>
+            <BdAddressPicker
+              value={{
+                division: editDivision,
+                district: editDistrict,
+                upazila: editUpazila,
+                union: editUnion,
+                village: editVillage,
+              }}
+              onChange={(next) => {
+                setEditDivision(next.division);
+                setEditDistrict(next.district);
+                setEditUpazila(next.upazila);
+                setEditUnion(next.union);
+                setEditVillage(next.village);
+              }}
             />
-
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>ইউনিয়ন / ওয়ার্ড</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={editUnion}
-                  onChangeText={setEditUnion}
-                  placeholder="ইউনিয়ন"
-                  placeholderTextColor="#64748b"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>গ্রাম / মহল্লা</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  value={editVillage}
-                  onChangeText={setEditVillage}
-                  placeholder="গ্রাম"
-                  placeholderTextColor="#64748b"
-                />
-              </View>
-            </View>
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
               <TouchableOpacity

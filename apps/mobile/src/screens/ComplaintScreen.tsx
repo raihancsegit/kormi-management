@@ -12,6 +12,7 @@ import {
 import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
 import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
+import { BdAddressPicker } from '../components/BdAddressPicker';
 
 interface ComplaintScreenProps {
   currentUser: CadreUser;
@@ -36,9 +37,10 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   onOfflineQueued,
 }) => {
   const [category, setCategory] = useState<ComplaintCategory>('FALSE_CASE_OPPRESSION');
+  const [division, setDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
   const [district, setDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
   const [upazila, setUpazila] = useState(currentUser.upazila_name_bn || 'সাভার');
-  const [unionName, setUnionName] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন');
+  const [unionName, setUnionName] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া');
   const [villageName, setVillageName] = useState(currentUser.village_name_bn || '');
   const [victimName, setVictimName] = useState('');
   const [firNumber, setFirNumber] = useState('');
@@ -75,7 +77,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
         complaint_category: category,
         unit_id: currentUser.unit_id,
         unit_name_bn: [villageName, unionName, upazila, district].filter(Boolean).join(' • '),
-        division_name_bn: currentUser.division_name_bn || 'ঢাকা',
+        division_name_bn: division.trim() || currentUser.division_name_bn || 'ঢাকা',
         district_name_bn: district.trim(),
         upazila_name_bn: upazila.trim(),
         union_name_bn: unionName.trim(),
@@ -164,40 +166,23 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
 
       {/* Form Card */}
       <View style={styles.card}>
-        <Text style={styles.sectionHeader}>📍 গ্রাম ও ইউনিয়ন লোকেশন</Text>
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>জেলা</Text>
-            <TextInput style={styles.input} value={district} onChangeText={setDistrict} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>উপজেলা / থানা</Text>
-            <TextInput style={styles.input} value={upazila} onChangeText={setUpazila} />
-          </View>
-        </View>
-
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>ইউনিয়ন / ওয়ার্ড *</Text>
-            <TextInput
-              style={styles.input}
-              value={unionName}
-              onChangeText={setUnionName}
-              placeholder="তেঁতুলঝোড়া"
-              placeholderTextColor="#64748b"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>গ্রামের নাম *</Text>
-            <TextInput
-              style={styles.input}
-              value={villageName}
-              onChangeText={setVillageName}
-              placeholder="ঝাউচর পশ্চিমপাড়া"
-              placeholderTextColor="#64748b"
-            />
-          </View>
-        </View>
+        <Text style={styles.sectionHeader}>📍 ঘটনার এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)</Text>
+        <BdAddressPicker
+          value={{
+            division,
+            district,
+            upazila,
+            union: unionName,
+            village: villageName,
+          }}
+          onChange={(next) => {
+            setDivision(next.division);
+            setDistrict(next.district);
+            setUpazila(next.upazila);
+            setUnionName(next.union);
+            setVillageName(next.village);
+          }}
+        />
 
         {category === 'FALSE_CASE_OPPRESSION' && (
           <>

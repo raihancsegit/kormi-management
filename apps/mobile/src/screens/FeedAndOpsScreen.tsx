@@ -21,6 +21,7 @@ interface FeedAndOpsScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   initialSubTab?: HomeSubTab;
+  isLight?: boolean;
   onQuickNavigate?: (
     tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'ptt' | 'profile',
     subTab?:
@@ -125,6 +126,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   currentUser,
   permissions,
   initialSubTab = 'menu',
+  isLight = false,
   onQuickNavigate,
 }) => {
   const [subTab, setSubTab] = useState<HomeSubTab>(initialSubTab);
@@ -344,12 +346,12 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isLight && { backgroundColor: '#f1f5f9' }]}>
       {/* Plain-Bengali Easy Sub-Tab Strip */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.subTabStrip}
+        style={[styles.subTabStrip, isLight && { backgroundColor: '#ffffff', borderBottomColor: '#cbd5e1' }]}
         contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
       >
         <TouchableOpacity
@@ -422,11 +424,11 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             {/* Welcome & Easy Guide Card */}
             <View
               style={{
-                backgroundColor: '#052e16',
+                backgroundColor: isLight ? '#006A4E' : '#052e16',
                 borderRadius: 20,
                 padding: 16,
                 borderWidth: 1.5,
-                borderColor: '#10b98166',
+                borderColor: '#10b98188',
               }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -498,7 +500,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             </View>
 
             {/* Big 2-Column 1-Tap Visual Action Grid */}
-            <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '900', marginLeft: 2 }}>
+            <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13, fontWeight: '900', marginLeft: 2 }}>
               👇 আপনি এখন কী করতে চান? (যেকোনো বক্সে চাপ দিন)
             </Text>
 

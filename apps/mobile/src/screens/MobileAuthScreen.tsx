@@ -22,6 +22,7 @@ import {
   setApiBase,
 } from '../config/api';
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
+import { BdAddressPicker } from '../components/BdAddressPicker';
 
 interface MobileAuthScreenProps {
   appConfig: MobileAppConfig;
@@ -64,9 +65,9 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [selectedRole, setSelectedRole] = useState<UserRole>('CADRE_VILLAGE');
   const [selectedDivision, setSelectedDivision] = useState('ঢাকা');
   const [selectedDistrict, setSelectedDistrict] = useState('ঢাকা');
-  const [upazilaInput, setUpazilaInput] = useState('');
-  const [unionInput, setUnionInput] = useState('');
-  const [villageInput, setVillageInput] = useState('');
+  const [upazilaInput, setUpazilaInput] = useState('সাভার');
+  const [unionInput, setUnionInput] = useState('তেঁতুলঝোড়া');
+  const [villageInput, setVillageInput] = useState('ঝাউচর পূর্বপাড়া');
 
   // Phone Registration Name & Phone
   const [regName, setRegName] = useState('');
@@ -371,79 +372,24 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         ))}
       </View>
 
-      <Text style={styles.inputLabel}>২. বিভাগ নির্বাচন করুন (৮টি বিভাগ) *</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-      >
-        {BD_DIVISIONS_DISTRICTS.map((div) => (
-          <TouchableOpacity
-            key={div.id}
-            style={[styles.geoChip, selectedDivision === div.bn && styles.geoChipActive]}
-            onPress={() => handleSelectDivision(div.bn)}
-          >
-            <Text style={[styles.geoChipText, selectedDivision === div.bn && styles.geoChipTextActive]}>
-              {div.bn}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      <Text style={styles.inputLabel}>
-        ৩. জেলা নির্বাচন করুন ({selectedDivision} বিভাগ — {currentDivObj.districts.length}টি জেলা) *
-      </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-      >
-        {currentDivObj.districts.map((dist) => (
-          <TouchableOpacity
-            key={dist}
-            style={[styles.geoChip, selectedDistrict === dist && styles.geoChipActive]}
-            onPress={() => setSelectedDistrict(dist)}
-          >
-            <Text style={[styles.geoChipText, selectedDistrict === dist && styles.geoChipTextActive]}>
-              {dist}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
-      <Text style={styles.inputLabel}>৪. থানা / উপজেলার নাম *</Text>
-      <TextInput
-        style={styles.input}
-        value={upazilaInput}
-        onChangeText={setUpazilaInput}
-        placeholder="যেমন: সাভার / মিরপুর / শিবগঞ্জ / কোতোয়ালী"
-        placeholderTextColor="#64748b"
+      <Text style={styles.inputLabel}>২. আপনার সম্পূর্ণ ঠিকানা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম) *</Text>
+      <BdAddressPicker
+        value={{
+          division: selectedDivision,
+          district: selectedDistrict,
+          upazila: upazilaInput,
+          union: unionInput,
+          village: villageInput,
+        }}
+        showUnionVillage={roleRequiresUnionVillage}
+        onChange={(next) => {
+          setSelectedDivision(next.division);
+          setSelectedDistrict(next.district);
+          setUpazilaInput(next.upazila);
+          setUnionInput(next.union);
+          setVillageInput(next.village);
+        }}
       />
-
-      {roleRequiresUnionVillage && (
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.inputLabel}>৫. ইউনিয়ন / ওয়ার্ড *</Text>
-            <TextInput
-              style={styles.input}
-              value={unionInput}
-              onChangeText={setUnionInput}
-              placeholder="যেমন: তেঁতুলঝোড়া"
-              placeholderTextColor="#64748b"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.inputLabel}>৬. গ্রাম / মহল্লা *</Text>
-            <TextInput
-              style={styles.input}
-              value={villageInput}
-              onChangeText={setVillageInput}
-              placeholder="যেমন: ঝাউচর পশ্চিমপাড়া"
-              placeholderTextColor="#64748b"
-            />
-          </View>
-        </View>
-      )}
 
       {/* Automatic Area-Matched Superior Leader Banner */}
       <View style={styles.leaderMatchBox}>

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { PaginationBar } from './PaginationBar';
+import { BdAddressSelect } from './BdAddressSelect';
 import {
   ShieldAlert,
   FileText,
@@ -676,82 +677,30 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                 </div>
               </div>
 
-              {/* Step 2: 6-Tier Village & Union Location */}
+              {/* Step 2: Full Cascading 5-Tier Bangladesh Location */}
               <div className="p-4 rounded-2xl bg-obsidian-950 border border-slate-800 space-y-3">
                 <div className="flex items-center gap-1.5 font-bold text-cyan-400 text-xs">
                   <MapPin className="w-4 h-4" />
-                  <span>২. গ্রাম ও ইউনিয়ন ভিত্তিক এলাকা নির্ধারণ *</span>
+                  <span>২. গ্রাম ও ইউনিয়ন ভিত্তিক এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম) *</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">বিভাগ</label>
-                    <select
-                      value={formDivisionId}
-                      onChange={(e) => handleDivisionChange(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
-                    >
-                      {divisions.map((div) => (
-                        <option key={div.id} value={div.id}>
-                          {div.bn_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">জেলা</label>
-                    <select
-                      value={formDistrictId}
-                      onChange={(e) => setFormDistrictId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
-                    >
-                      {availableDistricts.map((dist) => (
-                        <option key={dist.id} value={dist.id}>
-                          {dist.bn_name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label className="block text-[11px] text-slate-400 mb-1">উপজেলা / থানা *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formUpazila}
-                      onChange={(e) => setFormUpazila(e.target.value)}
-                      placeholder="যেমন: সাভার / শিবগঞ্জ"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[11px] text-emerald-400 font-bold mb-1">
-                      ইউনিয়ন / পৌর ওয়ার্ডের নাম *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formUnion}
-                      onChange={(e) => setFormUnion(e.target.value)}
-                      placeholder="যেমন: তেঁতুলঝোড়া ইউনিয়ন / ৫নং ওয়ার্ড"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-emerald-400 font-bold mb-1">
-                      গ্রামের নাম / পাড়া *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formVillage}
-                      onChange={(e) => setFormVillage(e.target.value)}
-                      placeholder="যেমন: ঝাউচর পশ্চিমপাড়া"
-                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
+                <BdAddressSelect
+                  value={{
+                    division: divisions.find((d) => d.id === formDivisionId)?.bn_name || 'ঢাকা',
+                    district: districts.find((d) => d.id === formDistrictId)?.bn_name || 'ঢাকা',
+                    upazila: formUpazila,
+                    union: formUnion,
+                    village: formVillage
+                  }}
+                  onChange={(next) => {
+                    const matchedDiv = divisions.find((d) => d.bn_name === next.division);
+                    if (matchedDiv) setFormDivisionId(matchedDiv.id);
+                    const matchedDist = districts.find((d) => d.bn_name === next.district);
+                    if (matchedDist) setFormDistrictId(matchedDist.id);
+                    setFormUpazila(next.upazila);
+                    setFormUnion(next.union);
+                    setFormVillage(next.village);
+                  }}
+                />
               </div>
 
               {/* Step 3: Victim (if Oppression) & Perpetrator ("কে করেছে") */}

@@ -1,4 +1,5 @@
 export * from './geo-data';
+export * from './bdGeoHelper';
 export * from './seed-data';
 
 import {

@@ -7,6 +7,22 @@ const API_BASE_KEY = 'kormi_mobile_api_base_v1';
 const AUTH_TOKEN_KEY = 'kormi_mobile_auth_token_v1';
 const DISGUISE_PIN_KEY = 'kormi_mobile_disguise_pin_v1';
 const PASSKEY_CONFIG_KEY = 'kormi_mobile_passkey_config_v1';
+const THEME_MODE_KEY = 'kormi_mobile_theme_mode_v1';
+
+export async function saveThemeMode(mode: 'dark' | 'light'): Promise<void> {
+  try {
+    await AsyncStorage.setItem(THEME_MODE_KEY, mode);
+  } catch {}
+}
+
+export async function loadThemeMode(): Promise<'dark' | 'light'> {
+  try {
+    const val = await AsyncStorage.getItem(THEME_MODE_KEY);
+    return val === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 export interface PasskeyConfig {
   enabled: boolean;

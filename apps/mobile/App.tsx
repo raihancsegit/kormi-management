@@ -36,9 +36,11 @@ import {
   getOfflineQueue,
   loadDisguisePin,
   loadPasskeyConfig,
+  loadThemeMode,
   loadUserSession,
   PasskeyConfig,
   savePasskeyConfig,
+  saveThemeMode,
   saveUserSession,
 } from './src/utils/offlineQueue';
 import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
@@ -69,6 +71,7 @@ export default function App() {
   const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
   const [communitySubTab, setCommunitySubTab] = useState<CommunitySubTab>('directory');
   const [largeTextMode, setLargeTextMode] = useState(false);
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
   // Slide-in Drawer Menu + Live Incoming Voice Call State
@@ -234,12 +237,14 @@ export default function App() {
   useEffect(() => {
     (async () => {
       await initSavedApiBase();
-      const [saved, savedPin, savedPasskey] = await Promise.all([
+      const [saved, savedPin, savedPasskey, savedTheme] = await Promise.all([
         loadUserSession(),
         loadDisguisePin(),
         loadPasskeyConfig(),
+        loadThemeMode(),
       ]);
       if (savedPin) setDisguisePin(savedPin);
+      if (savedTheme) setThemeMode(savedTheme);
       if (savedPasskey) {
         setPasskeyConfig(savedPasskey);
         if (saved && savedPasskey.enabled && savedPasskey.passkeyHash) {
@@ -600,6 +605,13 @@ export default function App() {
           return next;
         });
         break;
+      case 'TOGGLE_THEME':
+        setThemeMode((prev) => {
+          const next = prev === 'dark' ? 'light' : 'dark';
+          saveThemeMode(next);
+          return next;
+        });
+        break;
       case 'OPEN_PASSKEY_SETUP':
         setShowPasskeySetup(true);
         break;
@@ -674,12 +686,30 @@ export default function App() {
     )
     .slice(0, 6);
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#051a14" />
+  const isLight = themeMode === 'light';
 
-      {/* Top Mobile Command Header — ☰ Drawer + Facebook Messenger 💬 + Bell 🔔 + Calculator */}
-      <View style={styles.topHeader}>
+  const toggleThemeMode = () => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      saveThemeMode(next);
+      return next;
+    });
+  };
+
+  return (
+    <SafeAreaView style={[styles.safeArea, isLight && { backgroundColor: '#f1f5f9' }]}>
+      <StatusBar
+        barStyle={isLight ? 'dark-content' : 'light-content'}
+        backgroundColor={isLight ? '#ffffff' : '#051a14'}
+      />
+
+      {/* Top Mobile Command Header — ☰ Drawer + Facebook Messenger 💬 + Bell 🔔 + Light/Dark ☀️ */}
+      <View
+        style={[
+          styles.topHeader,
+          isLight && { backgroundColor: '#ffffff', borderBottomColor: '#cbd5e1' },
+        ]}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <TouchableOpacity
             style={styles.drawerHamburgerBtn}
@@ -689,18 +719,38 @@ export default function App() {
             <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>☰</Text>
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={styles.topUserName} numberOfLines={1}>
+            <Text
+              style={[styles.topUserName, isLight && { color: '#0f172a' }]}
+              numberOfLines={1}
+            >
               ⛵ {currentUser.full_name}
             </Text>
-            <Text style={styles.topUserRole} numberOfLines={1}>
+            <Text
+              style={[styles.topUserRole, isLight && { color: '#047857' }]}
+              numberOfLines={1}
+            >
               {ROLE_LABELS_BN[currentUser.role]} • 🏅 {currentUser.loyalty_points} পয়েন্ট
             </Text>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          {/* 1-Tap Light / Dark Mode Toggle */}
+          <TouchableOpacity
+            style={[
+              styles.fbCircleBtn,
+              isLight && { backgroundColor: '#fef3c7', borderColor: '#f59e0b' },
+            ]}
+            onPress={toggleThemeMode}
+          >
+            <Text style={{ fontSize: 14 }}>{isLight ? '🌙' : '☀️'}</Text>
+          </TouchableOpacity>
+
           {/* Facebook-Style Messenger Circle Icon */}
           <TouchableOpacity
-            style={styles.fbCircleBtn}
+            style={[
+              styles.fbCircleBtn,
+              isLight && { backgroundColor: '#ecfdf5', borderColor: '#10b98188' },
+            ]}
             onPress={() => {
               pollAlertsAndInbox(currentUser.id);
               setShowMsgModal(true);
@@ -718,7 +768,10 @@ export default function App() {
 
           {/* Facebook-Style Notification Bell Circle Icon */}
           <TouchableOpacity
-            style={styles.fbCircleBtn}
+            style={[
+              styles.fbCircleBtn,
+              isLight && { backgroundColor: '#ecfdf5', borderColor: '#10b98188' },
+            ]}
             onPress={() => {
               pollAlertsAndInbox(currentUser.id);
               setShowNotiModal(true);
@@ -736,7 +789,13 @@ export default function App() {
 
           {/* Panic Calculator Disguise */}
           <TouchableOpacity
-            style={[styles.fbCircleBtn, { backgroundColor: '#1e293b', borderColor: '#475569' }]}
+            style={[
+              styles.fbCircleBtn,
+              {
+                backgroundColor: isLight ? '#e2e8f0' : '#1e293b',
+                borderColor: isLight ? '#94a3b8' : '#475569',
+              },
+            ]}
             onPress={() => setDisguiseLocked(true)}
           >
             <Text style={{ fontSize: 14 }}>🧮</Text>
@@ -791,6 +850,7 @@ export default function App() {
             currentUser={currentUser}
             permissions={permissions}
             initialSubTab={homeSubTab}
+            isLight={isLight}
             onQuickNavigate={handleQuickNavigate}
           />
         )}
@@ -842,6 +902,7 @@ export default function App() {
             cadres={cadres}
             initialSubTab={communitySubTab}
             largeTextMode={largeTextMode}
+            isLight={isLight}
             onOpenChatWith={(peerId) => handleOpenChatFromInbox(peerId)}
             onPointsChanged={() => syncOfflineAndConfig()}
           />
@@ -1157,6 +1218,7 @@ export default function App() {
         offlinePendingCount={offlinePendingCount}
         largeTextMode={largeTextMode}
         passkeyEnabled={passkeyConfig.enabled}
+        isLight={isLight}
         onSelectAction={handleDrawerAction}
       />
 
@@ -1300,15 +1362,23 @@ export default function App() {
         )}
       </Modal>
 
-      {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels + Messenger Badge */}
-      <View style={styles.bottomBar}>
+      {/* Dynamic Role-Filtered Bottom Navigation Bar — Strictly Single-Line Labels + Light/Dark Mode */}
+      <View
+        style={[
+          styles.bottomBar,
+          isLight && { backgroundColor: '#ffffff', borderTopColor: '#cbd5e1' },
+        ]}
+      >
         {allowedTabs.map((tab) => {
           const active = safeActiveTab === tab.id;
           const showTabBadge = tab.id === 'comms' && unreadMsgCount > 0;
           return (
             <TouchableOpacity
               key={tab.id}
-              style={[styles.navBtn, active && styles.navBtnActive]}
+              style={[
+                styles.navBtn,
+                active && (isLight ? { backgroundColor: '#dcfce7' } : styles.navBtnActive),
+              ]}
               onPress={() => setActiveTab(tab.id)}
             >
               <View style={{ position: 'relative' }}>
@@ -1325,7 +1395,11 @@ export default function App() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
-                style={[styles.navLabel, active && styles.navLabelActive]}
+                style={[
+                  styles.navLabel,
+                  isLight && { color: '#475569' },
+                  active && (isLight ? { color: '#047857', fontWeight: '900' } : styles.navLabelActive),
+                ]}
               >
                 {tab.label}
               </Text>

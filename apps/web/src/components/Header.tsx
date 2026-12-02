@@ -13,7 +13,9 @@ import {
   MessageCircle,
   CheckCheck,
   Search,
-  Megaphone
+  Megaphone,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { AppNotificationItem, CadreUser, MessageConversationSummary } from '@kormi/shared-types';
 
@@ -34,6 +36,8 @@ interface HeaderProps {
   unreadMessageCount?: number;
   onOpenChat?: (peerId: string) => void;
   onOpenFullMessenger?: () => void;
+  themeMode?: 'dark' | 'light';
+  onToggleTheme?: () => void;
 }
 
 function getCategoryMeta(cat: AppNotificationItem['category']): { emoji: string; badgeClass: string } {
@@ -74,7 +78,9 @@ export const Header: React.FC<HeaderProps> = ({
   messageConversations = [],
   unreadMessageCount = 0,
   onOpenChat,
-  onOpenFullMessenger
+  onOpenFullMessenger,
+  themeMode = 'dark',
+  onToggleTheme
 }) => {
   const [openMenu, setOpenMenu] = useState<'NONE' | 'NOTIFICATIONS' | 'MESSAGES'>('NONE');
   const [notiFilter, setNotiFilter] = useState<'ALL' | 'UNREAD'>('ALL');
@@ -212,6 +218,16 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           )}
         </button>
+
+        {onToggleTheme && (
+          <button
+            onClick={onToggleTheme}
+            className="w-9 h-9 rounded-full bg-slate-900 border border-slate-700/80 text-amber-400 hover:bg-slate-800 flex items-center justify-center transition-all shrink-0"
+            title={themeMode === 'dark' ? 'লাইট মোড চালু করুন' : 'ডার্ক মোড চালু করুন'}
+          >
+            {themeMode === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+          </button>
+        )}
 
         {onRefresh && (
           <button

@@ -21,6 +21,7 @@ import {
   VoterSurveyEntry,
 } from '../types';
 import { mobileApi, ROLE_LABELS_BN } from '../config/api';
+import { BdAddressPicker } from '../components/BdAddressPicker';
 import { getRealGpsLocation, pickPhotoFromGallery } from '../utils/deviceHardware';
 
 interface PartyServicesHubScreenProps {
@@ -695,21 +696,20 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
             <Text style={styles.title}>📊 ডোর-টু-ডোর জনমত জরিপ ও সুইং ভোটার সার্ভে</Text>
             <Text style={styles.sub}>বাড়ি বাড়ি গিয়ে ভোটারদের মনোভাব ও স্থানীয় সমস্যা কেন্দ্রীয় ওয়ার-রুমে পাঠান</Text>
 
-            <View style={[styles.rowGap, { marginTop: 8 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>ইউনিয়ন / ওয়ার্ড</Text>
-                <TextInput style={styles.input} value={surveyUnion} onChangeText={setSurveyUnion} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>গ্রামের নাম *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={surveyVillage}
-                  onChangeText={setSurveyVillage}
-                  placeholder="ঝাউচর পশ্চিমপাড়া"
-                  placeholderTextColor="#64748b"
-                />
-              </View>
+            <View style={{ marginTop: 8 }}>
+              <BdAddressPicker
+                value={{
+                  division: currentUser.division_name_bn || 'ঢাকা',
+                  district: currentUser.district_name_bn || 'ঢাকা',
+                  upazila: currentUser.upazila_name_bn || 'সাভার',
+                  union: surveyUnion,
+                  village: surveyVillage,
+                }}
+                onChange={(next) => {
+                  setSurveyUnion(next.union);
+                  setSurveyVillage(next.village);
+                }}
+              />
             </View>
 
             <Text style={styles.label}>ভোটারের মনোভাব (Sentiment):</Text>

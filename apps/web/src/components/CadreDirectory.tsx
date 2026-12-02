@@ -25,6 +25,7 @@ import {
 import { CadreUser, GeoUnit, PointActivityEntry, UserRole } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { PaginationBar } from './PaginationBar';
+import { BdAddressSelect } from './BdAddressSelect';
 
 function safeCsvCell(val: string | number | undefined): string {
   const str = String(val ?? '');
@@ -129,7 +130,11 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newRole, setNewRole] = useState<UserRole>('CADRE_VILLAGE');
   const [newDesignation, setNewDesignation] = useState('তৃণমূল মাঠ কর্মী');
   const [newDivision, setNewDivision] = useState('ঢাকা');
-  const [newUnit, setNewUnit] = useState('মিরপুর ওয়ার্ড ইউনিট');
+  const [newDistrict, setNewDistrict] = useState('ঢাকা');
+  const [newUpazila, setNewUpazila] = useState('সাভার');
+  const [newUnion, setNewUnion] = useState('তেঁতুলঝোড়া');
+  const [newVillage, setNewVillage] = useState('ঝাউচর পূর্বপাড়া');
+  const [newUnit, setNewUnit] = useState('তেঁতুলঝোড়া • সাভার • ঢাকা');
   const [newBloodGroup, setNewBloodGroup] = useState('O+');
 
   const pendingCadres = useMemo(
@@ -285,8 +290,12 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         role: newRole,
         designation_bn: newDesignation,
         division_name_bn: newDivision,
+        district_name_bn: newDistrict,
+        upazila_name_bn: newUpazila,
+        union_name_bn: newUnion,
+        village_name_bn: newVillage,
         unit_id: 'unit-custom',
-        unit_name_bn: newUnit,
+        unit_name_bn: [newVillage, newUnion, newUpazila, newDistrict].filter(Boolean).join(' • ') || newUnit,
         blood_group: newBloodGroup,
         is_verified: true,
         is_active: true,
@@ -1057,31 +1066,39 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">বিভাগ:</label>
-                  <select
-                    value={newDivision}
-                    onChange={(e) => setNewDivision(e.target.value)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
-                  >
-                    {divisions.map((d) => (
-                      <option key={d.id} value={d.bn_name}>
-                        {d.bn_name} বিভাগ
-                      </option>
-                    ))}
-                  </select>
+              <div className="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 space-y-2.5">
+                <div className="text-[11px] font-bold text-emerald-400">
+                  📍 সম্পূর্ণ এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)
                 </div>
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">পদবী ও ইউনিট:</label>
-                  <input
-                    type="text"
-                    placeholder="যেমন: সাংগঠনিক সম্পাদক, ওয়ার্ড ৩"
-                    value={newDesignation}
-                    onChange={(e) => setNewDesignation(e.target.value)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
+                <BdAddressSelect
+                  compact
+                  value={{
+                    division: newDivision,
+                    district: newDistrict,
+                    upazila: newUpazila,
+                    union: newUnion,
+                    village: newVillage
+                  }}
+                  onChange={(next) => {
+                    setNewDivision(next.division);
+                    setNewDistrict(next.district);
+                    setNewUpazila(next.upazila);
+                    setNewUnion(next.union);
+                    setNewVillage(next.village);
+                    setNewUnit([next.village, next.union, next.upazila, next.district].filter(Boolean).join(' • '));
+                  }}
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-bold block mb-1">পদবী / দায়িত্ব:</label>
+                <input
+                  type="text"
+                  placeholder="যেমন: সাংগঠনিক সম্পাদক, ওয়ার্ড ৩"
+                  value={newDesignation}
+                  onChange={(e) => setNewDesignation(e.target.value)}
+                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
+                />
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">

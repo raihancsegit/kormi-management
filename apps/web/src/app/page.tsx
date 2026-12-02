@@ -47,6 +47,26 @@ function DashboardInner() {
   const { user, isAuthenticated, isLoading, logout, supabaseConfig } = useAuth();
   const [activeTab, setActiveTab] = useState<WebTabType>('overview');
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const saved = localStorage.getItem('kormi_web_theme_v1');
+    const initial: 'dark' | 'light' = saved === 'light' ? 'light' : 'dark';
+    setThemeMode(initial);
+    document.documentElement.classList.toggle('light-theme', initial === 'light');
+  }, []);
+
+  const handleToggleTheme = () => {
+    setThemeMode((prev) => {
+      const next: 'dark' | 'light' = prev === 'dark' ? 'light' : 'dark';
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('kormi_web_theme_v1', next);
+        document.documentElement.classList.toggle('light-theme', next === 'light');
+      }
+      return next;
+    });
+  };
 
   // Live telemetry state
   const [kpis, setKpis] = useState(dbStore.getKPIs());
@@ -449,6 +469,8 @@ function DashboardInner() {
         unreadMessageCount={unreadMsgCount}
         onOpenChat={handleOpenMiniChat}
         onOpenFullMessenger={() => setActiveTab('teamcomms')}
+        themeMode={themeMode}
+        onToggleTheme={handleToggleTheme}
       />
 
       {/* Main Command Workspace */}

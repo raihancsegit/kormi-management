@@ -36,6 +36,7 @@ interface CommunityHubScreenProps {
   cadres: CadreUser[];
   initialSubTab?: CommunitySubTab;
   largeTextMode?: boolean;
+  isLight?: boolean;
   onOpenChatWith?: (peerId: string) => void;
   onPointsChanged?: () => void;
 }
@@ -45,6 +46,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
   cadres,
   initialSubTab = 'directory',
   largeTextMode = false,
+  isLight = false,
   onOpenChatWith,
   onPointsChanged,
 }) => {
@@ -210,12 +212,12 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
   const approvedCommittee = cadres.filter((c) => (c.approval_status || 'APPROVED') === 'APPROVED');
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isLight && { backgroundColor: '#f1f5f9' }]}>
       {/* Single-Line Horizontal Sub-Tabs */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.tabStrip}
+        style={[styles.tabStrip, isLight && { backgroundColor: '#ffffff', borderBottomColor: '#cbd5e1' }]}
         contentContainerStyle={{ gap: 7, paddingHorizontal: 12 }}
       >
         {(

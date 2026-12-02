@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
 import { areaMatches, mobileApi, ROLE_RANK } from '../config/api';
+import { BdAddressPicker } from '../components/BdAddressPicker';
 
 interface TeamCommsScreenProps {
   currentUser: CadreUser;
@@ -80,7 +81,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [subName, setSubName] = useState('');
   const [subPhone, setSubPhone] = useState('');
-  const [subUnion, setSubUnion] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া ইউনিয়ন');
+  const [subDivision, setSubDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
+  const [subDistrict, setSubDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
+  const [subUpazila, setSubUpazila] = useState(currentUser.upazila_name_bn || 'সাভার');
+  const [subUnion, setSubUnion] = useState(currentUser.union_name_bn || 'তেঁতুলঝোড়া');
   const [subVillage, setSubVillage] = useState('');
 
   // Leader Pending Approvals Modal
@@ -326,9 +330,9 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       full_name: subName.trim(),
       phone: subPhone.trim(),
       role: 'CADRE_VILLAGE',
-      division_name_bn: currentUser.division_name_bn || 'ঢাকা',
-      district_name_bn: currentUser.district_name_bn || 'ঢাকা',
-      upazila_name_bn: currentUser.upazila_name_bn || 'সাভার',
+      division_name_bn: subDivision,
+      district_name_bn: subDistrict,
+      upazila_name_bn: subUpazila,
       union_name_bn: subUnion.trim(),
       village_name_bn: subVillage.trim(),
       requested_leader_id: currentUser.id,
@@ -901,19 +905,21 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               value={subPhone}
               onChangeText={setSubPhone}
             />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="ইউনিয়ন / ওয়ার্ড"
-              placeholderTextColor="#64748b"
-              value={subUnion}
-              onChangeText={setSubUnion}
-            />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="গ্রামের নাম"
-              placeholderTextColor="#64748b"
-              value={subVillage}
-              onChangeText={setSubVillage}
+            <BdAddressPicker
+              value={{
+                division: subDivision,
+                district: subDistrict,
+                upazila: subUpazila,
+                union: subUnion,
+                village: subVillage,
+              }}
+              onChange={(next) => {
+                setSubDivision(next.division);
+                setSubDistrict(next.district);
+                setSubUpazila(next.upazila);
+                setSubUnion(next.union);
+                setSubVillage(next.village);
+              }}
             />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <TouchableOpacity
