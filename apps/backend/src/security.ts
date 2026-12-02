@@ -131,3 +131,44 @@ export function isValidImageUrl(url?: string): boolean {
   if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(url)) return true;
   return false;
 }
+
+// =========================================================================
+// AES-256-GCM AT-REST ENCRYPTION FOR SENSITIVE DISK STORES (DETENTIONS / AUDIT / DOSSIERS)
+// =========================================================================
+const AT_REST_KEY = crypto
+  .createHash('sha256')
+  .update(process.env.KORMI_STORAGE_SECRET || 'KormiShakti-AES256-GCM-AtRest-2026-Key')
+  .digest();
+
+export function encryptJsonAtRest(data: unknown): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', AT_REST_KEY, iv);
+  const plain = Buffer.from(JSON.stringify(data), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return JSON.stringify({
+    __enc: 'AES-256-GCM-v1',
+    iv: iv.toString('base64'),
+    tag: tag.toString('base64'),
+    data: encrypted.toString('base64')
+  });
+}
+
+export function decryptJsonAtRest<T>(rawText: string): T | null {
+  try {
+    const parsed = JSON.parse(rawText);
+    if (parsed && parsed.__enc === 'AES-256-GCM-v1' && parsed.iv && parsed.tag && parsed.data) {
+      const iv = Buffer.from(parsed.iv, 'base64');
+      const tag = Buffer.from(parsed.tag, 'base64');
+      const encrypted = Buffer.from(parsed.data, 'base64');
+      const decipher = crypto.createDecipheriv('aes-256-gcm', AT_REST_KEY, iv);
+      decipher.setAuthTag(tag);
+      const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+      return JSON.parse(decrypted.toString('utf8')) as T;
+    }
+    // Graceful backward compatibility with legacy plaintext JSON files
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}

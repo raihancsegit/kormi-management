@@ -70,5 +70,35 @@
     ],
     "id": "msg-1796214866048-612",
     "created_at": "০৬:৩৪ PM"
+  },
+  {
+    "sender_id": "user-007",
+    "sender_name": "কামরুল ইসলাম বাবু",
+    "sender_role": "গ্রাম সাংগঠনিক সম্পাদক (তেঁতুলঝোড়া)",
+    "sender_avatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150",
+    "receiver_id": "user-005",
+    "is_broadcast": false,
+    "text": "SECRET-DM-1796254153001",
+    "read_count": 1,
+    "read_by_ids": [
+      "user-007"
+    ],
+    "id": "msg-1796254153126-667",
+    "created_at": "০৫:২৯ AM"
+  },
+  {
+    "sender_id": "user-007",
+    "sender_name": "কামরুল ইসলাম বাবু",
+    "sender_role": "গ্রাম সাংগঠনিক সম্পাদক (তেঁতুলঝোড়া)",
+    "sender_avatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150",
+    "receiver_id": "user-005",
+    "is_broadcast": false,
+    "text": "SECRET-DM-1796254252918",
+    "read_count": 1,
+    "read_by_ids": [
+      "user-007"
+    ],
+    "id": "msg-1796254253128-700",
+    "created_at": "০৫:৩০ AM"
   }
 ]

@@ -468,3 +468,71 @@ CREATE TABLE IF NOT EXISTS public.app_notifications (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_notifications_target ON public.app_notifications (target_user_id, created_at DESC);
+
+-- ==============================================================================
+-- 13. UPGRADE v3.0: ZERO-TRUST PRIVACY, REMOTE WIPE, AUDIT LOG & REPEAT-ARREST DETENTION REGISTRY
+-- ==============================================================================
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS hide_phone BOOLEAN DEFAULT false;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS disappearing_msg_hours INTEGER DEFAULT 0;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS session_revoked_at BIGINT DEFAULT 0;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS active_device_id TEXT;
+
+ALTER TABLE public.team_messages ADD COLUMN IF NOT EXISTS expires_at BIGINT;
+
+CREATE TABLE IF NOT EXISTS public.detention_records (
+    id TEXT PRIMARY KEY,
+    cadre_id TEXT,
+    full_name TEXT NOT NULL,
+    designation_bn TEXT NOT NULL,
+    wing TEXT DEFAULT 'AWAMI_LEAGUE',
+    division_name_bn TEXT NOT NULL,
+    district_name_bn TEXT NOT NULL,
+    upazila_name_bn TEXT NOT NULL,
+    union_name_bn TEXT,
+    village_name_bn TEXT,
+    unit_name_bn TEXT NOT NULL,
+    current_status TEXT NOT NULL DEFAULT 'IN_JAIL',
+    arrest_count INTEGER NOT NULL DEFAULT 1,
+    current_jail_bn TEXT,
+    next_hearing_date TEXT,
+    assigned_lawyer_bn TEXT,
+    lawyer_phone TEXT,
+    family_contact_name TEXT,
+    family_contact_phone TEXT,
+    legal_fund_disbursed_bdt INTEGER DEFAULT 0,
+    monthly_family_support_bdt INTEGER DEFAULT 0,
+    reported_by_id TEXT NOT NULL,
+    reported_by_name TEXT NOT NULL,
+    episodes JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_detention_area_status ON public.detention_records (district_name_bn, upazila_name_bn, current_status, arrest_count DESC);
+
+CREATE TABLE IF NOT EXISTS public.security_audit_logs (
+    id TEXT PRIMARY KEY,
+    actor_id TEXT NOT NULL,
+    actor_name TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_id TEXT,
+    target_label_bn TEXT,
+    ip_address TEXT,
+    severity TEXT DEFAULT 'INFO',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON public.security_audit_logs (created_at DESC);
+
+ALTER TABLE public.detention_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.security_audit_logs ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Scoped read detention_records" ON public.detention_records;
+    CREATE POLICY "Scoped read detention_records" ON public.detention_records
+      FOR SELECT USING (auth.role() = 'service_role' OR reported_by_id = auth.uid()::text);
+
+    DROP POLICY IF EXISTS "Admin only security_audit_logs" ON public.security_audit_logs;
+    CREATE POLICY "Admin only security_audit_logs" ON public.security_audit_logs
+      FOR SELECT USING (auth.role() = 'service_role');
+END $$;

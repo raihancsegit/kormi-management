@@ -2,7 +2,7 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { dbStore, paginateArray } from '@kormi/database';
-import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry } from '@kormi/shared-types';
+import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry } from '@kormi/shared-types';
 import {
   SECURITY_HEADERS,
   MAX_BODY_BYTES,
@@ -11,7 +11,9 @@ import {
   getClientIp,
   checkRateLimit,
   sanitizePayload,
-  isValidImageUrl
+  isValidImageUrl,
+  encryptJsonAtRest,
+  decryptJsonAtRest
 } from './security';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
@@ -27,6 +29,9 @@ const E10_PERSIST_FILE = path.join(__dirname, '..', 'kormi-e10-store.json');
 const VOTERS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-voters-store.json');
 const SOS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-sos-store.json');
 const COMMUNITY_PERSIST_FILE = path.join(__dirname, '..', 'kormi-community-store.json');
+const DETENTIONS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-detentions-store.enc.json');
+const AUDIT_PERSIST_FILE = path.join(__dirname, '..', 'kormi-audit-store.enc.json');
+const REVOKED_PERSIST_FILE = path.join(__dirname, '..', 'kormi-revoked-store.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -189,8 +194,42 @@ function maskCadreForViewer(viewer: CadreUser, target: CadreUser): CadreUser {
     : '';
   return {
     ...target,
+    phone: target.hide_phone ? '🔒 গোপন (ইন-অ্যাপ কল)' : target.phone,
     nid_number: maskedNid,
     email: undefined
+  };
+}
+
+function canViewDetentionRecord(viewer: CadreUser, rec: DetentionRecord): boolean {
+  const rank = ROLE_RANK[viewer.role] ?? 0;
+  if (rank >= 7) return true;
+  if (rec.reported_by_id === viewer.id || rec.cadre_id === viewer.id) return true;
+  if (rank === 6) return areaMatches(viewer.division_name_bn, rec.division_name_bn);
+  if (rank === 5) return areaMatches(viewer.district_name_bn, rec.district_name_bn);
+  if (rank === 4) {
+    return (
+      areaMatches(viewer.district_name_bn, rec.district_name_bn) &&
+      areaMatches(viewer.upazila_name_bn, rec.upazila_name_bn)
+    );
+  }
+  if (rank === 3) {
+    return (
+      areaMatches(viewer.district_name_bn, rec.district_name_bn) &&
+      areaMatches(viewer.upazila_name_bn, rec.upazila_name_bn) &&
+      (!rec.union_name_bn || areaMatches(viewer.union_name_bn, rec.union_name_bn))
+    );
+  }
+  return false;
+}
+
+function sanitizeDetentionForViewer(viewer: CadreUser | undefined, rec: DetentionRecord): DetentionRecord {
+  const rank = viewer ? (ROLE_RANK[viewer.role] ?? 0) : 7;
+  if (rank >= 3 || (viewer && rec.reported_by_id === viewer.id)) {
+    return rec;
+  }
+  return {
+    ...rec,
+    family_contact_phone: rec.family_contact_phone ? '🔒 লিগ্যাল সেলে সংরক্ষিত' : undefined
   };
 }
 
@@ -217,7 +256,7 @@ try {
     }
   }
   if (fs.existsSync(DOSSIERS_PERSIST_FILE)) {
-    const savedDos = JSON.parse(fs.readFileSync(DOSSIERS_PERSIST_FILE, 'utf8'));
+    const savedDos = decryptJsonAtRest<AdverseDossier[]>(fs.readFileSync(DOSSIERS_PERSIST_FILE, 'utf8'));
     if (Array.isArray(savedDos) && savedDos.length > 0) {
       const existingDosIds = new Set(dbStore.dossiers.map((d) => d.id));
       savedDos.forEach((d: AdverseDossier) => {
@@ -308,8 +347,36 @@ try {
       if (Array.isArray(savedCom.callLogs)) dbStore.callLogs = savedCom.callLogs;
     }
   }
+  if (fs.existsSync(DETENTIONS_PERSIST_FILE)) {
+    const savedDet = decryptJsonAtRest<DetentionRecord[]>(fs.readFileSync(DETENTIONS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedDet) && savedDet.length > 0) {
+      dbStore.detentionRecords = savedDet;
+    }
+  }
+  if (fs.existsSync(AUDIT_PERSIST_FILE)) {
+    const savedAud = decryptJsonAtRest<SecurityAuditEntry[]>(fs.readFileSync(AUDIT_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedAud)) {
+      dbStore.securityAuditLogs = savedAud;
+    }
+  }
+  if (fs.existsSync(REVOKED_PERSIST_FILE)) {
+    const savedRev = JSON.parse(fs.readFileSync(REVOKED_PERSIST_FILE, 'utf8'));
+    if (savedRev && typeof savedRev === 'object') {
+      dbStore.revokedBeforeByUser = savedRev;
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
+}
+
+function saveDetentionsToDisk() {
+  try { fs.writeFileSync(DETENTIONS_PERSIST_FILE, encryptJsonAtRest(dbStore.detentionRecords), 'utf8'); } catch {}
+}
+function saveAuditLogsToDisk() {
+  try { fs.writeFileSync(AUDIT_PERSIST_FILE, encryptJsonAtRest(dbStore.securityAuditLogs.slice(0, 500)), 'utf8'); } catch {}
+}
+function saveRevokedToDisk() {
+  try { fs.writeFileSync(REVOKED_PERSIST_FILE, JSON.stringify(dbStore.revokedBeforeByUser, null, 2), 'utf8'); } catch {}
 }
 
 function savePostsToDisk() {
@@ -390,7 +457,7 @@ function saveConfigToDisk() {
 
 function saveDossiersToDisk() {
   try {
-    fs.writeFileSync(DOSSIERS_PERSIST_FILE, JSON.stringify(dbStore.dossiers, null, 2), 'utf8');
+    fs.writeFileSync(DOSSIERS_PERSIST_FILE, encryptJsonAtRest(dbStore.dossiers), 'utf8');
   } catch (e) {
     console.warn('[Persist] Could not save dossiers:', e);
   }
@@ -559,6 +626,15 @@ const server = http.createServer(async (req, res) => {
   }
 
   const authToken = verifyAuthToken(req.headers.authorization);
+
+  // Instant Remote Kill-Switch / Session Revocation Guard!
+  if (authToken && dbStore.isTokenRevoked(authToken.sub, authToken.iat)) {
+    return sendJson(res, 401, {
+      success: false,
+      wiped: true,
+      error: '🔴 নিরাপত্তার স্বার্থে আপনার এই ডিভাইসের সেশন রিমোটলি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।'
+    } as any);
+  }
 
   try {
     // 1. Health
@@ -779,7 +855,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 8. Cadre Status Update / Expel / Promote (Admin-Only RBAC Guard)
-    if (pathname.startsWith('/api/cadres/') && (method === 'PATCH' || method === 'PUT')) {
+    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/privacy') && (method === 'PATCH' || method === 'PUT')) {
       if (authToken && (ROLE_RANK[authToken.role] ?? 0) < 4) {
         return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন কর্মীর স্ট্যাটাস পরিবর্তন করতে পারবেন।' });
       }
@@ -917,10 +993,29 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { success: true, data: result });
     }
 
-    // 12. Adverse Dossiers (Paginated)
+    // 12. Adverse Dossiers (Paginated + Strict Role/Area Isolation!)
     if (pathname === '/api/dossiers' && method === 'GET') {
       const status = urlObj.searchParams.get('status') || undefined;
-      const dossiers = dbStore.getDossiers(status);
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      let dossiers = dbStore.getDossiers(status);
+      if (requesterId) {
+        const viewer = dbStore.getUserById(requesterId);
+        if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+          const rank = ROLE_RANK[viewer.role] ?? 0;
+          dossiers = dossiers.filter((d) => {
+            if (d.reporter_id === viewer.id) return true;
+            if (rank === 6) return areaMatches(viewer.division_name_bn, d.division_name_bn);
+            if (rank === 5) return areaMatches(viewer.district_name_bn, d.district_name_bn);
+            if (rank === 4) {
+              return (
+                areaMatches(viewer.district_name_bn, d.district_name_bn) &&
+                areaMatches(viewer.upazila_name_bn, d.upazila_name_bn)
+              );
+            }
+            return false;
+          });
+        }
+      }
       return sendList(res, dossiers, urlObj);
     }
 
@@ -1374,7 +1469,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/messages' && method === 'GET') {
-      return sendList(res, dbStore.getTeamMessages(), urlObj);
+      const now = Date.now();
+      // Auto-prune expired disappearing messages!
+      const beforeLen = dbStore.teamMessages.length;
+      dbStore.teamMessages = dbStore.teamMessages.filter((m) => !m.expires_at || m.expires_at > now);
+      if (dbStore.teamMessages.length !== beforeLen) saveMessagesToDisk();
+
+      const requesterId = urlObj.searchParams.get('userId') || authToken?.sub || undefined;
+      let msgs = dbStore.getTeamMessages();
+      if (requesterId) {
+        const viewer = dbStore.getUserById(requesterId);
+        // Never leak other people's private 1-to-1 DMs!
+        if (!viewer || viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+          msgs = msgs.filter(
+            (m) =>
+              m.is_broadcast ||
+              m.receiver_id === 'GROUP_ALL' ||
+              m.sender_id === requesterId ||
+              m.receiver_id === requesterId
+          );
+        }
+      }
+      return sendList(res, msgs, urlObj);
     }
 
     if (pathname === '/api/messages' && method === 'POST') {
@@ -1408,6 +1524,9 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+      const disappearHrs = Number(body.disappearing_hours ?? senderUser?.disappearing_msg_hours ?? 0);
+      const expiresAt = disappearHrs > 0 ? Date.now() + disappearHrs * 3600 * 1000 : undefined;
+
       const created = dbStore.addTeamMessage({
         sender_id: senderId,
         sender_name: senderUser?.full_name || body.sender_name || 'নেতাকর্মী',
@@ -1420,7 +1539,8 @@ const server = http.createServer(async (req, res) => {
         image_data_url: body.image_data_url,
         audio_data_url: body.audio_data_url,
         audio_duration_sec: body.audio_duration_sec,
-        read_count: body.read_count || 1
+        read_count: body.read_count || 1,
+        expires_at: expiresAt
       });
       saveMessagesToDisk();
 
@@ -1450,11 +1570,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { success: true, data: created });
     }
 
-    // 20. Voice & Conference Call Logs
+    // 20. Voice & Conference Call Logs (Strictly Scoped to Caller/Callee!)
     if (pathname === '/api/calls' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('userId') || authToken?.sub || undefined;
+      let logs = dbStore.getCallLogs();
+      if (requesterId) {
+        const viewer = dbStore.getUserById(requesterId);
+        if (!viewer || viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+          logs = logs.filter(
+            (l) => l.caller_id === requesterId || (Array.isArray(l.target_ids) && l.target_ids.includes(requesterId))
+          );
+        }
+      }
       return sendJson(res, 200, {
         success: true,
-        data: dbStore.getCallLogs()
+        data: logs
       });
     }
 
@@ -2344,6 +2474,408 @@ const server = http.createServer(async (req, res) => {
       saveNotificationsToDisk();
       sendExpoPush(body.target_user_id, title, msg);
       return sendJson(res, 201, { success: true, data: noti });
+    }
+
+    // =========================================================================
+    // 37. ZERO-TRUST PRIVACY SETTINGS, REMOTE KILL-SWITCH WIPE, DURESS PIN & AUDIT LOGS
+    // =========================================================================
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/privacy') && (method === 'PUT' || method === 'POST' || method === 'PATCH')) {
+      const id = pathname.split('/')[3];
+      const user = dbStore.getUserById(id);
+      if (!user) return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      if (authToken && authToken.sub !== id && (ROLE_RANK[authToken.role] ?? 0) < 4) {
+        return sendJson(res, 403, { success: false, error: 'অন্যের প্রাইভেসি সেটিংস পরিবর্তনের অনুমতি নেই।' });
+      }
+      const body = await parseJsonBody(req);
+      if (typeof body.hide_phone === 'boolean') user.hide_phone = body.hide_phone;
+      if (body.disappearing_msg_hours === 0 || body.disappearing_msg_hours === 24 || body.disappearing_msg_hours === 168) {
+        user.disappearing_msg_hours = body.disappearing_msg_hours;
+      }
+      saveCadresToDisk();
+      dbStore.addAuditLog({
+        actor_id: authToken?.sub || id,
+        actor_name: user.full_name,
+        actor_role: user.role,
+        action: 'PRIVACY_UPDATED',
+        target_id: id,
+        target_label_bn: `ফোন গোপন: ${user.hide_phone ? 'চালু' : 'বন্ধ'} • অটো-ডিলিট: ${user.disappearing_msg_hours || 0} ঘণ্টা`,
+        ip_address: ip,
+        severity: 'INFO'
+      });
+      saveAuditLogsToDisk();
+      return sendJson(res, 200, { success: true, data: user });
+    }
+
+    if (pathname === '/api/security/session-status' && method === 'GET') {
+      // Note: Revoked tokens were already caught above and returned 401 { wiped: true }!
+      if (!authToken) {
+        return sendJson(res, 200, { success: true, data: { active: true, wiped: false, authenticated: false } });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: { active: true, wiped: false, authenticated: true, user_id: authToken.sub }
+      });
+    }
+
+    if (pathname === '/api/security/revoke-device' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const targetId = body.target_user_id;
+      const actorId = authToken?.sub || body.actor_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      const target = targetId ? dbStore.getUserById(targetId) : undefined;
+      if (!target) return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      if (actor && actor.id !== target.id && (ROLE_RANK[actor.role] ?? 0) < 4) {
+        return sendJson(res, 403, { success: false, error: 'রিমোট ডিভাইস ওয়াইপ করার অনুমতি শুধুমাত্র উপজেলা/জেলা/কেন্দ্রীয় অ্যাডমিনের।' });
+      }
+      const revokedAt = dbStore.revokeUserSessions(target.id);
+      saveRevokedToDisk();
+      saveCadresToDisk();
+      dbStore.addAuditLog({
+        actor_id: actor?.id || actorId,
+        actor_name: actor?.full_name || 'অ্যাডমিন',
+        actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+        action: 'REMOTE_DEVICE_WIPE',
+        target_id: target.id,
+        target_label_bn: `${target.full_name} (${target.unit_name_bn || ''}) — কারণ: ${body.reason_bn || 'জরুরি নিরাপত্তা লক/ফোন জব্দ'}`,
+        ip_address: ip,
+        severity: 'CRITICAL'
+      });
+      saveAuditLogsToDisk();
+      dbStore.addNotification({
+        target_user_id: 'user-001',
+        title_bn: `🔴 রিমোট ডিভাইস ওয়াইপ সক্রিয় — ${target.full_name}`,
+        body_bn: `${actor?.full_name || 'অ্যাডমিন'} রিমোটলি এই কর্মীর সকল ডিভাইস সেশন বাতিল করেছেন। কারণ: ${body.reason_bn || 'জরুরি নিরাপত্তা'}`,
+        category: 'EMERGENCY',
+        sender_id: actor?.id,
+        sender_name: actor?.full_name || 'অ্যাডমিন',
+        link_tab: 'security_audit'
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: `${target.full_name}-এর সকল ডিভাইস সেশন রিমোটলি বাতিল ও ওয়াইপ কমান্ড জারি হয়েছে!`,
+        data: { target_user_id: target.id, revoked_at: revokedAt }
+      });
+    }
+
+    if (pathname === '/api/security/duress-alert' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id || 'user-007';
+      const user = dbStore.getUserById(userId);
+      // Immediately revoke the compromised phone's token too!
+      if (user) {
+        dbStore.revokeUserSessions(user.id);
+        saveRevokedToDisk();
+        saveCadresToDisk();
+      }
+      const lat = Number(body.latitude) || 23.8103;
+      const lng = Number(body.longitude) || 90.4125;
+      const sos = dbStore.addSosAlert({
+        cadre_id: userId,
+        cadre_name: user?.full_name || body.user_name || 'মাঠ কর্মী',
+        cadre_phone: user?.phone || '',
+        unit_name_bn: user?.unit_name_bn || 'মাঠ ইউনিট',
+        district_name_bn: user?.district_name_bn,
+        upazila_name_bn: user?.upazila_name_bn,
+        union_name_bn: user?.union_name_bn,
+        message_bn: '⚠️ ডিকয়/ডুরেস পিন ব্যবহার করা হয়েছে — ফোন জব্দ বা জোরপূর্বক আনলকের আশঙ্কা! লোকাল ডেটা ওয়াইপ করা হয়েছে।',
+        latitude: lat,
+        longitude: lng
+      });
+      saveSosToDisk();
+      dbStore.addAuditLog({
+        actor_id: userId,
+        actor_name: user?.full_name || body.user_name || 'মাঠ কর্মী',
+        actor_role: user?.role || 'CADRE_VILLAGE',
+        action: 'DURESS_PIN_TRIGGERED',
+        target_id: userId,
+        target_label_bn: `জরুরি ডিকয় পিন অ্যালার্ট • GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+        ip_address: ip,
+        severity: 'CRITICAL'
+      });
+      saveAuditLogsToDisk();
+      const targets = Array.from(new Set([user?.supervisor_id, 'user-001'].filter(Boolean))) as string[];
+      for (const tid of targets) {
+        dbStore.addNotification({
+          target_user_id: tid,
+          title_bn: `🚨 গোপন ডুরেস পিন অ্যালার্ট — ${user?.full_name || 'কর্মী'}`,
+          body_bn: `ফোন জব্দ বা চাপে ডিকয় পিন দেওয়া হয়েছে! সেশন ওয়াইপ করা হয়েছে • GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+          category: 'EMERGENCY',
+          sender_id: userId,
+          sender_name: user?.full_name || 'কর্মী',
+          link_tab: 'security_audit',
+          link_id: sos.id
+        });
+        sendExpoPush(tid, `🚨 ডুরেস পিন SOS: ${user?.full_name || 'কর্মী'}`, 'ফোন জব্দ/বিপদের আশঙ্কা — অবিলম্বে খোঁজ নিন!');
+      }
+      saveNotificationsToDisk();
+      return sendJson(res, 200, { success: true, data: { wiped: true, sos_id: sos.id } });
+    }
+
+    if (pathname === '/api/security/audit-logs' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      if (requesterId) {
+        const viewer = dbStore.getUserById(requesterId);
+        if (viewer && (ROLE_RANK[viewer.role] ?? 0) < 5) {
+          return sendJson(res, 403, {
+            success: false,
+            error: '🔒 সিকিউরিটি অডিট লগ দেখার অনুমতি শুধুমাত্র জেলা, বিভাগীয় ও কেন্দ্রীয় অ্যাডমিনের।'
+          });
+        }
+      }
+      return sendList(res, dbStore.getAuditLogs(), urlObj);
+    }
+
+    // =========================================================================
+    // 38. DETENTION, JAIL, REMAND & REPEAT-ARREST REGISTRY (STRICT ROLE SCOPING!)
+    // =========================================================================
+    if (pathname === '/api/detentions' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
+      let list = dbStore.getDetentionRecords();
+
+      if (viewer) {
+        list = list
+          .filter((rec) => canViewDetentionRecord(viewer, rec))
+          .map((rec) => sanitizeDetentionForViewer(viewer, rec));
+      }
+
+      const status = urlObj.searchParams.get('status') || undefined;
+      const repeatOnly = urlObj.searchParams.get('repeatOnly') === 'true';
+      const upcomingHearing = urlObj.searchParams.get('upcomingHearing') === 'true';
+      const district = urlObj.searchParams.get('district') || undefined;
+      const upazila = urlObj.searchParams.get('upazila') || undefined;
+      const query = (urlObj.searchParams.get('query') || '').trim().toLowerCase();
+
+      // Compute summary KPIs on the viewer's authorized scope BEFORE sub-filtering
+      const todayMs = Date.now();
+      const sevenDaysMs = todayMs + 7 * 86400 * 1000;
+      const summary = {
+        total_records: list.length,
+        currently_in_jail: list.filter((r) => r.current_status === 'IN_JAIL' || r.current_status === 'RE_ARRESTED_AT_GATE' || r.current_status === 'IN_CUSTODY_THANA').length,
+        on_remand: list.filter((r) => r.current_status === 'ON_REMAND').length,
+        repeat_detainees: list.filter((r) => (r.arrest_count || 1) >= 2).length,
+        re_arrested_at_gate: list.filter((r) => r.current_status === 'RE_ARRESTED_AT_GATE').length,
+        released_on_bail: list.filter((r) => r.current_status === 'BAIL_GRANTED_RELEASED').length,
+        upcoming_hearings_7d: list.filter((r) => {
+          if (!r.next_hearing_date) return false;
+          const t = Date.parse(r.next_hearing_date);
+          return !Number.isNaN(t) && t >= todayMs - 86400 * 1000 && t <= sevenDaysMs;
+        }).length,
+        total_legal_fund_bdt: list.reduce((sum, r) => sum + (Number(r.legal_fund_disbursed_bdt) || 0), 0)
+      };
+
+      if (status && status !== 'ALL') {
+        list = list.filter((r) => r.current_status === status);
+      }
+      if (repeatOnly) {
+        list = list.filter((r) => (r.arrest_count || 1) >= 2);
+      }
+      if (upcomingHearing) {
+        list = list.filter((r) => {
+          if (!r.next_hearing_date) return false;
+          const t = Date.parse(r.next_hearing_date);
+          return !Number.isNaN(t) && t >= todayMs - 86400 * 1000 && t <= sevenDaysMs;
+        });
+      }
+      if (district && district !== 'ALL') {
+        list = list.filter((r) => areaMatches(r.district_name_bn, district));
+      }
+      if (upazila && upazila !== 'ALL') {
+        list = list.filter((r) => areaMatches(r.upazila_name_bn, upazila));
+      }
+      if (query) {
+        list = list.filter(
+          (r) =>
+            r.full_name.toLowerCase().includes(query) ||
+            r.unit_name_bn.toLowerCase().includes(query) ||
+            (r.current_jail_bn || '').toLowerCase().includes(query) ||
+            r.episodes.some((ep) => ep.case_fir_no.toLowerCase().includes(query) || ep.thana_or_agency_bn.toLowerCase().includes(query))
+        );
+      }
+
+      return sendList(res, list, urlObj, { summary });
+    }
+
+    if (pathname === '/api/detentions' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.full_name || !body.district_name_bn || !body.thana_or_agency_bn) {
+        return sendJson(res, 400, { success: false, error: 'ভুক্তভোগী কর্মীর নাম, জেলা এবং থানা/সংস্থার নাম আবশ্যক।' });
+      }
+      const reporterId = authToken?.sub || body.reported_by_id || 'user-007';
+      const reporter = dbStore.getUserById(reporterId);
+      const unitComposed = [body.union_name_bn, body.upazila_name_bn, body.district_name_bn].filter(Boolean).join(' • ');
+      const created = dbStore.createDetentionRecord({
+        cadre_id: body.cadre_id,
+        full_name: String(body.full_name).trim(),
+        designation_bn: body.designation_bn || 'দলীয় কর্মী',
+        wing: body.wing || 'AWAMI_LEAGUE',
+        division_name_bn: body.division_name_bn || 'ঢাকা',
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn || '',
+        union_name_bn: body.union_name_bn || '',
+        village_name_bn: body.village_name_bn || '',
+        unit_name_bn: body.unit_name_bn || unitComposed || body.district_name_bn,
+        current_status: body.current_status || 'IN_JAIL',
+        current_jail_bn: body.jail_name_bn || body.current_jail_bn || '',
+        next_hearing_date: body.next_hearing_date || undefined,
+        assigned_lawyer_bn: body.assigned_lawyer_bn || '',
+        lawyer_phone: body.lawyer_phone || '',
+        family_contact_name: body.family_contact_name || '',
+        family_contact_phone: body.family_contact_phone || '',
+        legal_fund_disbursed_bdt: Number(body.legal_fund_disbursed_bdt) || 0,
+        monthly_family_support_bdt: Number(body.monthly_family_support_bdt) || 0,
+        reported_by_id: reporterId,
+        reported_by_name: reporter?.full_name || body.reported_by_name || 'মাঠ কর্মী',
+        episodes: [
+          {
+            episode_no: 1,
+            arrested_at: body.arrested_at || new Date().toISOString().split('T')[0],
+            arrest_location_bn: body.arrest_location_bn || unitComposed || body.district_name_bn,
+            thana_or_agency_bn: body.thana_or_agency_bn,
+            case_fir_no: body.case_fir_no || 'মামলা নং অপেক্ষমাণ',
+            sections_bn: body.sections_bn || '',
+            jail_name_bn: body.jail_name_bn || '',
+            court_name_bn: body.court_name_bn || '',
+            next_hearing_date: body.next_hearing_date || undefined,
+            bail_status: body.bail_status || 'LOWER_COURT_PENDING',
+            remand_days: body.remand_days ? Number(body.remand_days) : undefined,
+            was_jailgate_rearrest: Boolean(body.was_jailgate_rearrest),
+            medical_note_bn: body.medical_note_bn || '',
+            notes_bn: body.notes_bn || ''
+          }
+        ]
+      });
+      saveDetentionsToDisk();
+      dbStore.addAuditLog({
+        actor_id: reporterId,
+        actor_name: created.reported_by_name,
+        actor_role: reporter?.role || 'CADRE_VILLAGE',
+        action: 'DETENTION_CREATED',
+        target_id: created.id,
+        target_label_bn: `${created.full_name} (${created.unit_name_bn}) — ${created.current_status}`,
+        ip_address: ip,
+        severity: created.current_status === 'ON_REMAND' ? 'CRITICAL' : 'WARNING'
+      });
+      saveAuditLogsToDisk();
+      const alertTargets = Array.from(new Set([reporter?.supervisor_id, 'user-001'].filter(Boolean))) as string[];
+      for (const tid of alertTargets) {
+        dbStore.addNotification({
+          target_user_id: tid,
+          title_bn: `🏛️ নতুন গ্রেপ্তার/কারাবন্দি রিপোর্ট — ${created.full_name}`,
+          body_bn: `${created.unit_name_bn} • ${body.thana_or_agency_bn} • মামলা: ${body.case_fir_no || 'অপেক্ষমাণ'}`,
+          category: 'WELFARE',
+          sender_id: reporterId,
+          sender_name: created.reported_by_name,
+          link_tab: 'detention',
+          link_id: created.id
+        });
+        sendExpoPush(tid, `🏛️ গ্রেপ্তার রিপোর্ট: ${created.full_name}`, `${created.unit_name_bn} • ${body.thana_or_agency_bn}`);
+      }
+      saveNotificationsToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: 'কারাবন্দি/গ্রেপ্তার তথ্য নিরাপদে কেন্দ্রীয় লিগ্যাল সেলে নথিভুক্ত হয়েছে।',
+        data: created
+      });
+    }
+
+    // 38B. 1-Click "+ পুনঃগ্রেপ্তার যোগ করুন" (Add Repeat-Arrest Episode #2, #3, #4...)
+    if (pathname.startsWith('/api/detentions/') && pathname.endsWith('/episode') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      if (!body.thana_or_agency_bn) {
+        return sendJson(res, 400, { success: false, error: 'থানা বা সংস্থার নাম আবশ্যক।' });
+      }
+      const actorId = authToken?.sub || body.actor_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      const nextStatus = body.current_status || (body.was_jailgate_rearrest ? 'RE_ARRESTED_AT_GATE' : 'IN_JAIL');
+      const updated = dbStore.addDetentionEpisode(
+        id,
+        {
+          arrested_at: body.arrested_at || new Date().toISOString().split('T')[0],
+          arrest_location_bn: body.arrest_location_bn || 'অজ্ঞাত স্থান',
+          thana_or_agency_bn: body.thana_or_agency_bn,
+          case_fir_no: body.case_fir_no || 'নতুন মামলা / শ্যোন অ্যারেস্ট',
+          sections_bn: body.sections_bn || '',
+          jail_name_bn: body.jail_name_bn || '',
+          court_name_bn: body.court_name_bn || '',
+          next_hearing_date: body.next_hearing_date || undefined,
+          bail_status: body.bail_status || 'LOWER_COURT_PENDING',
+          remand_days: body.remand_days ? Number(body.remand_days) : undefined,
+          was_jailgate_rearrest: Boolean(body.was_jailgate_rearrest),
+          medical_note_bn: body.medical_note_bn || '',
+          notes_bn: body.notes_bn || ''
+        },
+        nextStatus
+      );
+      if (!updated) return sendJson(res, 404, { success: false, error: 'কারাবন্দি রেকর্ড পাওয়া যায়নি।' });
+      saveDetentionsToDisk();
+      dbStore.addAuditLog({
+        actor_id: actorId,
+        actor_name: actor?.full_name || 'নেতা/অ্যাডমিন',
+        actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+        action: 'DETENTION_REARREST_ADDED',
+        target_id: updated.id,
+        target_label_bn: `🔴 ${updated.full_name} — ${updated.arrest_count}ম বার পুনঃগ্রেপ্তার (${body.thana_or_agency_bn})`,
+        ip_address: ip,
+        severity: 'CRITICAL'
+      });
+      saveAuditLogsToDisk();
+      dbStore.addNotification({
+        target_user_id: 'user-001',
+        title_bn: `🚨 পুনঃগ্রেপ্তার (${updated.arrest_count} বার!) — ${updated.full_name}`,
+        body_bn: `${updated.unit_name_bn} • ${body.thana_or_agency_bn} • ${body.was_jailgate_rearrest ? 'জেলগেট থেকে পুনঃগ্রেপ্তার!' : body.case_fir_no || ''}`,
+        category: 'EMERGENCY',
+        sender_id: actorId,
+        sender_name: actor?.full_name || 'লিগ্যাল সেল',
+        link_tab: 'detention',
+        link_id: updated.id
+      });
+      saveNotificationsToDisk();
+      sendExpoPush('user-001', `🚨 ${updated.arrest_count}ম বার পুনঃগ্রেপ্তার: ${updated.full_name}`, body.thana_or_agency_bn);
+      return sendJson(res, 200, {
+        success: true,
+        message: `${updated.full_name}-এর ${updated.arrest_count}ম বারের গ্রেপ্তার টাইমলাইনে যুক্ত হয়েছে!`,
+        data: updated
+      });
+    }
+
+    // 38C. Update Bail Status, Court Date, Jail, Lawyer & Legal Fund
+    if (pathname.startsWith('/api/detentions/') && !pathname.endsWith('/episode') && (method === 'PATCH' || method === 'PUT')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const actorId = authToken?.sub || body.actor_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      const existing = dbStore.detentionRecords.find((r) => r.id === id);
+      if (!existing) return sendJson(res, 404, { success: false, error: 'রেকর্ড পাওয়া যায়নি।' });
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 3 && existing.reported_by_id !== actor.id) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র ইউনিয়ন/উর্ধ্বতন নেতা বা লিগ্যাল সেল এই তথ্য আপডেট করতে পারবেন।' });
+      }
+      const updated = dbStore.updateDetentionRecord(id, {
+        current_status: body.current_status,
+        current_jail_bn: body.current_jail_bn,
+        next_hearing_date: body.next_hearing_date,
+        assigned_lawyer_bn: body.assigned_lawyer_bn,
+        lawyer_phone: body.lawyer_phone,
+        legal_fund_disbursed_bdt: body.legal_fund_disbursed_bdt !== undefined ? Number(body.legal_fund_disbursed_bdt) : undefined,
+        monthly_family_support_bdt: body.monthly_family_support_bdt !== undefined ? Number(body.monthly_family_support_bdt) : undefined,
+        latest_released_at: body.latest_released_at,
+        latest_bail_status: body.latest_bail_status
+      });
+      saveDetentionsToDisk();
+      dbStore.addAuditLog({
+        actor_id: actorId,
+        actor_name: actor?.full_name || 'নেতা/অ্যাডমিন',
+        actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+        action: 'DETENTION_UPDATED',
+        target_id: id,
+        target_label_bn: `${existing.full_name} — স্ট্যাটাস: ${updated?.current_status || ''}`,
+        ip_address: ip,
+        severity: 'INFO'
+      });
+      saveAuditLogsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
     }
 
     // Fallthrough 404

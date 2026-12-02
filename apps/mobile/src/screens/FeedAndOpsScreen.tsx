@@ -34,7 +34,7 @@ interface FeedAndOpsScreenProps {
   initialSubTab?: HomeSubTab;
   isLight?: boolean;
   onQuickNavigate?: (
-    tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'ptt' | 'profile',
+    tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'detention' | 'ptt' | 'profile',
     subTab?:
       | 'fund'
       | 'blood'
@@ -547,6 +547,15 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {[
+                {
+                  icon: '🏛️',
+                  title: 'কারাবন্দি ও পুনঃগ্রেপ্তার',
+                  desc: 'জেলে বন্দি, রিমান্ড ও বারবার গ্রেপ্তারের তালিকা',
+                  pts: 'জরুরি',
+                  bg: '#4c0519',
+                  border: '#f43f5e88',
+                  onPress: () => onQuickNavigate && onQuickNavigate('detention'),
+                },
                 {
                   icon: '🎯',
                   title: 'আজকের দলীয় মিশন',

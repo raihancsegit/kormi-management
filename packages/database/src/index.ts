@@ -39,7 +39,11 @@ import {
   CitizenServiceGuideItem,
   EmergencySOSAlert,
   E10TallySubmission,
-  VoterRecord
+  VoterRecord,
+  DetentionRecord,
+  DetentionEpisode,
+  DetentionStatus,
+  SecurityAuditEntry
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -171,6 +175,135 @@ export class KormiDatabaseStore {
     }
   ];
   public sosAlerts: EmergencySOSAlert[] = [];
+  public securityAuditLogs: SecurityAuditEntry[] = [];
+  public revokedBeforeByUser: Record<string, number> = {};
+  public detentionRecords: DetentionRecord[] = [
+    {
+      id: 'det-001',
+      cadre_id: 'user-005',
+      full_name: 'মো. আনোয়ার হোসেন রনি',
+      designation_bn: 'ইউনিয়ন যুবলীগ সাধারণ সম্পাদক',
+      wing: 'JUBO_LEAGUE',
+      division_name_bn: 'ঢাকা',
+      district_name_bn: 'ঢাকা',
+      upazila_name_bn: 'সাভার',
+      union_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন',
+      village_name_bn: 'হেমায়েতপুর পূর্বপাড়া',
+      unit_name_bn: 'তেঁতুলঝোড়া ইউনিয়ন • সাভার, ঢাকা',
+      current_status: 'RE_ARRESTED_AT_GATE',
+      arrest_count: 3,
+      current_jail_bn: 'ঢাকা কেন্দ্রীয় কারাগার (কেরানীগঞ্জ)',
+      next_hearing_date: '2026-12-08',
+      assigned_lawyer_bn: 'অ্যাডভোকেট সৈয়দ নাজমুল হক',
+      lawyer_phone: '01819223344',
+      family_contact_name: 'সালমা আক্তার (স্ত্রী)',
+      family_contact_phone: '01715889911',
+      legal_fund_disbursed_bdt: 45000,
+      monthly_family_support_bdt: 12000,
+      reported_by_id: 'user-004',
+      reported_by_name: 'মাহমুদুল হক শাকিল',
+      episodes: [
+        {
+          episode_no: 1,
+          arrested_at: '2026-08-14',
+          released_at: '2026-09-20',
+          arrest_location_bn: 'হেমায়েতপুর বাসস্ট্যান্ড, সাভার',
+          thana_or_agency_bn: 'সাভার মডেল থানা',
+          case_fir_no: 'জিআর-৪১২/২০২৬',
+          sections_bn: 'বিশেষ ক্ষমতা আইন ১৫(৩)',
+          jail_name_bn: 'ঢাকা কেন্দ্রীয় কারাগার (কেরানীগঞ্জ)',
+          court_name_bn: 'ঢাকা চিফ জুডিশিয়াল ম্যাজিস্ট্রেট আদালত',
+          bail_status: 'BAIL_GRANTED',
+          remand_days: 3,
+          notes_bn: 'প্রথমবার ৩ দিনের রিমান্ড শেষে ৩৭ দিন পর জামিনে মুক্তি পান।'
+        },
+        {
+          episode_no: 2,
+          arrested_at: '2026-10-05',
+          released_at: '2026-11-12',
+          arrest_location_bn: 'তেঁতুলঝোড়া নিজ বাসা',
+          thana_or_agency_bn: 'ঢাকা জেলা ডিবি (উত্তর)',
+          case_fir_no: 'আশুলিয়া থানা মামলা নং-১৮/১০/২৬',
+          sections_bn: 'বিস্ফোরক দ্রব্য আইন ৩/৪',
+          jail_name_bn: 'কাশিমপুর হাই সিকিউরিটি কারাগার',
+          court_name_bn: 'ঢাকা জেলা ও দায়রা জজ আদালত',
+          bail_status: 'BAIL_GRANTED',
+          remand_days: 2,
+          notes_bn: 'জামিনে আসার ১৫ দিনের মাথায় নতুন মামলায় পুনরায় গ্রেপ্তার।'
+        },
+        {
+          episode_no: 3,
+          arrested_at: '2026-11-12',
+          arrest_location_bn: 'কাশিমপুর জেলগেট (মুক্তির সাথে সাথে)',
+          thana_or_agency_bn: 'ধামরাই থানা / ডিবি যৌথ টিম',
+          case_fir_no: 'ধামরাই থানা এফআইআর-২৯/১১/২৬',
+          sections_bn: 'দণ্ডবিধি ১৪৩/৩০৭/৩২৬',
+          jail_name_bn: 'ঢাকা কেন্দ্রীয় কারাগার (কেরানীগঞ্জ)',
+          court_name_bn: 'হাইকোর্ট বিভাগ (জামিন আবেদন বিচারাধীন)',
+          next_hearing_date: '2026-12-08',
+          bail_status: 'HIGH_COURT_PENDING',
+          remand_days: 2,
+          was_jailgate_rearrest: true,
+          medical_note_bn: 'পায়ে পুরনো আঘাতের চিকিৎসা প্রয়োজন',
+          notes_bn: 'জেলগেট থেকে শ্যোন অ্যারেস্ট দেখিয়ে ৩য় বার কারাগারে প্রেরণ।'
+        }
+      ],
+      created_at: '২০২৬-০৮-১৪',
+      updated_at: '২০২৬-১২-০১'
+    },
+    {
+      id: 'det-002',
+      full_name: 'জাহিদুল ইসলাম তুষার',
+      designation_bn: 'উপজেলা ছাত্রলীগ সাংগঠনিক সম্পাদক',
+      wing: 'CHHATRA_LEAGUE',
+      division_name_bn: 'রাজশাহী',
+      district_name_bn: 'বগুড়া',
+      upazila_name_bn: 'শিবগঞ্জ',
+      union_name_bn: 'দেউলি ইউনিয়ন',
+      unit_name_bn: 'দেউলি ইউনিয়ন • শিবগঞ্জ, বগুড়া',
+      current_status: 'ON_REMAND',
+      arrest_count: 2,
+      current_jail_bn: 'শিবগঞ্জ থানা হেফাজত (২ দিনের রিমান্ড)',
+      next_hearing_date: '2026-12-05',
+      assigned_lawyer_bn: 'অ্যাডভোকেট মিজানুর রহমান (বগুড়া বার)',
+      lawyer_phone: '01712998877',
+      family_contact_name: 'আব্দুল করিম (পিতা)',
+      family_contact_phone: '01812445566',
+      legal_fund_disbursed_bdt: 25000,
+      monthly_family_support_bdt: 8000,
+      reported_by_id: 'user-003',
+      reported_by_name: 'তানভীর হাসান সৈকত',
+      episodes: [
+        {
+          episode_no: 1,
+          arrested_at: '2026-09-10',
+          released_at: '2026-10-18',
+          arrest_location_bn: 'শিবগঞ্জ বাজার মোড়',
+          thana_or_agency_bn: 'শিবগঞ্জ থানা',
+          case_fir_no: 'শিবগঞ্জ জিআর-১৯২/২৬',
+          jail_name_bn: 'বগুড়া জেলা কারাগার',
+          court_name_bn: 'বগুড়া সিনিয়র জুডিশিয়াল ম্যাজিস্ট্রেট আদালত',
+          bail_status: 'BAIL_GRANTED'
+        },
+        {
+          episode_no: 2,
+          arrested_at: '2026-12-01',
+          arrest_location_bn: 'বগুড়া আদালত চত্বর (হাজিরা দিতে এসে)',
+          thana_or_agency_bn: 'বগুড়া ডিবি পুলিশ',
+          case_fir_no: 'বগুড়া সদর মামলা নং-০৪/১২/২৬',
+          sections_bn: 'দণ্ডবিধি ১৪৭/১৪৮/৩২৩',
+          jail_name_bn: 'শিবগঞ্জ থানা হেফাজত (রিমান্ড)',
+          court_name_bn: 'বগুড়া চিফ জুডিশিয়াল ম্যাজিস্ট্রেট আদালত',
+          next_hearing_date: '2026-12-05',
+          bail_status: 'LOWER_COURT_PENDING',
+          remand_days: 2,
+          notes_bn: 'আগের মামলায় হাজিরা দিতে এসে নতুন মামলায় ২য় বার গ্রেপ্তার ও ২ দিনের রিমান্ডে!'
+        }
+      ],
+      created_at: '২০২৬-০৯-১০',
+      updated_at: '২০২৬-১২-০২'
+    }
+  ];
   public pushTokens: Record<string, string> = {};
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
@@ -1444,6 +1577,133 @@ export class KormiDatabaseStore {
     };
     this.sosAlerts.unshift(item);
     return item;
+  }
+
+  // =========================================================================
+  // ZERO-TRUST SECURITY AUDIT LOGS & REMOTE SESSION REVOCATION
+  // =========================================================================
+  public addAuditLog(data: Omit<SecurityAuditEntry, 'id' | 'created_at'>): SecurityAuditEntry {
+    const nowStr = new Date().toLocaleString('bn-BD', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const entry: SecurityAuditEntry = {
+      ...data,
+      id: `aud-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      created_at: nowStr
+    };
+    this.securityAuditLogs.unshift(entry);
+    if (this.securityAuditLogs.length > 500) this.securityAuditLogs.length = 500;
+    return entry;
+  }
+
+  public getAuditLogs(): SecurityAuditEntry[] {
+    return this.securityAuditLogs;
+  }
+
+  public revokeUserSessions(userId: string): number {
+    const nowSec = Math.floor(Date.now() / 1000);
+    this.revokedBeforeByUser[userId] = nowSec;
+    const u = this.users.find((x) => x.id === userId);
+    if (u) u.session_revoked_at = nowSec;
+    return nowSec;
+  }
+
+  public isTokenRevoked(userId: string, tokenIatSec: number): boolean {
+    const revokedAt = this.revokedBeforeByUser[userId] || 0;
+    return revokedAt > 0 && tokenIatSec <= revokedAt;
+  }
+
+  // =========================================================================
+  // DETENTION, JAIL, REMAND & REPEAT-ARREST REGISTRY
+  // =========================================================================
+  public getDetentionRecords(): DetentionRecord[] {
+    return this.detentionRecords;
+  }
+
+  public createDetentionRecord(
+    data: Omit<DetentionRecord, 'id' | 'arrest_count' | 'created_at' | 'updated_at'>
+  ): DetentionRecord {
+    const today = new Date().toISOString().split('T')[0];
+    const episodes = (data.episodes || []).map((ep, idx) => ({
+      ...ep,
+      episode_no: idx + 1
+    }));
+    const latestEp = episodes[episodes.length - 1];
+    const record: DetentionRecord = {
+      ...data,
+      id: `det-${Date.now()}`,
+      arrest_count: Math.max(1, episodes.length),
+      current_jail_bn: data.current_jail_bn || latestEp?.jail_name_bn || '',
+      next_hearing_date: data.next_hearing_date || latestEp?.next_hearing_date,
+      episodes,
+      created_at: today,
+      updated_at: today
+    };
+    this.detentionRecords.unshift(record);
+    return record;
+  }
+
+  public addDetentionEpisode(
+    recordId: string,
+    episode: Omit<DetentionEpisode, 'episode_no'>,
+    nextStatus: DetentionStatus
+  ): DetentionRecord | null {
+    const rec = this.detentionRecords.find((r) => r.id === recordId);
+    if (!rec) return null;
+    const nextNo = (rec.episodes?.length || 0) + 1;
+    const newEp: DetentionEpisode = {
+      ...episode,
+      episode_no: nextNo
+    };
+    rec.episodes = [...(rec.episodes || []), newEp];
+    rec.arrest_count = rec.episodes.length;
+    rec.current_status = nextStatus;
+    if (newEp.jail_name_bn) rec.current_jail_bn = newEp.jail_name_bn;
+    if (newEp.next_hearing_date) rec.next_hearing_date = newEp.next_hearing_date;
+    rec.updated_at = new Date().toISOString().split('T')[0];
+    return rec;
+  }
+
+  public updateDetentionRecord(
+    recordId: string,
+    updates: Partial<
+      Pick<
+        DetentionRecord,
+        | 'current_status'
+        | 'current_jail_bn'
+        | 'next_hearing_date'
+        | 'assigned_lawyer_bn'
+        | 'lawyer_phone'
+        | 'legal_fund_disbursed_bdt'
+        | 'monthly_family_support_bdt'
+      >
+    > & { latest_released_at?: string; latest_bail_status?: DetentionEpisode['bail_status'] }
+  ): DetentionRecord | null {
+    const rec = this.detentionRecords.find((r) => r.id === recordId);
+    if (!rec) return null;
+    if (updates.current_status) rec.current_status = updates.current_status;
+    if (updates.current_jail_bn !== undefined) rec.current_jail_bn = updates.current_jail_bn;
+    if (updates.next_hearing_date !== undefined) rec.next_hearing_date = updates.next_hearing_date;
+    if (updates.assigned_lawyer_bn !== undefined) rec.assigned_lawyer_bn = updates.assigned_lawyer_bn;
+    if (updates.lawyer_phone !== undefined) rec.lawyer_phone = updates.lawyer_phone;
+    if (typeof updates.legal_fund_disbursed_bdt === 'number') {
+      rec.legal_fund_disbursed_bdt = updates.legal_fund_disbursed_bdt;
+    }
+    if (typeof updates.monthly_family_support_bdt === 'number') {
+      rec.monthly_family_support_bdt = updates.monthly_family_support_bdt;
+    }
+    const latestEp = rec.episodes?.[rec.episodes.length - 1];
+    if (latestEp) {
+      if (updates.latest_released_at) latestEp.released_at = updates.latest_released_at;
+      if (updates.latest_bail_status) latestEp.bail_status = updates.latest_bail_status;
+      if (updates.next_hearing_date !== undefined) latestEp.next_hearing_date = updates.next_hearing_date;
+    }
+    rec.updated_at = new Date().toISOString().split('T')[0];
+    return rec;
   }
 }
 

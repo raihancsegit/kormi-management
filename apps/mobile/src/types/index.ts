@@ -86,6 +86,10 @@ export interface CadreUser {
   referred_by_code?: string;
   referrals_count?: number;
   birth_month_day?: string;
+  hide_phone?: boolean;
+  disappearing_msg_hours?: 0 | 24 | 168;
+  session_revoked_at?: number;
+  active_device_id?: string;
 }
 
 // 3. Cadre Social Feed & Engagement
@@ -297,6 +301,7 @@ export interface TeamMessage {
   created_at: string;
   read_count?: number;
   read_by_ids?: string[];
+  expires_at?: number;
 }
 
 export interface MessageConversationSummary {
@@ -649,4 +654,89 @@ export interface CitizenServiceGuideItem {
   required_docs_bn: string[];
   steps_bn: string[];
   helpline?: string;
+}
+
+export interface SecurityAuditEntry {
+  id: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: UserRole;
+  action:
+    | 'REMOTE_DEVICE_WIPE'
+    | 'DURESS_PIN_TRIGGERED'
+    | 'DETENTION_VIEWED'
+    | 'DETENTION_CREATED'
+    | 'DETENTION_REARREST_ADDED'
+    | 'DETENTION_UPDATED'
+    | 'DOSSIER_VIEWED'
+    | 'PRIVACY_UPDATED'
+    | 'UNAUTHORIZED_BLOCKED';
+  target_id?: string;
+  target_label_bn?: string;
+  ip_address?: string;
+  severity: 'INFO' | 'WARNING' | 'CRITICAL';
+  created_at: string;
+}
+
+export type DetentionStatus =
+  | 'IN_CUSTODY_THANA'
+  | 'ON_REMAND'
+  | 'IN_JAIL'
+  | 'RE_ARRESTED_AT_GATE'
+  | 'BAIL_GRANTED_RELEASED'
+  | 'MISSING_UNTRACED';
+
+export type BailStatus =
+  | 'NOT_APPLIED'
+  | 'LOWER_COURT_PENDING'
+  | 'HIGH_COURT_PENDING'
+  | 'BAIL_REJECTED'
+  | 'BAIL_GRANTED';
+
+export interface DetentionEpisode {
+  episode_no: number;
+  arrested_at: string;
+  released_at?: string;
+  arrest_location_bn: string;
+  thana_or_agency_bn: string;
+  case_fir_no: string;
+  sections_bn?: string;
+  jail_name_bn?: string;
+  court_name_bn?: string;
+  next_hearing_date?: string;
+  bail_status: BailStatus;
+  remand_days?: number;
+  was_jailgate_rearrest?: boolean;
+  medical_note_bn?: string;
+  notes_bn?: string;
+}
+
+export interface DetentionRecord {
+  id: string;
+  cadre_id?: string;
+  full_name: string;
+  designation_bn: string;
+  wing: PartyWing;
+  division_name_bn: string;
+  district_name_bn: string;
+  upazila_name_bn: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  unit_name_bn: string;
+  current_status: DetentionStatus;
+  arrest_count: number;
+  total_days_detained?: number;
+  current_jail_bn?: string;
+  next_hearing_date?: string;
+  assigned_lawyer_bn?: string;
+  lawyer_phone?: string;
+  family_contact_name?: string;
+  family_contact_phone?: string;
+  legal_fund_disbursed_bdt: number;
+  monthly_family_support_bdt: number;
+  reported_by_id: string;
+  reported_by_name: string;
+  episodes: DetentionEpisode[];
+  created_at: string;
+  updated_at: string;
 }

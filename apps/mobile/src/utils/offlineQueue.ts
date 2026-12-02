@@ -28,6 +28,7 @@ export interface PasskeyConfig {
   enabled: boolean;
   passkeyHash: string;
   passkeyLength: number;
+  duressHash?: string; // Optional Decoy/Duress PIN: silently wipes local data & sends SOS!
   biometricEnabled: boolean;
   autoLockSeconds: number; // 0 = immediate on background, 60 = 1 min, 300 = 5 min
 }
@@ -36,6 +37,7 @@ export const DEFAULT_PASSKEY_CONFIG: PasskeyConfig = {
   enabled: false,
   passkeyHash: '',
   passkeyLength: 4,
+  duressHash: '',
   biometricEnabled: true,
   autoLockSeconds: 0,
 };
@@ -89,6 +91,18 @@ export async function loadDisguisePin(): Promise<string> {
 export async function clearLocalPrivacyCache(): Promise<void> {
   try {
     await AsyncStorage.multiRemove([OFFLINE_QUEUE_KEY]);
+  } catch {}
+}
+
+// Complete Remote Kill-Switch / Duress PIN Local Data Wipe
+export async function wipeAllSensitiveLocalData(): Promise<void> {
+  try {
+    await AsyncStorage.multiRemove([
+      SESSION_KEY,
+      AUTH_TOKEN_KEY,
+      OFFLINE_QUEUE_KEY,
+      PASSKEY_CONFIG_KEY,
+    ]);
   } catch {}
 }
 

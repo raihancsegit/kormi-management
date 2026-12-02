@@ -43,7 +43,10 @@ import {
   savePasskeyConfig,
   saveThemeMode,
   saveUserSession,
+  wipeAllSensitiveLocalData,
 } from './src/utils/offlineQueue';
+import { usePreventScreenCapture } from 'expo-screen-capture';
+import { getLiveLocationSafe } from './src/utils/deviceHardware';
 import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
 import { PasskeyLockScreen, PasskeySetupModal } from './src/components/PasskeyLockScreen';
 import { AppDrawerMenu, DrawerAction } from './src/components/AppDrawerMenu';
@@ -56,11 +59,15 @@ import { ComplaintScreen } from './src/screens/ComplaintScreen';
 import { PartyServicesHubScreen } from './src/screens/PartyServicesHubScreen';
 import { WalkieTalkieScreen } from './src/screens/WalkieTalkieScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import { DetentionRegistryScreen } from './src/screens/DetentionRegistryScreen';
 
-type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'ptt' | 'profile';
+type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'detention' | 'ptt' | 'profile';
 type ServiceSubTab = 'fund' | 'blood' | 'qr' | 'poster' | 'survey';
 
 export default function App() {
+  // Zero-Trust Android FLAG_SECURE: Block unauthorized screenshots & screen recordings!
+  usePreventScreenCapture();
+
   const [currentUser, setCurrentUser] = useState<CadreUser | null>(null);
   const [restoringSession, setRestoringSession] = useState(true);
   const [appConfig, setAppConfig] = useState<MobileAppConfig>(DEFAULT_MOBILE_CONFIG);
@@ -281,6 +288,27 @@ export default function App() {
     return () => sub.remove();
   }, [currentUser, passkeyConfig]);
 
+  // Remote Kill-Switch / Instant Device Wipe Poller (Protects data if phone is seized!)
+  useEffect(() => {
+    if (!currentUser) return;
+    const checkWipe = async () => {
+      const status = await mobileApi.checkSessionStatus();
+      if (status.wiped) {
+        setAuthToken(null);
+        await wipeAllSensitiveLocalData();
+        setPasskeyConfig(DEFAULT_PASSKEY_CONFIG);
+        setIsPasskeyLocked(false);
+        setCurrentUser(null);
+        Alert.alert(
+          '🔒 নিরাপত্তা লক সক্রিয়',
+          'নিরাপত্তার স্বার্থে আপনার এই ডিভাইসের সেশন রিমোটলি বাতিল করে লোকাল ডেটা মুছে ফেলা হয়েছে।'
+        );
+      }
+    };
+    const t = setInterval(checkWipe, 12000);
+    return () => clearInterval(t);
+  }, [currentUser]);
+
   // Instant Panic Calculator Disguise Screen!
   if (disguiseLocked) {
     return (
@@ -291,23 +319,46 @@ export default function App() {
     );
   }
 
-  // Post-Login Passkey / Biometric App Lock Screen!
+  // Post-Login Passkey / Biometric App Lock Screen (with Secret Duress / Decoy PIN)!
   if (currentUser && passkeyConfig.enabled && passkeyConfig.passkeyHash && isPasskeyLocked) {
     return (
-      <PasskeyLockScreen
-        userName={currentUser.full_name}
-        config={passkeyConfig}
-        onUnlock={() => setIsPasskeyLocked(false)}
-        onLogoutReset={async () => {
-          const resetCfg: PasskeyConfig = { ...DEFAULT_PASSKEY_CONFIG };
-          await savePasskeyConfig(resetCfg);
-          setPasskeyConfig(resetCfg);
-          setIsPasskeyLocked(false);
-          setAuthToken(null);
-          await clearUserSession();
-          setCurrentUser(null);
-        }}
-      />
+      <ThemeProvider mode={themeMode}>
+        <PasskeyLockScreen
+          userName={currentUser.full_name}
+          config={passkeyConfig}
+          onUnlock={() => setIsPasskeyLocked(false)}
+          onDuressTrigger={async () => {
+            // Silently fire GPS Duress SOS + wipe local sensitive data + switch to Calculator Disguise!
+            const uid = currentUser.id;
+            const uname = currentUser.full_name;
+            getLiveLocationSafe()
+              .then((gps) =>
+                mobileApi.sendDuressAlert({
+                  user_id: uid,
+                  user_name: uname,
+                  latitude: gps?.latitude || 23.8103,
+                  longitude: gps?.longitude || 90.4125,
+                })
+              )
+              .catch(() => {});
+            setAuthToken(null);
+            await wipeAllSensitiveLocalData();
+            setPasskeyConfig(DEFAULT_PASSKEY_CONFIG);
+            setIsPasskeyLocked(false);
+            setCurrentUser(null);
+            setDisguiseLocked(true);
+          }}
+          onLogoutReset={async () => {
+            const resetCfg: PasskeyConfig = { ...DEFAULT_PASSKEY_CONFIG };
+            await savePasskeyConfig(resetCfg);
+            setPasskeyConfig(resetCfg);
+            setIsPasskeyLocked(false);
+            setAuthToken(null);
+            await clearUserSession();
+            setCurrentUser(null);
+          }}
+        />
+      </ThemeProvider>
     );
   }
 
@@ -521,7 +572,10 @@ export default function App() {
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
 
   const safeActiveTab: MobileTab =
-    activeTab === 'power' || activeTab === 'community' || allowedTabs.some((t) => t.id === activeTab)
+    activeTab === 'power' ||
+    activeTab === 'community' ||
+    activeTab === 'detention' ||
+    allowedTabs.some((t) => t.id === activeTab)
       ? activeTab
       : 'home';
 
@@ -556,7 +610,9 @@ export default function App() {
     }
     setShowNotiModal(false);
     setLiveToast(null);
-    if (n.category === 'MESSAGE' || n.link_tab === 'comms') {
+    if (n.link_tab === 'detention') {
+      setActiveTab('detention');
+    } else if (n.category === 'MESSAGE' || n.link_tab === 'comms') {
       handleOpenChatFromInbox(n.link_id || n.sender_id || 'GROUP_ALL');
     } else if (n.category === 'MISSION') {
       handleQuickNavigate('power', 'missions');
@@ -920,6 +976,10 @@ export default function App() {
             onOpenChatWith={(peerId) => handleOpenChatFromInbox(peerId)}
             onPointsChanged={() => syncOfflineAndConfig()}
           />
+        )}
+
+        {safeActiveTab === 'detention' && (
+          <DetentionRegistryScreen currentUser={currentUser} />
         )}
 
         {safeActiveTab === 'ptt' && <WalkieTalkieScreen currentUser={currentUser} />}

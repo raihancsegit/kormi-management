@@ -33,6 +33,8 @@ export type WebTabType =
   | 'tally'
   | 'voters'
   | 'legal'
+  | 'detention'
+  | 'security_audit'
   | 'partyops'
   | 'alhub'
   | 'public_services'
@@ -88,40 +90,54 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     { id: 'voters', label: '১০. ভোটার স্লিপ', icon: FileText, color: 'text-cyan-400' },
     {
+      id: 'detention',
+      label: '১১. কারাবন্দি ও পুনঃগ্রেপ্তার',
+      icon: ShieldAlert,
+      badge: 'জরুরি',
+      color: 'text-rose-400'
+    },
+    {
       id: 'legal',
-      label: '১১. আইন ও বন্দি সেল',
+      label: '১২. আইন ও লিগ্যাল সেল',
       icon: Scale,
       color: 'text-rose-400'
     },
     {
+      id: 'security_audit',
+      label: '১৩. সিকিউরিটি ও অডিট',
+      icon: Lock,
+      badge: 'E2EE',
+      color: 'text-emerald-400'
+    },
+    {
       id: 'partyops',
-      label: '১২. ফান্ড, রক্ত ও QR',
+      label: '১৪. ফান্ড, রক্ত ও QR',
       icon: Sparkles,
       badge: 'অপস',
       color: 'text-teal-400'
     },
     {
       id: 'alhub',
-      label: '১৩. মিশন, গুজব ও উইং',
+      label: '১৫. মিশন, গুজব ও উইং',
       icon: Megaphone,
       badge: 'হাব',
       color: 'text-amber-400'
     },
     {
       id: 'public_services',
-      label: '১৪. পোল, ত্রাণ ও সেবা',
+      label: '১৬. পোল, ত্রাণ ও সেবা',
       icon: Sparkles,
       badge: 'v1.0',
       color: 'text-emerald-400'
     },
     {
       id: 'permissions',
-      label: '১৫. রোল ও পারমিশন',
+      label: '১৭. রোল ও পারমিশন',
       icon: Sliders,
       badge: 'অ্যাপ',
       color: 'text-purple-400'
     },
-    { id: 'settings', label: '১৬. সেটিংস ও ক্লাউড', icon: Settings }
+    { id: 'settings', label: '১৮. সেটিংস ও ক্লাউড', icon: Settings }
   ];
 
   const getClearanceLevel = () => {

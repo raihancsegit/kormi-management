@@ -18,7 +18,7 @@ const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.84, 340);
 
 export type DrawerAction =
   | { type: 'HOME_SUB'; subTab: 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal' }
-  | { type: 'TAB'; tab: 'comms' | 'complaint' | 'ptt' | 'profile'; commsSub?: 'chat' | 'calls' }
+  | { type: 'TAB'; tab: 'comms' | 'complaint' | 'ptt' | 'profile' | 'detention'; commsSub?: 'chat' | 'calls' }
   | { type: 'SERVICES'; subTab: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' }
   | { type: 'POWER'; subTab: 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare' }
   | {
@@ -128,6 +128,7 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
       items: [
         { id: 'c1', icon: '🏠', label: 'সহজ হোম মেনু', onPress: () => trigger({ type: 'HOME_SUB', subTab: 'menu' }) },
         { id: 'c2', icon: '📰', label: 'দলের খবর ও সম্পূর্ণ পোস্ট', onPress: () => trigger({ type: 'HOME_SUB', subTab: 'feed' }) },
+        { id: 'c_det', icon: '🏛️', label: 'কারাবন্দি ও পুনঃগ্রেপ্তার তালিকা', badge: 'জরুরি', badgeColor: '#dc2626', onPress: () => trigger({ type: 'TAB', tab: 'detention' }) },
         { id: 'c3', icon: '🎯', label: 'আজকের দলীয় মিশন', badge: '+৩৫', badgeColor: '#059669', onPress: () => trigger({ type: 'POWER', subTab: 'missions' }) },
         { id: 'c4', icon: '🔍', label: 'গুজব যাচাই ও সত্যের জবাব', badge: '+১৫', badgeColor: '#0284c7', onPress: () => trigger({ type: 'POWER', subTab: 'factcheck' }) },
         { id: 'c5', icon: '🎓', label: '১ মিনিটের প্রশিক্ষণ ও কুইজ', badge: '+৩০', badgeColor: '#4f46e5', onPress: () => trigger({ type: 'POWER', subTab: 'learning' }) },

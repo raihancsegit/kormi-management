@@ -28,7 +28,11 @@ import {
   PartyNoticeDocItem,
   HumanitarianAidRequest,
   CalendarEventItem,
-  YouthOpportunityItem
+  YouthOpportunityItem,
+  DetentionRecord,
+  DetentionEpisode,
+  DetentionStatus,
+  SecurityAuditEntry
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -789,5 +793,137 @@ export const api = {
       referrals_count: number;
       certificate_tier_bn: string;
     }[]
-  > => safeFetch('/leaderboard', () => dbStore.getLeaderboard())
+  > => safeFetch('/leaderboard', () => dbStore.getLeaderboard()),
+
+  // 14. Detention, Jail, Remand & Repeat-Arrest Registry + Security Audit & Remote Wipe
+  getDetentions: async (params?: {
+    requesterId?: string;
+    status?: string;
+    repeatOnly?: boolean;
+    upcomingHearing?: boolean;
+    district?: string;
+    query?: string;
+  }): Promise<{
+    items: DetentionRecord[];
+    summary: {
+      total_records: number;
+      currently_in_jail: number;
+      on_remand: number;
+      repeat_detainees: number;
+      re_arrested_at_gate: number;
+      released_on_bail: number;
+      upcoming_hearings_7d: number;
+      total_legal_fund_bdt: number;
+    };
+  }> => {
+    const qs = new URLSearchParams();
+    if (params?.requesterId) qs.set('requesterId', params.requesterId);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.repeatOnly) qs.set('repeatOnly', 'true');
+    if (params?.upcomingHearing) qs.set('upcomingHearing', 'true');
+    if (params?.district && params.district !== 'ALL') qs.set('district', params.district);
+    if (params?.query) qs.set('query', params.query);
+    try {
+      const res = await fetch(`${API_BASE}/detentions?${qs.toString()}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          summary: json.summary || {
+            total_records: 0,
+            currently_in_jail: 0,
+            on_remand: 0,
+            repeat_detainees: 0,
+            re_arrested_at_gate: 0,
+            released_on_bail: 0,
+            upcoming_hearings_7d: 0,
+            total_legal_fund_bdt: 0
+          }
+        };
+      }
+    } catch {}
+    const items = dbStore.getDetentionRecords();
+    return {
+      items,
+      summary: {
+        total_records: items.length,
+        currently_in_jail: items.filter((r) => r.current_status === 'IN_JAIL' || r.current_status === 'RE_ARRESTED_AT_GATE').length,
+        on_remand: items.filter((r) => r.current_status === 'ON_REMAND').length,
+        repeat_detainees: items.filter((r) => r.arrest_count >= 2).length,
+        re_arrested_at_gate: items.filter((r) => r.current_status === 'RE_ARRESTED_AT_GATE').length,
+        released_on_bail: items.filter((r) => r.current_status === 'BAIL_GRANTED_RELEASED').length,
+        upcoming_hearings_7d: 0,
+        total_legal_fund_bdt: items.reduce((s, r) => s + (r.legal_fund_disbursed_bdt || 0), 0)
+      }
+    };
+  },
+
+  createDetention: async (payload: any): Promise<DetentionRecord | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  addDetentionEpisode: async (
+    recordId: string,
+    payload: Omit<DetentionEpisode, 'episode_no'> & { current_status?: DetentionStatus; actor_id?: string }
+  ): Promise<DetentionRecord | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(recordId)}/episode`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  updateDetention: async (recordId: string, payload: any): Promise<DetentionRecord | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(recordId)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getSecurityAuditLogs: async (requesterId?: string): Promise<SecurityAuditEntry[]> => {
+    const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
+    return safeFetch(`/security/audit-logs${qs}`, () => dbStore.getAuditLogs());
+  },
+
+  revokeCadreDevice: async (payload: {
+    target_user_id: string;
+    actor_id: string;
+    reason_bn: string;
+  }): Promise<{ ok: boolean; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/security/revoke-device`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error };
+    } catch {
+      return { ok: false, message: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  }
 };

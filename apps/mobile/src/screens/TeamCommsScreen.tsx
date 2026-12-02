@@ -169,8 +169,8 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const teamMembers = cadres.filter((c) => canCommunicateLocal(currentUser, c).allowed);
 
   useEffect(() => {
-    mobileApi.getMessages().then((list) => setMessages(list));
-    mobileApi.getCallLogs().then((logs) => setCallLogs(logs));
+    mobileApi.getMessages(currentUser.id).then((list) => setMessages(list));
+    mobileApi.getCallLogs(currentUser.id).then((logs) => setCallLogs(logs));
     if (initialTargetId) {
       if (initialTargetId === 'GROUP_ALL') {
         setSelectedTarget('GROUP_ALL');
@@ -182,10 +182,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       setSelectedTarget(teamMembers[0]);
     }
     const msgPoll = setInterval(() => {
-      mobileApi.getMessages().then((list) => setMessages(list));
+      mobileApi.getMessages(currentUser.id).then((list) => setMessages(list));
     }, 6000);
     return () => clearInterval(msgPoll);
-  }, [permissions.can_broadcast_team, initialTargetId]);
+  }, [permissions.can_broadcast_team, initialTargetId, currentUser.id]);
 
   useEffect(() => {
     const targetId = selectedTarget === 'GROUP_ALL' ? 'GROUP_ALL' : selectedTarget.id;

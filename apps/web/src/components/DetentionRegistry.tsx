@@ -1,0 +1,621 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  CadreUser,
+  DetentionRecord,
+  DetentionStatus,
+  BailStatus,
+  PartyWing
+} from '@kormi/shared-types';
+import { api } from '@/lib/api';
+import { BdAddressSelect } from './BdAddressSelect';
+import {
+  Scale,
+  Plus,
+  Search,
+  RefreshCw,
+  AlertTriangle,
+  ShieldAlert,
+  Calendar,
+  Phone,
+  Copy,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Repeat,
+  Lock
+} from 'lucide-react';
+
+interface DetentionRegistryProps {
+  currentUser: CadreUser;
+}
+
+const STATUS_META: Record<DetentionStatus, { label: string; cls: string }> = {
+  ON_REMAND: { label: '🚨 রিমান্ডে (জরুরি)', cls: 'bg-rose-600 text-white border-rose-500' },
+  RE_ARRESTED_AT_GATE: { label: '🔴 জেলগেট পুনঃগ্রেপ্তার', cls: 'bg-red-600 text-white border-red-500' },
+  IN_JAIL: { label: '🏛️ কারাগারে বন্দি', cls: 'bg-amber-600/20 text-amber-300 border-amber-500/40' },
+  IN_CUSTODY_THANA: { label: '🚔 থানা/ডিবি হেফাজতে', cls: 'bg-orange-600/20 text-orange-300 border-orange-500/40' },
+  MISSING_UNTRACED: { label: '⚠️ নিখোঁজ / সন্ধানহীন', cls: 'bg-fuchsia-600 text-white border-fuchsia-500' },
+  BAIL_GRANTED_RELEASED: { label: '✅ জামিনে মুক্ত', cls: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' }
+};
+
+const BAIL_LABELS: Record<BailStatus, string> = {
+  NOT_APPLIED: 'আবেদন করা হয়নি',
+  LOWER_COURT_PENDING: 'নিম্ন আদালতে বিচারাধীন',
+  HIGH_COURT_PENDING: 'হাইকোর্টে বিচারাধীন',
+  BAIL_REJECTED: 'জামিন নামঞ্জুর',
+  BAIL_GRANTED: 'জামিন মঞ্জুর'
+};
+
+export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUser }) => {
+  const [records, setRecords] = useState<DetentionRecord[]>([]);
+  const [summary, setSummary] = useState({
+    total_records: 0,
+    currently_in_jail: 0,
+    on_remand: 0,
+    repeat_detainees: 0,
+    re_arrested_at_gate: 0,
+    released_on_bail: 0,
+    upcoming_hearings_7d: 0,
+    total_legal_fund_bdt: 0
+  });
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [repeatOnly, setRepeatOnly] = useState(false);
+  const [upcomingOnly, setUpcomingOnly] = useState(false);
+  const [searchQ, setSearchQ] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Create New Detainee Modal
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newDesignation, setNewDesignation] = useState('ইউনিয়ন / ওয়ার্ড কর্মী');
+  const [newWing, setNewWing] = useState<PartyWing>('AWAMI_LEAGUE');
+  const [newGeo, setNewGeo] = useState({
+    division: currentUser.division_name_bn || 'ঢাকা',
+    district: currentUser.district_name_bn || 'ঢাকা',
+    upazila: currentUser.upazila_name_bn || 'সাভার',
+    union: currentUser.union_name_bn || '',
+    village: ''
+  });
+  const [newStatus, setNewStatus] = useState<DetentionStatus>('IN_JAIL');
+  const [newThana, setNewThana] = useState('');
+  const [newFir, setNewFir] = useState('');
+  const [newSections, setNewSections] = useState('');
+  const [newJail, setNewJail] = useState('');
+  const [newCourt, setNewCourt] = useState('');
+  const [newHearing, setNewHearing] = useState('');
+  const [newLawyer, setNewLawyer] = useState('');
+  const [newLawyerPhone, setNewLawyerPhone] = useState('');
+  const [newFamilyName, setNewFamilyName] = useState('');
+  const [newFamilyPhone, setNewFamilyPhone] = useState('');
+  const [newNotes, setNewNotes] = useState('');
+
+  // Repeat-Arrest Episode Modal
+  const [reArrestTarget, setReArrestTarget] = useState<DetentionRecord | null>(null);
+  const [epThana, setEpThana] = useState('');
+  const [epLocation, setEpLocation] = useState('');
+  const [epFir, setEpFir] = useState('');
+  const [epJail, setEpJail] = useState('');
+  const [epHearing, setEpHearing] = useState('');
+  const [epStatus, setEpStatus] = useState<DetentionStatus>('RE_ARRESTED_AT_GATE');
+  const [epJailGate, setEpJailGate] = useState(true);
+  const [epRemandDays, setEpRemandDays] = useState('');
+  const [epNotes, setEpNotes] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const res = await api.getDetentions({
+      requesterId: currentUser.id,
+      status: statusFilter,
+      repeatOnly,
+      upcomingHearing: upcomingOnly,
+      query: searchQ
+    });
+    setRecords(res.items);
+    setSummary(res.summary);
+    setLoading(false);
+  }, [currentUser.id, statusFilter, repeatOnly, upcomingOnly, searchQ]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCreateRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !newThana.trim()) return;
+    const created = await api.createDetention({
+      full_name: newName.trim(),
+      designation_bn: newDesignation.trim(),
+      wing: newWing,
+      division_name_bn: newGeo.division,
+      district_name_bn: newGeo.district,
+      upazila_name_bn: newGeo.upazila,
+      union_name_bn: newGeo.union,
+      village_name_bn: newGeo.village,
+      current_status: newStatus,
+      thana_or_agency_bn: newThana.trim(),
+      case_fir_no: newFir.trim() || 'মামলা নং অপেক্ষমাণ',
+      sections_bn: newSections.trim(),
+      jail_name_bn: newJail.trim(),
+      court_name_bn: newCourt.trim(),
+      next_hearing_date: newHearing.trim() || undefined,
+      assigned_lawyer_bn: newLawyer.trim(),
+      lawyer_phone: newLawyerPhone.trim(),
+      family_contact_name: newFamilyName.trim(),
+      family_contact_phone: newFamilyPhone.trim(),
+      notes_bn: newNotes.trim(),
+      reported_by_id: currentUser.id,
+      reported_by_name: currentUser.full_name
+    });
+    if (created) {
+      setShowCreateModal(false);
+      setNewName('');
+      setNewThana('');
+      setNewFir('');
+      setNewJail('');
+      setNewNotes('');
+      loadData();
+    }
+  };
+
+  const handleAddRepeatEpisode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reArrestTarget || !epThana.trim()) return;
+    const updated = await api.addDetentionEpisode(reArrestTarget.id, {
+      arrested_at: new Date().toISOString().split('T')[0],
+      arrest_location_bn: epLocation.trim() || (epJailGate ? 'জেলগেট থেকে পুনঃগ্রেপ্তার' : reArrestTarget.unit_name_bn),
+      thana_or_agency_bn: epThana.trim(),
+      case_fir_no: epFir.trim() || 'নতুন মামলা / শ্যোন অ্যারেস্ট',
+      jail_name_bn: epJail.trim() || reArrestTarget.current_jail_bn,
+      next_hearing_date: epHearing.trim() || undefined,
+      bail_status: 'LOWER_COURT_PENDING',
+      remand_days: epRemandDays ? Number(epRemandDays) : undefined,
+      was_jailgate_rearrest: epJailGate,
+      notes_bn: epNotes.trim(),
+      current_status: epStatus,
+      actor_id: currentUser.id
+    });
+    if (updated) {
+      setReArrestTarget(null);
+      setEpThana('');
+      setEpLocation('');
+      setEpFir('');
+      setEpNotes('');
+      setExpandedId(updated.id);
+      loadData();
+    }
+  };
+
+  const handleQuickStatus = async (rec: DetentionRecord, nextStatus: DetentionStatus) => {
+    await api.updateDetention(rec.id, {
+      current_status: nextStatus,
+      latest_bail_status: nextStatus === 'BAIL_GRANTED_RELEASED' ? 'BAIL_GRANTED' : undefined,
+      latest_released_at: nextStatus === 'BAIL_GRANTED_RELEASED' ? new Date().toISOString().split('T')[0] : undefined,
+      actor_id: currentUser.id
+    });
+    loadData();
+  };
+
+  const handleAddLegalFund = async (rec: DetentionRecord) => {
+    const nextFund = (rec.legal_fund_disbursed_bdt || 0) + 10000;
+    await api.updateDetention(rec.id, {
+      legal_fund_disbursed_bdt: nextFund,
+      actor_id: currentUser.id
+    });
+    loadData();
+  };
+
+  const copyLawyerBrief = (rec: DetentionRecord) => {
+    const latest = rec.episodes[rec.episodes.length - 1];
+    const txt = `⚖️ আইনি সহায়তা সংক্ষিপ্তসার\nনাম: ${rec.full_name} (${rec.designation_bn})\nইউনিট: ${rec.unit_name_bn}\nমোট গ্রেপ্তার: ${rec.arrest_count} বার\nবর্তমান অবস্থা: ${STATUS_META[rec.current_status].label}\nকারাগার/থানা: ${rec.current_jail_bn || latest?.thana_or_agency_bn || ''}\nসর্বশেষ মামলা: ${latest?.case_fir_no || ''} (${latest?.sections_bn || ''})\nপরবর্তী হাজিরা: ${rec.next_hearing_date || 'নির্ধারিত হয়নি'}`;
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    setCopiedId(rec.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header Banner */}
+      <div className="glass-card rounded-2xl p-5 border border-rose-500/30 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Scale className="w-5 h-5 text-rose-400" />
+            <h2 className="text-lg font-black text-white">
+              কারাবন্দি, রিমান্ড ও পুনঃগ্রেপ্তার রেজিস্ট্রি (Repeat-Arrest Tracker)
+            </h2>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+              <Lock className="w-3 h-3" /> AES-256 এনক্রিপ্টেড • এলাকাভিত্তিক গোপনীয়তা
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            কারাগারে থাকা কর্মী, রিমান্ড, জেলগেট থেকে পুনঃগ্রেপ্তার (Shown Arrest), একাধিকবার গ্রেপ্তারের টাইমলাইন ও কোর্ট হাজিরার সম্পূর্ণ সুরক্ষিত রেকর্ড।
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={loadData}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> রিফ্রেশ
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white flex items-center gap-1.5 shadow-lg shadow-rose-600/20"
+          >
+            <Plus className="w-4 h-4" /> নতুন গ্রেপ্তার নথিভুক্ত করুন
+          </button>
+        </div>
+      </div>
+
+      {/* Live KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <div className="glass-card rounded-xl p-3.5 border border-slate-800">
+          <p className="text-[11px] text-slate-400 font-bold">মোট নথিভুক্ত</p>
+          <p className="text-2xl font-black text-white mt-1">{summary.total_records}</p>
+        </div>
+        <div className="glass-card rounded-xl p-3.5 border border-amber-500/30">
+          <p className="text-[11px] text-amber-400 font-bold">🏛️ বর্তমানে কারাগারে</p>
+          <p className="text-2xl font-black text-amber-300 mt-1">{summary.currently_in_jail}</p>
+        </div>
+        <div className="glass-card rounded-xl p-3.5 border border-rose-500/40 bg-rose-950/20">
+          <p className="text-[11px] text-rose-400 font-bold">🚨 বর্তমানে রিমান্ডে</p>
+          <p className="text-2xl font-black text-rose-300 mt-1">{summary.on_remand}</p>
+        </div>
+        <div className="glass-card rounded-xl p-3.5 border border-red-500/40 bg-red-950/20">
+          <p className="text-[11px] text-red-400 font-bold">🔴 ২+ বার পুনঃগ্রেপ্তার</p>
+          <p className="text-2xl font-black text-red-300 mt-1">{summary.repeat_detainees}</p>
+        </div>
+        <div className="glass-card rounded-xl p-3.5 border border-cyan-500/30">
+          <p className="text-[11px] text-cyan-400 font-bold">📅 ৭ দিনে কোর্ট হাজিরা</p>
+          <p className="text-2xl font-black text-cyan-300 mt-1">{summary.upcoming_hearings_7d}</p>
+        </div>
+        <div className="glass-card rounded-xl p-3.5 border border-emerald-500/30">
+          <p className="text-[11px] text-emerald-400 font-bold">⚖️ মোট আইনি সহায়তা</p>
+          <p className="text-xl font-black text-emerald-300 mt-1">৳{summary.total_legal_fund_bdt.toLocaleString()}</p>
+        </div>
+      </div>
+
+      {/* Filters Bar */}
+      <div className="glass-card rounded-2xl p-3.5 border border-slate-800 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="কর্মীর নাম, এলাকা, কারাগার, থানা বা মামলা নং খুঁজুন..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল অবস্থা</option>
+          <option value="ON_REMAND">🚨 রিমান্ডে</option>
+          <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
+          <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>
+          <option value="IN_CUSTODY_THANA">🚔 থানা হেফাজতে</option>
+          <option value="BAIL_GRANTED_RELEASED">✅ জামিনে মুক্ত</option>
+        </select>
+        <button
+          onClick={() => setRepeatOnly(!repeatOnly)}
+          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${
+            repeatOnly
+              ? 'bg-red-600 text-white border-red-500'
+              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+          }`}
+        >
+          🔴 ২+ বার পুনঃগ্রেপ্তার ({summary.repeat_detainees})
+        </button>
+        <button
+          onClick={() => setUpcomingOnly(!upcomingOnly)}
+          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${
+            upcomingOnly
+              ? 'bg-cyan-600 text-white border-cyan-500'
+              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+          }`}
+        >
+          📅 আসন্ন হাজিরা ({summary.upcoming_hearings_7d})
+        </button>
+      </div>
+
+      {/* Records List with Multi-Arrest Timelines */}
+      {loading ? (
+        <div className="glass-card rounded-2xl p-10 text-center text-slate-400 text-sm">
+          সুরক্ষিত কারাবন্দি রেজিস্ট্রি লোড হচ্ছে...
+        </div>
+      ) : records.length === 0 ? (
+        <div className="glass-card rounded-2xl p-10 text-center text-slate-400 text-sm">
+          এই ফিল্টারে কোনো কারাবন্দি রেকর্ড পাওয়া যায়নি।
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {records.map((rec) => {
+            const st = STATUS_META[rec.current_status] || STATUS_META.IN_JAIL;
+            const isOpen = expandedId === rec.id;
+            const latestEp = rec.episodes[rec.episodes.length - 1];
+            return (
+              <div
+                key={rec.id}
+                className={`glass-card rounded-2xl p-4 border transition ${
+                  rec.arrest_count >= 2 || rec.current_status === 'ON_REMAND'
+                    ? 'border-rose-500/40'
+                    : 'border-slate-800'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1 flex-1 min-w-[260px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-black text-white">{rec.full_name}</h3>
+                      <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${st.cls}`}>
+                        {st.label}
+                      </span>
+                      <span
+                        className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                          rec.arrest_count >= 2
+                            ? 'bg-red-600 text-white border-red-400'
+                            : 'bg-slate-800 text-slate-300 border-slate-700'
+                        }`}
+                      >
+                        <Repeat className="w-3 h-3 inline mr-1" />
+                        মোট {rec.arrest_count} বার গ্রেপ্তার
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 font-semibold">
+                      {rec.designation_bn} • 📍 {rec.unit_name_bn}
+                    </p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400 pt-1">
+                      {rec.current_jail_bn && <span>🏛️ {rec.current_jail_bn}</span>}
+                      {latestEp?.case_fir_no && <span>📄 মামলা: {latestEp.case_fir_no}</span>}
+                      {rec.next_hearing_date && (
+                        <span className="text-cyan-300 font-bold flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5" /> পরবর্তী হাজিরা: {rec.next_hearing_date}
+                        </span>
+                      )}
+                      {rec.assigned_lawyer_bn && (
+                        <span className="text-emerald-300 font-bold">
+                          ⚖️ {rec.assigned_lawyer_bn} {rec.lawyer_phone ? `(${rec.lawyer_phone})` : ''}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setReArrestTarget(rec);
+                        setEpJail(rec.current_jail_bn || '');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black flex items-center gap-1"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" /> + পুনঃগ্রেপ্তার যোগ
+                    </button>
+                    {rec.current_status !== 'BAIL_GRANTED_RELEASED' && (
+                      <button
+                        onClick={() => handleQuickStatus(rec, 'BAIL_GRANTED_RELEASED')}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> জামিনে মুক্ত
+                      </button>
+                    )}
+                    <button
+                      onClick={() => copyLawyerBrief(rec)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> {copiedId === rec.id ? 'কপি হয়েছে ✓' : 'লিগ্যাল ব্রিফ'}
+                    </button>
+                    <button
+                      onClick={() => setExpandedId(isOpen ? null : rec.id)}
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-black flex items-center gap-1"
+                    >
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      টাইমলাইন ({rec.episodes.length})
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Multi-Arrest Timeline + Family Welfare Box */}
+                {isOpen && (
+                  <div className="mt-4 pt-4 border-t border-slate-800 space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                        <p className="text-slate-400 font-bold">পরিবারের যোগাযোগ (সুরক্ষিত)</p>
+                        <p className="text-white font-black mt-1">
+                          {rec.family_contact_name || 'তথ্য যুক্ত হয়নি'}
+                        </p>
+                        {rec.family_contact_phone && (
+                          <p className="text-emerald-300 font-bold mt-0.5 flex items-center gap-1">
+                            <Phone className="w-3 h-3" /> {rec.family_contact_phone}
+                          </p>
+                        )}
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+                        <div>
+                          <p className="text-slate-400 font-bold">দলীয় আইনি সহায়তা প্রদান</p>
+                          <p className="text-emerald-300 font-black text-base mt-1">
+                            ৳{(rec.legal_fund_disbursed_bdt || 0).toLocaleString()}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => handleAddLegalFund(rec)}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-black"
+                        >
+                          +৳১০,০০০
+                        </button>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                        <p className="text-slate-400 font-bold">মাসিক পরিবার ভাতা</p>
+                        <p className="text-amber-300 font-black text-base mt-1">
+                          ৳{(rec.monthly_family_support_bdt || 0).toLocaleString()} / মাস
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="text-xs font-black text-rose-300 mb-2 flex items-center gap-1.5">
+                        <ShieldAlert className="w-4 h-4" /> ক্রমিক গ্রেপ্তার ও পুনঃগ্রেপ্তার টাইমলাইন ({rec.episodes.length}টি ঘটনা)
+                      </h4>
+                      <div className="space-y-2.5">
+                        {rec.episodes.map((ep) => (
+                          <div
+                            key={ep.episode_no}
+                            className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-wrap justify-between gap-2"
+                          >
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="px-2 py-0.5 rounded-md bg-rose-600/20 text-rose-300 border border-rose-500/30 text-[11px] font-black">
+                                  #{ep.episode_no}ম বার গ্রেপ্তার
+                                </span>
+                                <span className="text-xs font-bold text-white">
+                                  তারিখ: {ep.arrested_at} {ep.released_at ? `→ মুক্তি: ${ep.released_at}` : '(চলমান)'}
+                                </span>
+                                {ep.was_jailgate_rearrest && (
+                                  <span className="px-2 py-0.5 rounded-md bg-red-600 text-white text-[10px] font-black">
+                                    🔴 জেলগেট পুনঃগ্রেপ্তার / শ্যোন অ্যারেস্ট
+                                  </span>
+                                )}
+                                {ep.remand_days ? (
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-600/25 text-amber-300 text-[10px] font-black">
+                                    রিমান্ড: {ep.remand_days} দিন
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-xs text-slate-300">
+                                🚔 {ep.thana_or_agency_bn} • 📍 {ep.arrest_location_bn}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                📄 মামলা: <strong className="text-slate-200">{ep.case_fir_no}</strong>
+                                {ep.sections_bn ? ` • ধারা: ${ep.sections_bn}` : ''}
+                                {ep.jail_name_bn ? ` • 🏛️ ${ep.jail_name_bn}` : ''}
+                              </p>
+                              {ep.notes_bn && <p className="text-xs text-slate-300 italic">"{ep.notes_bn}"</p>}
+                            </div>
+                            <div className="text-right text-xs">
+                              <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-cyan-300 font-bold">
+                                {BAIL_LABELS[ep.bail_status] || ep.bail_status}
+                              </span>
+                              {ep.next_hearing_date && (
+                                <p className="text-[11px] text-amber-300 font-bold mt-1.5">
+                                  হাজিরা: {ep.next_hearing_date}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create New Detainee Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateRecord}
+            className="glass-card rounded-2xl p-6 border border-slate-700 w-full max-w-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white">🏛️ নতুন গ্রেপ্তার / কারাবন্দি কর্মী নথিভুক্ত করুন</h3>
+              <button type="button" onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-white text-sm font-bold">
+                ✕ বন্ধ
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="কর্মীর পূর্ণ নাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newDesignation} onChange={(e) => setNewDesignation(e.target.value)} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <select value={newWing} onChange={(e) => setNewWing(e.target.value as PartyWing)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                <option value="AWAMI_LEAGUE">মূল আওয়ামী লীগ</option>
+                <option value="JUBO_LEAGUE">যুবলীগ</option>
+                <option value="CHHATRA_LEAGUE">ছাত্রলীগ</option>
+                <option value="SWECHCHHASEBAK_LEAGUE">স্বেচ্ছাসেবক লীগ</option>
+                <option value="MOHILA_AWAMI_LEAGUE">মহিলা আওয়ামী লীগ</option>
+                <option value="KRISHAK_LEAGUE">কৃষক লীগ</option>
+                <option value="SRAMIK_LEAGUE">শ্রমিক লীগ</option>
+              </select>
+              <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as DetentionStatus)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>
+                <option value="ON_REMAND">🚨 রিমান্ডে (জরুরি)</option>
+                <option value="IN_CUSTODY_THANA">🚔 থানা/ডিবি হেফাজতে</option>
+                <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
+                <option value="MISSING_UNTRACED">⚠️ নিখোঁজ / সন্ধানহীন</option>
+              </select>
+            </div>
+
+            <BdAddressSelect value={newGeo} onChange={setNewGeo} />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input required value={newThana} onChange={(e) => setNewThana(e.target.value)} placeholder="কোন থানা/সংস্থা গ্রেপ্তার করেছে *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newFir} onChange={(e) => setNewFir(e.target.value)} placeholder="মামলা / জিআর / এফআইআর নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newSections} onChange={(e) => setNewSections(e.target.value)} placeholder="ধারা (যেমন: ১৫(৩), বিস্ফোরক আইন)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newJail} onChange={(e) => setNewJail(e.target.value)} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newCourt} onChange={(e) => setNewCourt(e.target.value)} placeholder="আদালতের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input type="date" value={newHearing} onChange={(e) => setNewHearing(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newLawyer} onChange={(e) => setNewLawyer(e.target.value)} placeholder="দায়িত্বপ্রাপ্ত আইনজীবীর নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newLawyerPhone} onChange={(e) => setNewLawyerPhone(e.target.value)} placeholder="আইনজীবীর ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newFamilyName} onChange={(e) => setNewFamilyName(e.target.value)} placeholder="পরিবারের সদস্যের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={newFamilyPhone} onChange={(e) => setNewFamilyPhone(e.target.value)} placeholder="পরিবারের গোপন ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+            <textarea rows={2} value={newNotes} onChange={(e) => setNewNotes(e.target.value)} placeholder="অতিরিক্ত বিবরণ বা শারীরিক/চিকিৎসা নোট..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white">✅ এনক্রিপ্টেড রেকর্ডে সংরক্ষণ করুন</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* 1-Click Repeat Arrest Episode Modal */}
+      {reArrestTarget && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAddRepeatEpisode}
+            className="glass-card rounded-2xl p-6 border border-red-500/40 w-full max-w-lg space-y-3"
+          >
+            <h3 className="text-base font-black text-rose-300">
+              🔴 পুনঃগ্রেপ্তার (#{(reArrestTarget.arrest_count || 1) + 1}ম বার) — {reArrestTarget.full_name}
+            </h3>
+            <p className="text-xs text-slate-400">
+              জামিনের পর বা জেলগেট থেকে আবার গ্রেপ্তার হলে এখানে যুক্ত করুন — স্বয়ংক্রিয়ভাবে কেন্দ্রীয় লিগ্যাল সেলে লাল অ্যালার্ট যাবে।
+            </p>
+            <input required value={epThana} onChange={(e) => setEpThana(e.target.value)} placeholder="কোন থানা / ডিবি / সংস্থা আবার গ্রেপ্তার করেছে *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input value={epLocation} onChange={(e) => setEpLocation(e.target.value)} placeholder="কোথা থেকে গ্রেপ্তার করেছে (যেমন: কাশিমপুর জেলগেট)" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={epFir} onChange={(e) => setEpFir(e.target.value)} placeholder="নতুন মামলা / এফআইআর নং" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input value={epRemandDays} onChange={(e) => setEpRemandDays(e.target.value)} type="number" placeholder="রিমান্ড দিন (থাকলে)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input value={epJail} onChange={(e) => setEpJail(e.target.value)} placeholder="নতুন কারাগার / থানা হেফাজত" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input type="date" value={epHearing} onChange={(e) => setEpHearing(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+            <select value={epStatus} onChange={(e) => setEpStatus(e.target.value as DetentionStatus)} className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+              <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট থেকে পুনঃগ্রেপ্তার (Shown Arrest)</option>
+              <option value="ON_REMAND">🚨 রিমান্ডে নেওয়া হয়েছে</option>
+              <option value="IN_JAIL">🏛️ পুনরায় কারাগারে প্রেরণ</option>
+              <option value="IN_CUSTODY_THANA">🚔 থানা/ডিবি হেফাজতে</option>
+            </select>
+            <label className="flex items-center gap-2 text-xs text-rose-300 font-bold cursor-pointer">
+              <input type="checkbox" checked={epJailGate} onChange={(e) => setEpJailGate(e.target.checked)} />
+              জেলগেট থেকে পুনঃগ্রেপ্তার / শ্যোন অ্যারেস্ট হিসেবে চিহ্নিত করুন
+            </label>
+            <textarea rows={2} value={epNotes} onChange={(e) => setEpNotes(e.target.value)} placeholder="ঘটনার বিবরণ..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setReArrestTarget(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-black text-white">🔴 পুনঃগ্রেপ্তার সংরক্ষণ করুন</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};

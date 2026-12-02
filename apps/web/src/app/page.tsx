@@ -30,6 +30,8 @@ import { PublicMediaShield } from '@/components/PublicMediaShield';
 import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
+import { DetentionRegistry } from '@/components/DetentionRegistry';
+import { SecurityAuditCenter } from '@/components/SecurityAuditCenter';
 import { PartyOperationsControl } from '@/components/PartyOperationsControl';
 import { AwamiLeagueHub } from '@/components/AwamiLeagueHub';
 import { PublicServicesAdmin } from '@/components/PublicServicesAdmin';
@@ -383,7 +385,11 @@ function DashboardInner() {
       await handleOpenMiniChat(peerId);
       return;
     }
-    if (noti.link_tab === 'cadres' || noti.category === 'APPROVAL') {
+    if (noti.link_tab === 'detention') {
+      setActiveTab('detention');
+    } else if (noti.link_tab === 'security_audit') {
+      setActiveTab('security_audit');
+    } else if (noti.link_tab === 'cadres' || noti.category === 'APPROVAL') {
       setActiveTab('cadres');
     } else if (noti.link_tab === 'dossiers' || noti.category === 'EMERGENCY') {
       setActiveTab('dossiers');
@@ -562,8 +568,16 @@ function DashboardInner() {
             <VoterSlipDesk currentUser={user} />
           )}
 
+          {activeTab === 'detention' && (
+            <DetentionRegistry currentUser={user} />
+          )}
+
           {activeTab === 'legal' && (
             <LegalDefenseCell currentUser={user} />
+          )}
+
+          {activeTab === 'security_audit' && (
+            <SecurityAuditCenter currentUser={user} cadres={cadres} />
           )}
 
           {activeTab === 'partyops' && (

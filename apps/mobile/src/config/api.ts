@@ -7,6 +7,9 @@ import {
   CallLogEntry,
   CitizenServiceGuideItem,
   DailyMissionItem,
+  DetentionEpisode,
+  DetentionRecord,
+  DetentionStatus,
   E10TallySubmission,
   EmergencySOSAlert,
   FactCheckItem,
@@ -864,8 +867,9 @@ export const mobileApi = {
     return null;
   },
 
-  getMessages: async (): Promise<TeamMessage[]> => {
-    return safeRequest<TeamMessage[]>('/messages', []);
+  getMessages: async (userId?: string): Promise<TeamMessage[]> => {
+    const qs = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return safeRequest<TeamMessage[]>(`/messages${qs}`, []);
   },
 
   sendMessage: async (msg: Omit<TeamMessage, 'id' | 'created_at'>): Promise<TeamMessage | null> => {
@@ -1366,9 +1370,10 @@ export const mobileApi = {
     return null;
   },
 
-  // Live Call Logs & Real-Time Call Signaling (Incoming / Accept / Hangup)
-  getCallLogs: async (): Promise<CallLogEntry[]> => {
-    return safeRequest<CallLogEntry[]>('/calls', []);
+  // Live Call Logs & Real-Time Call Signaling (Strictly Scoped to User!)
+  getCallLogs: async (userId?: string): Promise<CallLogEntry[]> => {
+    const qs = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    return safeRequest<CallLogEntry[]>(`/calls${qs}`, []);
   },
 
   sendRtcSignal: async (payload: {
@@ -1630,5 +1635,154 @@ export const mobileApi = {
     } catch {
       return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
     }
+  },
+
+  // =========================================================================
+  // ZERO-TRUST PRIVACY, REMOTE WIPE CHECK, DURESS PIN & DETENTION REGISTRY
+  // =========================================================================
+  checkSessionStatus: async (): Promise<{ active: boolean; wiped: boolean }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/security/session-status`, {
+        headers: getHeaders(),
+      });
+      if (res.status === 401) {
+        const json = await res.json().catch(() => ({}));
+        return { active: false, wiped: Boolean(json.wiped) };
+      }
+      return { active: true, wiped: false };
+    } catch {
+      return { active: true, wiped: false };
+    }
+  },
+
+  sendDuressAlert: async (payload: {
+    user_id: string;
+    user_name: string;
+    latitude: number;
+    longitude: number;
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch(`${activeApiBase}/security/duress-alert`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  updatePrivacySettings: async (
+    cadreId: string,
+    payload: { hide_phone?: boolean; disappearing_msg_hours?: 0 | 24 | 168 }
+  ): Promise<CadreUser | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/cadres/${encodeURIComponent(cadreId)}/privacy`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getDetentions: async (params: {
+    requesterId: string;
+    status?: string;
+    repeatOnly?: boolean;
+    query?: string;
+  }): Promise<{
+    items: DetentionRecord[];
+    summary: {
+      total_records: number;
+      currently_in_jail: number;
+      on_remand: number;
+      repeat_detainees: number;
+      upcoming_hearings_7d: number;
+      total_legal_fund_bdt: number;
+    };
+  }> => {
+    const qs = new URLSearchParams();
+    qs.set('requesterId', params.requesterId);
+    if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params.repeatOnly) qs.set('repeatOnly', 'true');
+    if (params.query?.trim()) qs.set('query', params.query.trim());
+    try {
+      const res = await fetch(`${activeApiBase}/detentions?${qs.toString()}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          summary: json.summary || {
+            total_records: 0,
+            currently_in_jail: 0,
+            on_remand: 0,
+            repeat_detainees: 0,
+            upcoming_hearings_7d: 0,
+            total_legal_fund_bdt: 0,
+          },
+        };
+      }
+    } catch {}
+    return {
+      items: [],
+      summary: {
+        total_records: 0,
+        currently_in_jail: 0,
+        on_remand: 0,
+        repeat_detainees: 0,
+        upcoming_hearings_7d: 0,
+        total_legal_fund_bdt: 0,
+      },
+    };
+  },
+
+  createDetention: async (payload: any): Promise<{ item: DetentionRecord | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/detentions`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'তথ্য সংরক্ষণ করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  addDetentionEpisode: async (
+    recordId: string,
+    payload: Omit<DetentionEpisode, 'episode_no'> & { current_status?: DetentionStatus; actor_id?: string }
+  ): Promise<{ item: DetentionRecord | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/detentions/${encodeURIComponent(recordId)}/episode`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'পুনঃগ্রেপ্তার যোগ করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  updateDetention: async (recordId: string, payload: any): Promise<DetentionRecord | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/detentions/${encodeURIComponent(recordId)}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
   },
 };

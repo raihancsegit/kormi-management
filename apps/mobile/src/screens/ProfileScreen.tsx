@@ -415,6 +415,96 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </View>
       </View>
 
+      {/* Zero-Trust Privacy Controls: Hide Phone, Auto-Delete Chat, FLAG_SECURE */}
+      <View style={[styles.card, { borderColor: '#0284c755' }]}>
+        <Text style={styles.cardTitle}>🛡️ জিরো-ট্রাস্ট প্রাইভেসি ও গোপনীয়তা নিয়ন্ত্রণ</Text>
+        <Text style={styles.cardSub}>
+          আপনার ব্যক্তিগত তথ্য সুরক্ষিত রাখুন — স্ক্রিনশট ও স্ক্রিন-রেকর্ডিং স্বয়ংক্রিয়ভাবে ব্লক (FLAG_SECURE) চালু আছে ✓
+        </Text>
+
+        <TouchableOpacity
+          onPress={async () => {
+            const nextHide = !Boolean(currentUser.hide_phone);
+            const updated = await mobileApi.updatePrivacySettings(currentUser.id, {
+              hide_phone: nextHide,
+            });
+            if (updated && onProfileUpdated) {
+              await onProfileUpdated(updated);
+              Alert.alert(
+                nextHide ? '🔒 মোবাইল নম্বর লুকানো হয়েছে' : '🔓 মোবাইল নম্বর দৃশ্যমান',
+                nextHide
+                  ? 'এখন সাধারণ সহযোদ্ধারা আপনার সিম নম্বর দেখতে পারবে না, তবে অ্যাপের ভেতর থেকে ভয়েস কল/মেসেজ করতে পারবে।'
+                  : 'আপনার এলাকার অনুমোদিত টিম এখন আপনার মোবাইল নম্বর দেখতে পারবে।'
+              );
+            }
+          }}
+          style={{
+            marginTop: 10,
+            padding: 12,
+            borderRadius: 12,
+            backgroundColor: currentUser.hide_phone ? '#052e16' : '#080d1a',
+            borderWidth: 1,
+            borderColor: currentUser.hide_phone ? '#10b981' : '#1e293b',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '900' }}>
+              🔒 আমার মোবাইল নম্বর লুকিয়ে রাখুন
+            </Text>
+            <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
+              চালু রাখলে শুধু ইন-অ্যাপ কল হবে, সিম নম্বর গোপন থাকবে
+            </Text>
+          </View>
+          <Text style={{ color: currentUser.hide_phone ? '#34d399' : '#94a3b8', fontWeight: '900', fontSize: 12 }}>
+            {currentUser.hide_phone ? 'চালু ✓' : 'বন্ধ'}
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={[styles.cardSub, { marginTop: 12, fontWeight: '800' }]}>
+          ⏱️ প্রাইভেট মেসেজ অটো-ডিলিট (Disappearing Chats):
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+          {(
+            [
+              { hrs: 0 as const, label: 'বন্ধ' },
+              { hrs: 24 as const, label: '২৪ ঘণ্টা পর' },
+              { hrs: 168 as const, label: '৭ দিন পর' },
+            ]
+          ).map((opt) => {
+            const active = (currentUser.disappearing_msg_hours || 0) === opt.hrs;
+            return (
+              <TouchableOpacity
+                key={opt.hrs}
+                onPress={async () => {
+                  const updated = await mobileApi.updatePrivacySettings(currentUser.id, {
+                    disappearing_msg_hours: opt.hrs,
+                  });
+                  if (updated && onProfileUpdated) {
+                    await onProfileUpdated(updated);
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  paddingVertical: 8,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  backgroundColor: active ? '#006A4E' : '#080d1a',
+                  borderWidth: 1,
+                  borderColor: active ? '#10b981' : '#1e293b',
+                }}
+              >
+                <Text style={{ color: active ? '#fff' : '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Approval & Verification Audit Trail Card */}
       <View style={[styles.card, { borderColor: '#10b98144' }]}>
         <Text style={styles.cardTitle}>✅ অনুমোদন ও ভেরিফিকেশন বিবরণ (Audit Trail)</Text>

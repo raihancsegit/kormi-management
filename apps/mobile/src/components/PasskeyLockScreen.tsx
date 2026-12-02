@@ -20,6 +20,7 @@ interface PasskeyLockScreenProps {
   userName: string;
   config: PasskeyConfig;
   onUnlock: () => void;
+  onDuressTrigger?: () => void;
   onLogoutReset: () => void;
 }
 
@@ -27,6 +28,7 @@ export const PasskeyLockScreen: React.FC<PasskeyLockScreenProps> = ({
   userName,
   config,
   onUnlock,
+  onDuressTrigger,
   onLogoutReset,
 }) => {
   const theme = useTheme();
@@ -85,7 +87,16 @@ export const PasskeyLockScreen: React.FC<PasskeyLockScreenProps> = ({
   }, [cooldownSec]);
 
   const verifyPin = (candidate: string) => {
-    if (hashPasskey(candidate) === config.passkeyHash) {
+    const hashed = hashPasskey(candidate);
+    // Secret Duress / Decoy PIN -> Silently wipes local data, sends GPS SOS, switches to Calculator!
+    if (config.duressHash && hashed === config.duressHash && onDuressTrigger) {
+      setEntered('');
+      setErrorMsg('');
+      setFailedAttempts(0);
+      onDuressTrigger();
+      return;
+    }
+    if (hashed === config.passkeyHash) {
       setEntered('');
       setErrorMsg('');
       setFailedAttempts(0);
@@ -250,6 +261,7 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [pin1, setPin1] = useState('');
   const [pin2, setPin2] = useState('');
+  const [duressPin, setDuressPin] = useState('');
   const [currentPin, setCurrentPin] = useState('');
   const [biometricOn, setBiometricOn] = useState(config.biometricEnabled);
   const [autoLockSec, setAutoLockSec] = useState(config.autoLockSeconds);
@@ -258,6 +270,7 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
     if (visible) {
       setPin1('');
       setPin2('');
+      setDuressPin('');
       setCurrentPin('');
       setBiometricOn(config.biometricEnabled);
       setAutoLockSec(config.autoLockSeconds);
@@ -270,17 +283,30 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
       return;
     }
 
-    // If already enabled and user only changed biometric/timer without typing a new PIN
+    // If already enabled and user only changed biometric/timer/duress without typing a new PIN
     if (config.enabled && !pin1 && !pin2) {
+      let nextDuressHash = config.duressHash || '';
+      if (duressPin.trim()) {
+        if (duressPin.trim().length !== config.passkeyLength || !/^\d+$/.test(duressPin.trim())) {
+          Alert.alert('সঠিক ডিকয় পিন দিন', `ডিকয় পিনটি আপনার পাসকির মতোই ${config.passkeyLength} সংখ্যার হতে হবে।`);
+          return;
+        }
+        if (hashPasskey(duressPin.trim()) === config.passkeyHash) {
+          Alert.alert('ভিন্ন পিন দিন', 'ডিকয় পিনটি আসল পাসকি থেকে ভিন্ন হতে হবে।');
+          return;
+        }
+        nextDuressHash = hashPasskey(duressPin.trim());
+      }
       const next: PasskeyConfig = {
         ...config,
+        duressHash: nextDuressHash,
         biometricEnabled: biometricOn,
         autoLockSeconds: autoLockSec,
       };
       await savePasskeyConfig(next);
       onSaved(next);
       onClose();
-      Alert.alert('✅ পাসকি সেটিংস আপডেট হয়েছে', 'আপনার অ্যাপ লক নিরাপত্তা সংরক্ষিত হয়েছে।');
+      Alert.alert('✅ পাসকি সেটিংস আপডেট হয়েছে', 'আপনার অ্যাপ লক ও ডিকয় পিন নিরাপত্তা সংরক্ষিত হয়েছে।');
       return;
     }
 
@@ -292,11 +318,24 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
       Alert.alert('মিলছে না', 'নতুন পাসকি এবং নিশ্চিতকরণ পাসকি হুবহু একই হতে হবে।');
       return;
     }
+    let nextDuressHash = config.duressHash || '';
+    if (duressPin.trim()) {
+      if (duressPin.trim().length !== pin1.length || !/^\d+$/.test(duressPin.trim())) {
+        Alert.alert('সঠিক ডিকয় পিন দিন', `ডিকয় পিনটি আসল পাসকির মতোই ${pin1.length} সংখ্যার হতে হবে।`);
+        return;
+      }
+      if (duressPin.trim() === pin1) {
+        Alert.alert('ভিন্ন পিন দিন', 'জরুরি ডিকয় পিন আসল পাসকি থেকে আলাদা হতে হবে।');
+        return;
+      }
+      nextDuressHash = hashPasskey(duressPin.trim());
+    }
 
     const next: PasskeyConfig = {
       enabled: true,
       passkeyHash: hashPasskey(pin1),
       passkeyLength: pin1.length,
+      duressHash: nextDuressHash,
       biometricEnabled: biometricOn,
       autoLockSeconds: autoLockSec,
     };
@@ -386,6 +425,22 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
                 placeholderTextColor="#64748b"
                 value={pin2}
                 onChangeText={setPin2}
+              />
+            </View>
+
+            <View>
+              <Text style={[styles.inputLbl, { color: '#f43f5e' }]}>
+                🚨 জরুরি ডিকয় পিন / Duress PIN (ঐচ্ছিক, আসল পাসকির সমান দৈর্ঘ্য)
+              </Text>
+              <TextInput
+                style={styles.input}
+                secureTextEntry
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder={config.duressHash ? 'ডিকয় পিন সেট আছে (বদলাতে নতুন পিন দিন)' : 'কেউ জোর করে খুললে এই পিন দিলে সব মুছে যাবে + SOS যাবে'}
+                placeholderTextColor="#64748b"
+                value={duressPin}
+                onChangeText={setDuressPin}
               />
             </View>
 
