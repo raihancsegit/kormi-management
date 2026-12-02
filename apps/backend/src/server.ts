@@ -920,6 +920,11 @@ const server = http.createServer(async (req, res) => {
       };
 
       dbStore.users.unshift(newCadre as any);
+      if (body.referred_by_code) {
+        dbStore.applyReferralCode(body.referred_by_code, newCadre.full_name);
+        savePointsToDisk();
+        saveNotificationsToDisk();
+      }
       saveCadresToDisk();
 
       // Notify area superior leader & central admin on their Bell icon!
@@ -1223,6 +1228,11 @@ const server = http.createServer(async (req, res) => {
       };
 
       dbStore.users.unshift(newSocialCadre);
+      if (body.referred_by_code) {
+        dbStore.applyReferralCode(body.referred_by_code, newSocialCadre.full_name);
+        savePointsToDisk();
+        saveNotificationsToDisk();
+      }
       saveCadresToDisk();
 
       if (needsApproval) {
@@ -1709,6 +1719,190 @@ const server = http.createServer(async (req, res) => {
       const msgs = rtcSignalInbox.get(uid) || [];
       rtcSignalInbox.set(uid, []);
       return sendJson(res, 200, { success: true, data: msgs });
+    }
+
+    // =========================================================================
+    // 36. OFFICIAL v1.0.0 EVERYDAY COMMUNITY, POLLS, NOTICES, AID, CALENDAR, JOBS, LEADERBOARD, WISHES
+    // =========================================================================
+    if (pathname === '/api/polls' && method === 'GET') {
+      return sendList(res, dbStore.getPolls(), urlObj);
+    }
+    if (pathname === '/api/polls' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.question_bn || !Array.isArray(body.options_bn) || body.options_bn.length < 2) {
+        return sendJson(res, 400, { success: false, error: 'পোলের প্রশ্ন ও কমপক্ষে ২টি অপশন আবশ্যক।' });
+      }
+      const created = dbStore.createPoll({
+        question_bn: body.question_bn,
+        scope_bn: body.scope_bn || 'সারাদেশ • সকল কর্মী',
+        options_bn: body.options_bn.map((o: any) => String(o).trim()).filter(Boolean),
+        created_by_name: body.created_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'
+      });
+      saveNotificationsToDisk();
+      sendExpoPush('ALL', '🗳️ নতুন দলীয় মতামত পোল', created.question_bn.slice(0, 80));
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/polls/') && pathname.endsWith('/vote') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.votePoll(
+        id,
+        authToken?.sub || body.user_id || 'user-007',
+        body.user_name,
+        Number(body.option_idx)
+      );
+      if (!updated) return sendJson(res, 404, { success: false, error: 'পোল পাওয়া যায়নি।' });
+      saveCadresToDisk();
+      savePointsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    if (pathname === '/api/notices' && method === 'GET') {
+      return sendList(res, dbStore.getNotices(), urlObj);
+    }
+    if (pathname === '/api/notices' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.full_body_bn) {
+        return sendJson(res, 400, { success: false, error: 'শিরোনাম ও বিস্তারিত বিবরণ আবশ্যক।' });
+      }
+      const created = dbStore.addNotice({
+        title_bn: body.title_bn,
+        category: body.category || 'PRESS_RELEASE',
+        summary_bn: body.summary_bn || body.full_body_bn.slice(0, 100),
+        full_body_bn: body.full_body_bn,
+        issued_by_bn: body.issued_by_bn || 'কেন্দ্রীয় দপ্তর সেল'
+      });
+      saveNotificationsToDisk();
+      sendExpoPush('ALL', `📚 নতুন বিজ্ঞপ্তি`, created.title_bn.slice(0, 80));
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
+    if (pathname === '/api/aid' && method === 'GET') {
+      return sendList(res, dbStore.getAidRequests(), urlObj);
+    }
+    if (pathname === '/api/aid' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.description_bn) {
+        return sendJson(res, 400, { success: false, error: 'সহায়তার বিবরণ আবশ্যক।' });
+      }
+      const created = dbStore.addAidRequest({
+        applicant_id: authToken?.sub || body.applicant_id || 'user-007',
+        applicant_name: body.applicant_name || 'মাঠ কর্মী',
+        applicant_phone: body.applicant_phone || '01711000007',
+        unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
+        aid_type: body.aid_type || 'MEDICAL_EMERGENCY',
+        amount_needed_bdt: Number(body.amount_needed_bdt) || 5000,
+        description_bn: body.description_bn
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/aid/') && (method === 'PATCH' || method === 'POST')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateAidStatus(id, body.status || 'APPROVED');
+      if (!updated) return sendJson(res, 404, { success: false, error: 'আবেদন পাওয়া যায়নি।' });
+      saveNotificationsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    if (pathname === '/api/calendar' && method === 'GET') {
+      return sendList(res, dbStore.getCalendarEvents(), urlObj);
+    }
+    if (pathname === '/api/calendar' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.date_bn) {
+        return sendJson(res, 400, { success: false, error: 'কর্মসূচির নাম ও তারিখ আবশ্যক।' });
+      }
+      const created = dbStore.addCalendarEvent({
+        title_bn: body.title_bn,
+        date_bn: body.date_bn,
+        time_bn: body.time_bn || 'সকাল ১০:০০',
+        location_bn: body.location_bn || 'সকল ওয়ার্ড ও ইউনিয়ন কার্যালয়',
+        event_kind: body.event_kind || 'PARTY_MEETING',
+        description_bn: body.description_bn || body.title_bn
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 201, { success: true, data: created });
+    }
+    if (pathname.startsWith('/api/calendar/') && pathname.endsWith('/rsvp') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.toggleCalendarRsvp(
+        id,
+        authToken?.sub || body.user_id || 'user-007',
+        body.user_name
+      );
+      if (!updated) return sendJson(res, 404, { success: false, error: 'ইভেন্ট পাওয়া যায়নি।' });
+      saveCadresToDisk();
+      savePointsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    if (pathname === '/api/opportunities' && method === 'GET') {
+      return sendList(res, dbStore.getYouthOpportunities(), urlObj);
+    }
+    if (pathname === '/api/opportunities' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn) return sendJson(res, 400, { success: false, error: 'শিরোনাম আবশ্যক।' });
+      const created = dbStore.addYouthOpportunity({
+        title_bn: body.title_bn,
+        category: body.category || 'IT_SKILL_TRAINING',
+        organization_bn: body.organization_bn || 'যুব ও ছাত্রলীগ সহায়তা সেল',
+        deadline_bn: body.deadline_bn || 'চলমান',
+        details_bn: body.details_bn || body.title_bn,
+        contact_or_link: body.contact_or_link || '01711000001'
+      });
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
+    if (pathname === '/api/leaderboard' && method === 'GET') {
+      const district = urlObj.searchParams.get('district') || undefined;
+      return sendJson(res, 200, {
+        success: true,
+        data: dbStore.getLeaderboard(district)
+      });
+    }
+
+    if (pathname === '/api/citizen-hub' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          directory: dbStore.getLocalDirectory(),
+          guides: dbStore.getCitizenGuides()
+        }
+      });
+    }
+
+    if (pathname === '/api/wishes' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.target_user_id) {
+        return sendJson(res, 400, { success: false, error: 'প্রাপক আবশ্যক।' });
+      }
+      const fromId = authToken?.sub || body.from_user_id || 'user-007';
+      const fromName = body.from_name || 'সহযোদ্ধা';
+      const isMemorial = body.wish_type === 'MEMORIAL';
+      const title = isMemorial
+        ? `🤲 দোয়া ও শোকবার্তা — ${fromName}`
+        : `🎂 জন্মদিনের শুভেচ্ছা — ${fromName}`;
+      const msg =
+        body.message_bn ||
+        (isMemorial
+          ? 'প্রয়াত নেতার রুহের মাগফিরাত কামনা করছি ও পরিবারের প্রতি গভীর সমবেদনা।'
+          : 'শুভ জন্মদিন সহযোদ্ধা! আপনার সুস্থতা, দীর্ঘায়ু ও সাংগঠনিক সাফল্য কামনা করছি। জয় বাংলা!');
+      const noti = dbStore.addNotification({
+        target_user_id: body.target_user_id,
+        title_bn: title,
+        body_bn: msg,
+        category: 'GENERAL',
+        sender_id: fromId,
+        sender_name: fromName,
+        link_tab: 'comms',
+        link_id: fromId
+      });
+      saveNotificationsToDisk();
+      sendExpoPush(body.target_user_id, title, msg);
+      return sendJson(res, 201, { success: true, data: noti });
     }
 
     // Fallthrough 404

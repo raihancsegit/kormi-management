@@ -39,6 +39,7 @@ import {
 import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
 import { AppDrawerMenu, DrawerAction } from './src/components/AppDrawerMenu';
 import { AwamiPowerHubScreen, PowerHubSubTab } from './src/screens/AwamiPowerHubScreen';
+import { CommunityHubScreen, CommunitySubTab } from './src/screens/CommunityHubScreen';
 import { MobileAuthScreen } from './src/screens/MobileAuthScreen';
 import { FeedAndOpsScreen, HomeSubTab } from './src/screens/FeedAndOpsScreen';
 import { TeamCommsScreen } from './src/screens/TeamCommsScreen';
@@ -47,7 +48,7 @@ import { PartyServicesHubScreen } from './src/screens/PartyServicesHubScreen';
 import { WalkieTalkieScreen } from './src/screens/WalkieTalkieScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 
-type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'ptt' | 'profile';
+type MobileTab = 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'ptt' | 'profile';
 type ServiceSubTab = 'fund' | 'blood' | 'qr' | 'poster' | 'survey';
 
 export default function App() {
@@ -60,6 +61,8 @@ export default function App() {
   const [commsViewMode, setCommsViewMode] = useState<'chat' | 'calls'>('chat');
   const [serviceSubTab, setServiceSubTab] = useState<ServiceSubTab>('fund');
   const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
+  const [communitySubTab, setCommunitySubTab] = useState<CommunitySubTab>('directory');
+  const [largeTextMode, setLargeTextMode] = useState(false);
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
   // Slide-in Drawer Menu + Live Incoming Voice Call State
@@ -117,9 +120,13 @@ export default function App() {
     }
   }, []);
 
-  const handleQuickNavigate = (tab: MobileTab, subTab?: ServiceSubTab | PowerHubSubTab) => {
+  const handleQuickNavigate = (
+    tab: MobileTab,
+    subTab?: ServiceSubTab | PowerHubSubTab | CommunitySubTab
+  ) => {
     if (tab === 'services' && subTab) setServiceSubTab(subTab as ServiceSubTab);
     if (tab === 'power' && subTab) setPowerSubTab(subTab as PowerHubSubTab);
+    if (tab === 'community' && subTab) setCommunitySubTab(subTab as CommunitySubTab);
     setActiveTab(tab);
   };
 
@@ -439,7 +446,9 @@ export default function App() {
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
 
   const safeActiveTab: MobileTab =
-    activeTab === 'power' || allowedTabs.some((t) => t.id === activeTab) ? activeTab : 'home';
+    activeTab === 'power' || activeTab === 'community' || allowedTabs.some((t) => t.id === activeTab)
+      ? activeTab
+      : 'home';
 
   const unreadNotiCount = notifications.filter((n) => !n.is_read).length;
 
@@ -511,6 +520,22 @@ export default function App() {
       case 'POWER':
         setPowerSubTab(action.subTab);
         setActiveTab('power');
+        break;
+      case 'COMMUNITY':
+        setCommunitySubTab(action.subTab);
+        setActiveTab('community');
+        break;
+      case 'TOGGLE_LARGE_TEXT':
+        setLargeTextMode((prev) => {
+          const next = !prev;
+          Alert.alert(
+            next ? '🔠 বড় অক্ষর মোড (A+) চালু হয়েছে' : '🔠 সাধারণ অক্ষর মোড চালু',
+            next
+              ? 'এখন নাগরিক সেবা, পোল, ক্যালেন্ডার ও নোটিশের লেখা আরও বড় ও স্পষ্ট দেখা যাবে।'
+              : 'স্বাভাবিক ফন্ট সাইজে ফিরে যাওয়া হয়েছে।'
+          );
+          return next;
+        });
         break;
       case 'OPEN_NOTIFICATIONS':
         pollAlertsAndInbox(currentUser.id);
@@ -734,6 +759,17 @@ export default function App() {
           <AwamiPowerHubScreen
             currentUser={currentUser}
             initialSubTab={powerSubTab}
+            onPointsChanged={() => syncOfflineAndConfig()}
+          />
+        )}
+
+        {safeActiveTab === 'community' && (
+          <CommunityHubScreen
+            currentUser={currentUser}
+            cadres={cadres}
+            initialSubTab={communitySubTab}
+            largeTextMode={largeTextMode}
+            onOpenChatWith={(peerId) => handleOpenChatFromInbox(peerId)}
             onPointsChanged={() => syncOfflineAndConfig()}
           />
         )}
@@ -1043,6 +1079,7 @@ export default function App() {
         unreadNotiCount={unreadNotiCount}
         unreadMsgCount={unreadMsgCount}
         offlinePendingCount={offlinePendingCount}
+        largeTextMode={largeTextMode}
         onSelectAction={handleDrawerAction}
       />
 

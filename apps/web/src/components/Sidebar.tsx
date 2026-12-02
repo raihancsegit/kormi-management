@@ -35,6 +35,7 @@ export type WebTabType =
   | 'legal'
   | 'partyops'
   | 'alhub'
+  | 'public_services'
   | 'permissions'
   | 'settings';
 
@@ -103,17 +104,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'alhub',
       label: '১৩. মিশন, গুজব ও উইং',
       icon: Megaphone,
-      badge: 'নতুন',
+      badge: 'হাব',
       color: 'text-amber-400'
     },
     {
+      id: 'public_services',
+      label: '১৪. পোল, ত্রাণ ও সেবা',
+      icon: Sparkles,
+      badge: 'v1.0',
+      color: 'text-emerald-400'
+    },
+    {
       id: 'permissions',
-      label: '১৪. রোল ও পারমিশন',
+      label: '১৫. রোল ও পারমিশন',
       icon: Sliders,
       badge: 'অ্যাপ',
       color: 'text-purple-400'
     },
-    { id: 'settings', label: '১৫. সেটিংস ও ক্লাউড', icon: Settings }
+    { id: 'settings', label: '১৬. সেটিংস ও ক্লাউড', icon: Settings }
   ];
 
   const getClearanceLevel = () => {

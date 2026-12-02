@@ -3,14 +3,20 @@ import {
   BloodSosRequest,
   BoothVoterFamily,
   CadreUser,
+  CalendarEventItem,
   CallLogEntry,
+  CitizenServiceGuideItem,
   DailyMissionItem,
   FactCheckItem,
+  HumanitarianAidRequest,
   LearningModuleItem,
+  LocalDirectoryEntry,
   MessageConversationSummary,
   MobileAppConfig,
   PartyEventItem,
   PartyFundTransaction,
+  PartyNoticeDocItem,
+  PartyPollItem,
   PartyWing,
   PointActionType,
   PointActivityEntry,
@@ -23,6 +29,7 @@ import {
   UserRole,
   VoterSurveyEntry,
   WelfareCaseItem,
+  YouthOpportunityItem,
 } from '../types';
 import {
   enqueueOfflineRequest,
@@ -1404,5 +1411,106 @@ export const mobileApi = {
     }[]
   > => {
     return safeRequest(`/rtc/signal?userId=${encodeURIComponent(userId)}`, []);
+  },
+
+  // Official v1.0.0 Everyday Community & Organizational Features
+  getPolls: async (): Promise<PartyPollItem[]> => safeRequest<PartyPollItem[]>('/polls', []),
+
+  votePoll: async (
+    pollId: string,
+    userId: string,
+    userName: string,
+    optionIdx: number
+  ): Promise<PartyPollItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/polls/${encodeURIComponent(pollId)}/vote`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, user_name: userName, option_idx: optionIdx }),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getNotices: async (): Promise<PartyNoticeDocItem[]> =>
+    safeRequest<PartyNoticeDocItem[]>('/notices', []),
+
+  getAidRequests: async (): Promise<HumanitarianAidRequest[]> =>
+    safeRequest<HumanitarianAidRequest[]>('/aid', []),
+
+  submitAidRequest: async (
+    payload: Omit<HumanitarianAidRequest, 'id' | 'status' | 'created_at'>
+  ): Promise<HumanitarianAidRequest | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/aid`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getCalendarEvents: async (): Promise<CalendarEventItem[]> =>
+    safeRequest<CalendarEventItem[]>('/calendar', []),
+
+  toggleCalendarRsvp: async (
+    eventId: string,
+    userId: string,
+    userName: string
+  ): Promise<CalendarEventItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/calendar/${encodeURIComponent(eventId)}/rsvp`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, user_name: userName }),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getYouthOpportunities: async (): Promise<YouthOpportunityItem[]> =>
+    safeRequest<YouthOpportunityItem[]>('/opportunities', []),
+
+  getLeaderboard: async (): Promise<
+    {
+      rank: number;
+      id: string;
+      full_name: string;
+      designation_bn: string;
+      unit_name_bn: string;
+      district_name_bn: string;
+      wing: string;
+      loyalty_points: number;
+      referrals_count: number;
+      certificate_tier_bn: string;
+    }[]
+  > => safeRequest('/leaderboard', []),
+
+  getCitizenHub: async (): Promise<{
+    directory: LocalDirectoryEntry[];
+    guides: CitizenServiceGuideItem[];
+  }> => safeRequest('/citizen-hub', { directory: [], guides: [] }),
+
+  sendWish: async (payload: {
+    from_user_id: string;
+    from_name: string;
+    target_user_id: string;
+    wish_type: 'BIRTHDAY' | 'MEMORIAL';
+    message_bn?: string;
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch(`${activeApiBase}/wishes`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   },
 };

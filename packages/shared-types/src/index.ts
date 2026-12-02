@@ -82,6 +82,10 @@ export interface CadreUser {
   joined_at?: string;
   bio_bn?: string;
   profile_updated_at?: string;
+  referral_code?: string;
+  referred_by_code?: string;
+  referrals_count?: number;
+  birth_month_day?: string;
 }
 
 // 3. Cadre Social Feed & Engagement
@@ -536,4 +540,87 @@ export interface AppNotificationItem {
   is_read: boolean;
   read_by_ids?: string[];
   created_at: string;
+}
+
+// 23. Live 1-Click Party Polls & Internal Opinion Voting
+export interface PartyPollItem {
+  id: string;
+  question_bn: string;
+  scope_bn: string;
+  options_bn: string[];
+  votes_by_option: number[];
+  voted_user_ids: string[];
+  created_by_name: string;
+  status: 'OPEN' | 'CLOSED';
+  created_at: string;
+}
+
+// 24. Official Press Releases, Notices & Party Document Library
+export interface PartyNoticeDocItem {
+  id: string;
+  title_bn: string;
+  category: 'PRESS_RELEASE' | 'CONSTITUTION' | 'MANIFESTO' | 'HISTORY' | 'DIRECTIVE';
+  summary_bn: string;
+  full_body_bn: string;
+  issued_by_bn: string;
+  published_at: string;
+}
+
+// 25. Humanitarian Relief, Medical & Distress Aid Applications
+export interface HumanitarianAidRequest {
+  id: string;
+  applicant_id: string;
+  applicant_name: string;
+  applicant_phone: string;
+  unit_name_bn: string;
+  aid_type: 'MEDICAL_EMERGENCY' | 'FLOOD_DISASTER' | 'POOR_FAMILY_RELIEF' | 'STUDENT_SCHOLARSHIP';
+  amount_needed_bdt: number;
+  description_bn: string;
+  status: 'PENDING' | 'APPROVED' | 'DELIVERED';
+  created_at: string;
+}
+
+// 26. Party Event Calendar & National Days (with RSVP)
+export interface CalendarEventItem {
+  id: string;
+  title_bn: string;
+  date_bn: string;
+  time_bn: string;
+  location_bn: string;
+  event_kind: 'NATIONAL_DAY' | 'PARTY_MEETING' | 'RALLY' | 'TRAINING';
+  description_bn: string;
+  rsvp_user_ids: string[];
+}
+
+// 27. Youth Jobs, IT Skills & Probashi Safe Migration Help Desk
+export interface YouthOpportunityItem {
+  id: string;
+  title_bn: string;
+  category: 'GOVT_JOB' | 'PRIVATE_JOB' | 'IT_SKILL_TRAINING' | 'PROBASHI_MIGRATION';
+  organization_bn: string;
+  deadline_bn: string;
+  details_bn: string;
+  contact_or_link: string;
+}
+
+// 28. Local Emergency Numbers & Leader Directory (1-Tap Call)
+export interface LocalDirectoryEntry {
+  id: string;
+  title_bn: string;
+  category: 'PARTY_LEADER' | 'POLICE_THANA' | 'FIRE_SERVICE' | 'HOSPITAL_AMBULANCE' | 'ELECTRICITY' | 'ADMIN_UNO';
+  area_bn: string;
+  phone: string;
+  note_bn?: string;
+}
+
+// 29. Citizen Government Service Step-by-Step Bangla Guides
+export interface CitizenServiceGuideItem {
+  id: string;
+  title_bn: string;
+  icon: string;
+  office_bn: string;
+  summary_bn: string;
+  required_docs_bn: string[];
+  steps_bn: string[];
+  helpline?: string;
 }

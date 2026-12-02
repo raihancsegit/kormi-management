@@ -22,8 +22,24 @@ interface FeedAndOpsScreenProps {
   permissions: RolePermissions;
   initialSubTab?: HomeSubTab;
   onQuickNavigate?: (
-    tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'ptt' | 'profile',
-    subTab?: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' | 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare'
+    tab: 'home' | 'comms' | 'complaint' | 'services' | 'power' | 'community' | 'ptt' | 'profile',
+    subTab?:
+      | 'fund'
+      | 'blood'
+      | 'qr'
+      | 'poster'
+      | 'survey'
+      | 'missions'
+      | 'factcheck'
+      | 'learning'
+      | 'booth'
+      | 'welfare'
+      | 'directory'
+      | 'guides'
+      | 'polls_notices'
+      | 'calendar'
+      | 'aid_jobs'
+      | 'leaderboard'
   ) => void;
 }
 
@@ -613,6 +629,60 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   bg: '#1e293b',
                   border: '#64748b66',
                   onPress: () => setSubTab('legal'),
+                },
+                {
+                  icon: '🏛️',
+                  title: 'কমিটি ও জরুরি নম্বর',
+                  desc: 'এলাকার নেতা, থানা, ফায়ার ও হাসপাতাল কল',
+                  pts: '১ চাপে কল',
+                  bg: '#064e3b',
+                  border: '#10b98166',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'directory'),
+                },
+                {
+                  icon: '📋',
+                  title: 'সরকারি নাগরিক সেবা',
+                  desc: 'ভাতা, জন্ম নিবন্ধন, NID ও জমি খতিয়ান গাইড',
+                  pts: 'জনসেবা',
+                  bg: '#0c4a6e',
+                  border: '#38bdf866',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'guides'),
+                },
+                {
+                  icon: '🗳️',
+                  title: 'পোল, নোটিশ ও লাইব্রেরি',
+                  desc: 'দলীয় মতামত ভোট, প্রেস রিলিজ ও গঠনতন্ত্র',
+                  pts: '+১০ পয়েন্ট',
+                  bg: '#312e81',
+                  border: '#818cf866',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'polls_notices'),
+                },
+                {
+                  icon: '📅',
+                  title: 'ক্যালেন্ডার ও RSVP',
+                  desc: 'জাতীয় দিবস ও মিটিংয়ে উপস্থিতি নিশ্চিত',
+                  pts: '+১০ পয়েন্ট',
+                  bg: '#134e4a',
+                  border: '#2dd4bf66',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'calendar'),
+                },
+                {
+                  icon: '🤝',
+                  title: 'মানবিক ত্রাণ ও চাকরি',
+                  desc: 'চিকিৎসা/ত্রাণ আবেদন, আইটি স্কিল ও প্রবাসী ডেস্ক',
+                  pts: 'সহায়তা',
+                  bg: '#451a03',
+                  border: '#f59e0b66',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'aid_jobs'),
+                },
+                {
+                  icon: '🏆',
+                  title: 'সেরা কর্মী ও সনদ',
+                  desc: 'টপ ১০ লিডারবোর্ড, ডিজিটাল সনদ ও রেফারেল',
+                  pts: '+২৫ রেফার',
+                  bg: '#4c1d95',
+                  border: '#a78bfa66',
+                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'leaderboard'),
                 },
                 {
                   icon: '🪪',

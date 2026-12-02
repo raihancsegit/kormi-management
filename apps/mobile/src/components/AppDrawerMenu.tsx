@@ -22,6 +22,8 @@ export type DrawerAction =
   | { type: 'TAB'; tab: 'comms' | 'complaint' | 'ptt' | 'profile'; commsSub?: 'chat' | 'calls' }
   | { type: 'SERVICES'; subTab: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' }
   | { type: 'POWER'; subTab: 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare' }
+  | { type: 'COMMUNITY'; subTab: 'directory' | 'guides' | 'polls_notices' | 'calendar' | 'aid_jobs' | 'leaderboard' }
+  | { type: 'TOGGLE_LARGE_TEXT' }
   | { type: 'OPEN_NOTIFICATIONS' }
   | { type: 'OPEN_MESSENGER_INBOX' }
   | { type: 'DISGUISE_LOCK' }
@@ -36,6 +38,7 @@ interface AppDrawerMenuProps {
   unreadNotiCount: number;
   unreadMsgCount: number;
   offlinePendingCount: number;
+  largeTextMode?: boolean;
   onSelectAction: (action: DrawerAction) => void;
 }
 
@@ -47,6 +50,7 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
   unreadNotiCount,
   unreadMsgCount,
   offlinePendingCount,
+  largeTextMode = false,
   onSelectAction,
 }) => {
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -208,6 +212,35 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
               '#4f46e5'
             )}
 
+            {/* 1B. Everyday Citizen & Organizational Services (v1.0) */}
+            <Text style={styles.sectionTitle}>🌟 সবার প্রতিদিনের সেবা ও সুবিধা</Text>
+            {renderItem('🏛️', 'এলাকার পূর্ণ কমিটি ও জরুরি নম্বর', () =>
+              trigger({ type: 'COMMUNITY', subTab: 'directory' })
+            )}
+            {renderItem('📋', 'সরকারি ও নাগরিক সেবা গাইড', () =>
+              trigger({ type: 'COMMUNITY', subTab: 'guides' })
+            )}
+            {renderItem(
+              '🗳️',
+              'দলীয় পোল, নোটিশ ও লাইব্রেরি',
+              () => trigger({ type: 'COMMUNITY', subTab: 'polls_notices' }),
+              '+১০',
+              '#059669'
+            )}
+            {renderItem('📅', 'ইভেন্ট ক্যালেন্ডার ও RSVP', () =>
+              trigger({ type: 'COMMUNITY', subTab: 'calendar' })
+            )}
+            {renderItem('🤝', 'মানবিক ত্রাণ ও চাকরি/প্রবাসী ডেস্ক', () =>
+              trigger({ type: 'COMMUNITY', subTab: 'aid_jobs' })
+            )}
+            {renderItem(
+              '🏆',
+              'সেরা কর্মী, সনদ, রেফারেল ও শুভেচ্ছা',
+              () => trigger({ type: 'COMMUNITY', subTab: 'leaderboard' }),
+              'টপ ১০',
+              '#d97706'
+            )}
+
             {/* 2. Communication & Calls */}
             <Text style={styles.sectionTitle}>💬 যোগাযোগ, মেসেঞ্জার ও কল</Text>
             {renderItem(
@@ -329,6 +362,13 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
 
             {/* 6. Profile, Security & Account */}
             <Text style={styles.sectionTitle}>🔐 প্রোফাইল ও নিরাপত্তা</Text>
+            {renderItem(
+              '🔠',
+              largeTextMode ? 'বড় অক্ষর মোড (A+) — চালু আছে' : 'বড় অক্ষর মোড (A+) চালু করুন',
+              () => trigger({ type: 'TOGGLE_LARGE_TEXT' }),
+              largeTextMode ? 'ON' : 'A+',
+              largeTextMode ? '#10b981' : '#334155'
+            )}
             {renderItem('🪪', 'আমার আইডি, ছবি ও পয়েন্ট লগ', () =>
               trigger({ type: 'TAB', tab: 'profile' })
             )}
@@ -355,7 +395,7 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
             </TouchableOpacity>
 
             <Text style={styles.versionFooter}>
-              বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ • v2.2.0 • জয় বাংলা
+              বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ • v1.0.0 • জয় বাংলা
             </Text>
           </ScrollView>
         </Animated.View>

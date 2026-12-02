@@ -23,7 +23,12 @@ import {
   WelfareCaseItem,
   BoothVoterFamily,
   AppNotificationItem,
-  MessageConversationSummary
+  MessageConversationSummary,
+  PartyPollItem,
+  PartyNoticeDocItem,
+  HumanitarianAidRequest,
+  CalendarEventItem,
+  YouthOpportunityItem
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -674,5 +679,115 @@ export const api = {
       // ignore
     }
     dbStore.markThreadRead(userId, peerId);
-  }
+  },
+
+  // 14. Official v1.0.0 Polls, Official Notices, Humanitarian Aid, Calendar, Youth Jobs & Leaderboard
+  getPolls: (): Promise<PartyPollItem[]> => safeFetch('/polls', () => dbStore.getPolls()),
+
+  createPoll: async (payload: {
+    question_bn: string;
+    scope_bn: string;
+    options_bn: string[];
+    created_by_name: string;
+  }): Promise<PartyPollItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/polls`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.createPoll(payload);
+  },
+
+  getNotices: (): Promise<PartyNoticeDocItem[]> =>
+    safeFetch('/notices', () => dbStore.getNotices()),
+
+  createNotice: async (
+    payload: Omit<PartyNoticeDocItem, 'id' | 'published_at'>
+  ): Promise<PartyNoticeDocItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/notices`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addNotice(payload);
+  },
+
+  getAidRequests: (): Promise<HumanitarianAidRequest[]> =>
+    safeFetch('/aid', () => dbStore.getAidRequests()),
+
+  updateAidStatus: async (
+    id: string,
+    status: HumanitarianAidRequest['status']
+  ): Promise<HumanitarianAidRequest | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/aid/${id}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.updateAidStatus(id, status);
+  },
+
+  getCalendarEvents: (): Promise<CalendarEventItem[]> =>
+    safeFetch('/calendar', () => dbStore.getCalendarEvents()),
+
+  createCalendarEvent: async (
+    payload: Omit<CalendarEventItem, 'id' | 'rsvp_user_ids'>
+  ): Promise<CalendarEventItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/calendar`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addCalendarEvent(payload);
+  },
+
+  getYouthOpportunities: (): Promise<YouthOpportunityItem[]> =>
+    safeFetch('/opportunities', () => dbStore.getYouthOpportunities()),
+
+  createYouthOpportunity: async (
+    payload: Omit<YouthOpportunityItem, 'id'>
+  ): Promise<YouthOpportunityItem> => {
+    try {
+      const res = await fetch(`${API_BASE}/opportunities`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (res.ok) return (await res.json()).data;
+    } catch {}
+    return dbStore.addYouthOpportunity(payload);
+  },
+
+  getLeaderboard: (): Promise<
+    {
+      rank: number;
+      id: string;
+      full_name: string;
+      designation_bn: string;
+      unit_name_bn: string;
+      district_name_bn: string;
+      wing: string;
+      avatar_url?: string;
+      loyalty_points: number;
+      referrals_count: number;
+      certificate_tier_bn: string;
+    }[]
+  > => safeFetch('/leaderboard', () => dbStore.getLeaderboard())
 };

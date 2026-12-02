@@ -28,7 +28,14 @@ import {
   WelfareCaseItem,
   BoothVoterFamily,
   AppNotificationItem,
-  MessageConversationSummary
+  MessageConversationSummary,
+  PartyPollItem,
+  PartyNoticeDocItem,
+  HumanitarianAidRequest,
+  CalendarEventItem,
+  YouthOpportunityItem,
+  LocalDirectoryEntry,
+  CitizenServiceGuideItem
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -52,7 +59,14 @@ import {
   SEED_LEARNING_MODULES,
   SEED_WELFARE_CASES,
   SEED_BOOTH_FAMILIES,
-  SEED_NOTIFICATIONS
+  SEED_NOTIFICATIONS,
+  SEED_PARTY_POLLS,
+  SEED_PARTY_NOTICES,
+  SEED_AID_REQUESTS,
+  SEED_CALENDAR_EVENTS,
+  SEED_YOUTH_OPPORTUNITIES,
+  SEED_LOCAL_DIRECTORY,
+  SEED_CITIZEN_GUIDES
 } from './seed-data';
 
 export function paginateArray<T>(items: T[], page = 1, limit = 15): PaginatedResult<T> {
@@ -97,6 +111,13 @@ export class KormiDatabaseStore {
   public welfareCases: WelfareCaseItem[] = [...SEED_WELFARE_CASES];
   public boothFamilies: BoothVoterFamily[] = [...SEED_BOOTH_FAMILIES];
   public notifications: AppNotificationItem[] = [...SEED_NOTIFICATIONS];
+  public partyPolls: PartyPollItem[] = [...SEED_PARTY_POLLS];
+  public partyNotices: PartyNoticeDocItem[] = [...SEED_PARTY_NOTICES];
+  public aidRequests: HumanitarianAidRequest[] = [...SEED_AID_REQUESTS];
+  public calendarEvents: CalendarEventItem[] = [...SEED_CALENDAR_EVENTS];
+  public youthOpportunities: YouthOpportunityItem[] = [...SEED_YOUTH_OPPORTUNITIES];
+  public localDirectory: LocalDirectoryEntry[] = [...SEED_LOCAL_DIRECTORY];
+  public citizenGuides: CitizenServiceGuideItem[] = [...SEED_CITIZEN_GUIDES];
   public pushTokens: Record<string, string> = {};
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
@@ -964,6 +985,281 @@ export class KormiDatabaseStore {
       }
     }
     return count;
+  }
+
+  // =========================================================================
+  // OFFICIAL v1.0.0 EVERYDAY FEATURES: POLLS, NOTICES, AID, CALENDAR, JOBS, LEADERBOARD, WISHES
+  // =========================================================================
+  public getPolls(): PartyPollItem[] {
+    return this.partyPolls;
+  }
+
+  public createPoll(
+    data: Omit<PartyPollItem, 'id' | 'votes_by_option' | 'voted_user_ids' | 'status' | 'created_at'>
+  ): PartyPollItem {
+    const item: PartyPollItem = {
+      ...data,
+      id: `poll-${Date.now()}`,
+      votes_by_option: data.options_bn.map(() => 0),
+      voted_user_ids: [],
+      status: 'OPEN',
+      created_at: 'এইমাত্র'
+    };
+    this.partyPolls.unshift(item);
+    this.addNotification({
+      target_user_id: 'ALL',
+      title_bn: '🗳️ নতুন দলীয় মতামত পোল',
+      body_bn: item.question_bn.slice(0, 95),
+      category: 'GENERAL',
+      link_tab: 'community'
+    });
+    return item;
+  }
+
+  public votePoll(
+    pollId: string,
+    userId: string,
+    userName: string | undefined,
+    optionIdx: number
+  ): PartyPollItem | null {
+    const poll = this.partyPolls.find((p) => p.id === pollId);
+    if (!poll || optionIdx < 0 || optionIdx >= poll.options_bn.length) return null;
+    if (!poll.voted_user_ids.includes(userId)) {
+      poll.voted_user_ids.push(userId);
+      poll.votes_by_option[optionIdx] = (poll.votes_by_option[optionIdx] || 0) + 1;
+      this.awardPoints({
+        cadre_id: userId,
+        cadre_name: userName,
+        action_type: 'VOTER_SURVEY',
+        points: 10,
+        title_bn: 'দলীয় পোলে মতামত প্রদান',
+        description_bn: `পোল ভোট: ${poll.question_bn.slice(0, 65)}`,
+        reference_id: poll.id,
+        verified_by: 'পোল সিস্টেম'
+      });
+    }
+    return poll;
+  }
+
+  public getNotices(): PartyNoticeDocItem[] {
+    return this.partyNotices;
+  }
+
+  public addNotice(data: Omit<PartyNoticeDocItem, 'id' | 'published_at'>): PartyNoticeDocItem {
+    const item: PartyNoticeDocItem = {
+      ...data,
+      id: `doc-${Date.now()}`,
+      published_at: 'এইমাত্র'
+    };
+    this.partyNotices.unshift(item);
+    this.addNotification({
+      target_user_id: 'ALL',
+      title_bn: `📚 নতুন অফিসিয়াল বিজ্ঞপ্তি: ${item.title_bn.slice(0, 60)}`,
+      body_bn: item.summary_bn.slice(0, 95),
+      category: 'GENERAL',
+      link_tab: 'community'
+    });
+    return item;
+  }
+
+  public getAidRequests(): HumanitarianAidRequest[] {
+    return this.aidRequests;
+  }
+
+  public addAidRequest(
+    data: Omit<HumanitarianAidRequest, 'id' | 'status' | 'created_at'>
+  ): HumanitarianAidRequest {
+    const item: HumanitarianAidRequest = {
+      ...data,
+      id: `aid-${Date.now()}`,
+      status: 'PENDING',
+      created_at: 'এইমাত্র'
+    };
+    this.aidRequests.unshift(item);
+    this.addNotification({
+      target_user_id: 'user-001',
+      title_bn: `🤝 নতুন মানবিক সহায়তা আবেদন (${item.applicant_name})`,
+      body_bn: `${item.unit_name_bn} — ৳${item.amount_needed_bdt}: ${item.description_bn.slice(0, 75)}`,
+      category: 'WELFARE',
+      sender_id: item.applicant_id,
+      sender_name: item.applicant_name,
+      link_tab: 'public_services'
+    });
+    return item;
+  }
+
+  public updateAidStatus(
+    id: string,
+    status: HumanitarianAidRequest['status']
+  ): HumanitarianAidRequest | null {
+    const item = this.aidRequests.find((a) => a.id === id);
+    if (!item) return null;
+    item.status = status;
+    this.addNotification({
+      target_user_id: item.applicant_id,
+      title_bn:
+        status === 'DELIVERED'
+          ? '✅ মানবিক সহায়তা হস্তান্তর সম্পন্ন!'
+          : status === 'APPROVED'
+          ? '✅ আপনার মানবিক সহায়তা আবেদন অনুমোদিত!'
+          : '🤝 মানবিক সহায়তা স্ট্যাটাস আপডেট',
+      body_bn: `আবেদন (৳${item.amount_needed_bdt}): ${item.description_bn.slice(0, 70)}`,
+      category: 'WELFARE',
+      link_tab: 'community'
+    });
+    return item;
+  }
+
+  public getCalendarEvents(): CalendarEventItem[] {
+    return this.calendarEvents;
+  }
+
+  public addCalendarEvent(data: Omit<CalendarEventItem, 'id' | 'rsvp_user_ids'>): CalendarEventItem {
+    const item: CalendarEventItem = {
+      ...data,
+      id: `cal-${Date.now()}`,
+      rsvp_user_ids: []
+    };
+    this.calendarEvents.unshift(item);
+    this.addNotification({
+      target_user_id: 'ALL',
+      title_bn: `📅 নতুন দলীয় কর্মসূচি: ${item.title_bn.slice(0, 60)}`,
+      body_bn: `${item.date_bn} • ${item.time_bn} • ${item.location_bn}`,
+      category: 'GENERAL',
+      link_tab: 'community'
+    });
+    return item;
+  }
+
+  public toggleCalendarRsvp(
+    eventId: string,
+    userId: string,
+    userName?: string
+  ): CalendarEventItem | null {
+    const ev = this.calendarEvents.find((e) => e.id === eventId);
+    if (!ev) return null;
+    const idx = ev.rsvp_user_ids.indexOf(userId);
+    if (idx >= 0) {
+      ev.rsvp_user_ids.splice(idx, 1);
+    } else {
+      ev.rsvp_user_ids.push(userId);
+      this.awardPoints({
+        cadre_id: userId,
+        cadre_name: userName,
+        action_type: 'EVENT_CHECKIN',
+        points: 10,
+        title_bn: 'কর্মসূচিতে উপস্থিতি নিশ্চিত (RSVP)',
+        description_bn: `${ev.title_bn} (${ev.date_bn})`,
+        reference_id: ev.id,
+        verified_by: 'ক্যালেন্ডার সিস্টেম'
+      });
+    }
+    return ev;
+  }
+
+  public getYouthOpportunities(): YouthOpportunityItem[] {
+    return this.youthOpportunities;
+  }
+
+  public addYouthOpportunity(data: Omit<YouthOpportunityItem, 'id'>): YouthOpportunityItem {
+    const item: YouthOpportunityItem = { ...data, id: `opp-${Date.now()}` };
+    this.youthOpportunities.unshift(item);
+    return item;
+  }
+
+  public getLocalDirectory(): LocalDirectoryEntry[] {
+    return this.localDirectory;
+  }
+
+  public getCitizenGuides(): CitizenServiceGuideItem[] {
+    return this.citizenGuides;
+  }
+
+  // Single-pass Ranked Monthly Top Cadres Leaderboard (Zero N+1!)
+  public getLeaderboard(district?: string): {
+    rank: number;
+    id: string;
+    full_name: string;
+    designation_bn: string;
+    unit_name_bn: string;
+    district_name_bn: string;
+    wing: string;
+    avatar_url?: string;
+    loyalty_points: number;
+    referrals_count: number;
+    certificate_tier_bn: string;
+  }[] {
+    const filtered = this.users.filter((u) => {
+      if ((u.approval_status || 'APPROVED') !== 'APPROVED') return false;
+      if (district && district !== 'ALL') {
+        return (u.district_name_bn || '').includes(district) || (u.unit_name_bn || '').includes(district);
+      }
+      return true;
+    });
+    const sorted = [...filtered].sort((a, b) => (b.loyalty_points || 0) - (a.loyalty_points || 0));
+    return sorted.slice(0, 25).map((u, i) => {
+      const pts = u.loyalty_points || 0;
+      const tier =
+        pts >= 800
+          ? '🥇 প্লাটিনাম শ্রেষ্ঠ সংগঠক সনদ'
+          : pts >= 500
+          ? '🥈 গোল্ড সক্রিয় কর্মী সনদ'
+          : pts >= 250
+          ? '🥉 সিলভার তৃণমূল যোদ্ধা সনদ'
+          : '⛵ নিবন্ধিত কর্মী সনদ';
+      return {
+        rank: i + 1,
+        id: u.id,
+        full_name: u.full_name,
+        designation_bn: u.designation_bn || 'দলীয় কর্মী',
+        unit_name_bn: u.unit_name_bn || 'বাংলাদেশ আওয়ামী লীগ',
+        district_name_bn: u.district_name_bn || 'ঢাকা',
+        wing: u.wing || 'AWAMI_LEAGUE',
+        avatar_url: u.avatar_url,
+        loyalty_points: pts,
+        referrals_count: u.referrals_count || 0,
+        certificate_tier_bn: tier
+      };
+    });
+  }
+
+  public getOrCreateReferralCode(userId: string): string {
+    const u = this.users.find((x) => x.id === userId);
+    if (!u) return 'AL-1971';
+    if (!u.referral_code) {
+      const suffix = u.phone ? u.phone.slice(-4) : String(Math.floor(1000 + Math.random() * 9000));
+      u.referral_code = `AL-${suffix}`;
+    }
+    return u.referral_code;
+  }
+
+  public applyReferralCode(refCode: string | undefined, newCadreName: string): CadreUser | null {
+    const clean = (refCode || '').trim().toUpperCase();
+    if (!clean) return null;
+    const referrer = this.users.find((u) => {
+      const code = u.referral_code || (u.phone ? `AL-${u.phone.slice(-4)}` : '');
+      return code.toUpperCase() === clean;
+    });
+    if (!referrer) return null;
+    referrer.referral_code = clean;
+    referrer.referrals_count = (referrer.referrals_count || 0) + 1;
+    this.awardPoints({
+      cadre_id: referrer.id,
+      cadre_name: referrer.full_name,
+      action_type: 'CADRE_RECRUIT',
+      points: 25,
+      title_bn: 'নতুন কর্মী/সমর্থক যুক্ত করেছেন (রেফারেল)',
+      description_bn: `আপনার রেফারেল কোড (${clean}) ব্যবহার করে ${newCadreName} নিবন্ধন করেছেন!`,
+      verified_by: 'রেফারেল সিস্টেম'
+    });
+    this.addNotification({
+      target_user_id: referrer.id,
+      title_bn: `🎉 +২৫ পয়েন্ট! ${newCadreName} আপনার রেফারেলে যুক্ত হয়েছেন`,
+      body_bn: `আপনার মোট রেফারেল এখন ${referrer.referrals_count} জন। জয় বাংলা!`,
+      category: 'POINTS',
+      link_tab: 'profile'
+    });
+    return referrer;
   }
 }
 

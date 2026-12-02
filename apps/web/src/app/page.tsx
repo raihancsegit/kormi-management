@@ -32,6 +32,7 @@ import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { PartyOperationsControl } from '@/components/PartyOperationsControl';
 import { AwamiLeagueHub } from '@/components/AwamiLeagueHub';
+import { PublicServicesAdmin } from '@/components/PublicServicesAdmin';
 import { RolePermissionManager } from '@/components/RolePermissionManager';
 import { SystemSettings } from '@/components/SystemSettings';
 import {
@@ -549,6 +550,10 @@ function DashboardInner() {
 
           {activeTab === 'alhub' && (
             <AwamiLeagueHub currentUser={user} cadres={cadres} />
+          )}
+
+          {activeTab === 'public_services' && (
+            <PublicServicesAdmin currentUser={user} />
           )}
 
           {activeTab === 'permissions' && <RolePermissionManager />}
