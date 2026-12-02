@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
-import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
+import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 
 interface ComplaintScreenProps {
   currentUser: CadreUser;
@@ -51,20 +51,16 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const [submitting, setSubmitting] = useState(false);
 
   const handleAttachPhoto = async (useCamera = false) => {
-    const picked = useCamera
-      ? await takePhotoWithCamera()
-      : await pickPhotoFromGallery();
-    if (picked) {
-      setAttachedPhotos((prev) => [...prev, { name: picked.name, url: picked.uri }]);
-      Alert.alert('ছবি যুক্ত হয়েছে ✓', `${picked.name} আপনার ডিভাইস থেকে সংযুক্ত হয়েছে।`);
-      return;
+    const outcome = useCamera
+      ? await takePhotoWithCameraDetailed()
+      : await pickPhotoFromGalleryDetailed();
+    if (outcome.status === 'ok') {
+      setAttachedPhotos((prev) => [
+        ...prev,
+        { name: outcome.photo.name, url: outcome.photo.uri },
+      ]);
+      Alert.alert('ছবি যুক্ত হয়েছে ✓', `${outcome.photo.name} আপনার ডিভাইস থেকে সংযুক্ত হয়েছে।`);
     }
-    const nextPhoto = SAMPLE_EVIDENCE_PHOTOS[attachedPhotos.length % SAMPLE_EVIDENCE_PHOTOS.length];
-    setAttachedPhotos((prev) => [
-      ...prev,
-      { name: `প্রমাণ_ছবি_${prev.length + 1}.jpg`, url: nextPhoto.url },
-    ]);
-    Alert.alert('ছবি যুক্ত হয়েছে', 'নমুনা প্রমাণের ছবি সংযুক্ত করা হয়েছে।');
   };
 
   const handleSubmit = async () => {

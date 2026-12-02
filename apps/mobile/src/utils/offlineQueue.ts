@@ -6,6 +6,55 @@ const OFFLINE_QUEUE_KEY = 'kormi_mobile_offline_queue_v1';
 const API_BASE_KEY = 'kormi_mobile_api_base_v1';
 const AUTH_TOKEN_KEY = 'kormi_mobile_auth_token_v1';
 const DISGUISE_PIN_KEY = 'kormi_mobile_disguise_pin_v1';
+const PASSKEY_CONFIG_KEY = 'kormi_mobile_passkey_config_v1';
+
+export interface PasskeyConfig {
+  enabled: boolean;
+  passkeyHash: string;
+  passkeyLength: number;
+  biometricEnabled: boolean;
+  autoLockSeconds: number; // 0 = immediate on background, 60 = 1 min, 300 = 5 min
+}
+
+export const DEFAULT_PASSKEY_CONFIG: PasskeyConfig = {
+  enabled: false,
+  passkeyHash: '',
+  passkeyLength: 4,
+  biometricEnabled: true,
+  autoLockSeconds: 0,
+};
+
+// Lightweight salted deterministic hash so raw passkey is never stored in plain text
+export function hashPasskey(rawPin: string): string {
+  const salted = `AL-KORMI-PASSKEY-2026::${rawPin.trim()}::JOY-BANGLA`;
+  let h1 = 0xdeadbeef ^ salted.length;
+  let h2 = 0x41c6ce57 ^ salted.length;
+  for (let i = 0; i < salted.length; i++) {
+    const ch = salted.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(16).padStart(8, '0')}${(h1 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export async function savePasskeyConfig(cfg: PasskeyConfig): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PASSKEY_CONFIG_KEY, JSON.stringify(cfg));
+  } catch {}
+}
+
+export async function loadPasskeyConfig(): Promise<PasskeyConfig> {
+  try {
+    const raw = await AsyncStorage.getItem(PASSKEY_CONFIG_KEY);
+    if (!raw) return DEFAULT_PASSKEY_CONFIG;
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_PASSKEY_CONFIG, ...parsed };
+  } catch {
+    return DEFAULT_PASSKEY_CONFIG;
+  }
+}
 
 export async function saveDisguisePin(pin: string): Promise<void> {
   try {

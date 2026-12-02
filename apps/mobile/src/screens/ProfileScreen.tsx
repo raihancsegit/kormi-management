@@ -21,13 +21,16 @@ import {
   setApiBase,
 } from '../config/api';
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
-import { pickPhotoFromGallery, takePhotoWithCamera } from '../utils/deviceHardware';
+import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { clearLocalPrivacyCache, saveDisguisePin } from '../utils/offlineQueue';
 
 interface ProfileScreenProps {
   currentUser: CadreUser;
   permissions: RolePermissions;
   disguisePin?: string;
+  passkeyEnabled?: boolean;
+  onOpenPasskeySetup?: () => void;
+  onLockAppNow?: () => void;
   onChangeDisguisePin?: (pin: string) => void;
   onActivateDisguise?: () => void;
   onRefreshPermissions: () => Promise<void>;
@@ -41,6 +44,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   currentUser,
   permissions,
   disguisePin = '1971',
+  passkeyEnabled = false,
+  onOpenPasskeySetup,
+  onLockAppNow,
   onChangeDisguisePin,
   onActivateDisguise,
   onRefreshPermissions,
@@ -122,14 +128,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   };
 
   const handlePickAvatar = async (source: 'camera' | 'gallery') => {
-    const picked =
-      source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
-    if (picked?.uri) {
-      setEditAvatar(picked.uri);
-      Alert.alert('ছবি নির্বাচিত ✓', 'আপনার নতুন প্রোফাইল ছবি যুক্ত হয়েছে। নিচে "সংরক্ষণ করুন" ট্যাপ করুন।');
-    } else {
-      Alert.alert('অনুমতি প্রয়োজন', 'ছবি বাছাই করতে ক্যামেরা বা গ্যালারির অনুমতি দিন।');
+    const outcome =
+      source === 'camera'
+        ? await takePhotoWithCameraDetailed()
+        : await pickPhotoFromGalleryDetailed();
+    if (outcome.status === 'ok') {
+      setEditAvatar(outcome.photo.uri);
+      Alert.alert(
+        'ছবি নির্বাচিত ✓',
+        'আপনার নতুন প্রোফাইল ছবি যুক্ত হয়েছে। নিচে "সংরক্ষণ করুন" ট্যাপ করুন।'
+      );
     }
+    // If canceled -> stay quiet cleanly! If denied -> deviceHardware already showed Settings prompt!
   };
 
   const handleSaveProfile = async () => {
@@ -339,6 +349,66 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </TouchableOpacity>
           </View>
         )}
+      </View>
+
+      {/* Passkey & Biometric App Lock Protection Card */}
+      <View style={[styles.card, { borderColor: passkeyEnabled ? '#10b98188' : '#f59e0b66', backgroundColor: '#071a14' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={styles.cardTitle}>🔐 পাসকি ও ফিঙ্গারপ্রিন্ট অ্যাপ লক</Text>
+          <View
+            style={{
+              backgroundColor: passkeyEnabled ? '#10b98133' : '#f59e0b22',
+              borderWidth: 1,
+              borderColor: passkeyEnabled ? '#10b981' : '#f59e0b',
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+              borderRadius: 99,
+            }}
+          >
+            <Text style={{ color: passkeyEnabled ? '#34d399' : '#fbbf24', fontSize: 10, fontWeight: '900' }}>
+              {passkeyEnabled ? 'সক্রিয় ✓' : 'বন্ধ'}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.cardSub}>
+          আপনার ফোন অন্য কেউ হাতে নিলেও পাসকি বা ফিঙ্গারপ্রিন্ট ছাড়া অ্যাপে ঢুকতে পারবে না।
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {onOpenPasskeySetup && (
+            <TouchableOpacity
+              onPress={onOpenPasskeySetup}
+              style={{
+                flex: 1,
+                backgroundColor: '#10b981',
+                borderRadius: 11,
+                paddingVertical: 10,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#03150e', fontSize: 12, fontWeight: '900' }} numberOfLines={1}>
+                {passkeyEnabled ? '⚙️ পাসকি পরিবর্তন / বন্ধ' : '🔐 পাসকি চালু করুন'}
+              </Text>
+            </TouchableOpacity>
+          )}
+          {passkeyEnabled && onLockAppNow && (
+            <TouchableOpacity
+              onPress={onLockAppNow}
+              style={{
+                paddingHorizontal: 14,
+                backgroundColor: '#1e293b',
+                borderWidth: 1,
+                borderColor: '#34d39966',
+                borderRadius: 11,
+                paddingVertical: 10,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#34d399', fontSize: 12, fontWeight: '900' }} numberOfLines={1}>
+                🔒 লক করুন
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Approval & Verification Audit Trail Card */}

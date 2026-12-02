@@ -11,6 +11,7 @@ import {
   ScrollView,
   Vibration,
   Linking,
+  AppState,
 } from 'react-native';
 import {
   AppNotificationItem,
@@ -30,13 +31,18 @@ import {
 } from './src/config/api';
 import {
   clearUserSession,
+  DEFAULT_PASSKEY_CONFIG,
   flushOfflineQueue,
   getOfflineQueue,
   loadDisguisePin,
+  loadPasskeyConfig,
   loadUserSession,
+  PasskeyConfig,
+  savePasskeyConfig,
   saveUserSession,
 } from './src/utils/offlineQueue';
 import { DisguiseCalculatorLock } from './src/components/DisguiseCalculatorLock';
+import { PasskeyLockScreen, PasskeySetupModal } from './src/components/PasskeyLockScreen';
 import { AppDrawerMenu, DrawerAction } from './src/components/AppDrawerMenu';
 import { AwamiPowerHubScreen, PowerHubSubTab } from './src/screens/AwamiPowerHubScreen';
 import { CommunityHubScreen, CommunitySubTab } from './src/screens/CommunityHubScreen';
@@ -79,9 +85,13 @@ export default function App() {
     speakerOn: boolean;
   } | null>(null);
 
-  // Panic Calculator Disguise Lock + Facebook-Style Bell Notifications & Messenger Inbox
+  // Panic Calculator Disguise Lock + Post-Login Passkey/Biometric App Lock
   const [disguiseLocked, setDisguiseLocked] = useState(false);
   const [disguisePin, setDisguisePin] = useState('1971');
+  const [passkeyConfig, setPasskeyConfig] = useState<PasskeyConfig>(DEFAULT_PASSKEY_CONFIG);
+  const [isPasskeyLocked, setIsPasskeyLocked] = useState(false);
+  const [showPasskeySetup, setShowPasskeySetup] = useState(false);
+  const backgroundAtRef = useRef<number | null>(null);
   const [notifications, setNotifications] = useState<AppNotificationItem[]>([]);
   const [showNotiModal, setShowNotiModal] = useState(false);
   const [notiFilter, setNotiFilter] = useState<'ALL' | 'UNREAD'>('ALL');
@@ -224,13 +234,46 @@ export default function App() {
   useEffect(() => {
     (async () => {
       await initSavedApiBase();
-      const [saved, savedPin] = await Promise.all([loadUserSession(), loadDisguisePin()]);
+      const [saved, savedPin, savedPasskey] = await Promise.all([
+        loadUserSession(),
+        loadDisguisePin(),
+        loadPasskeyConfig(),
+      ]);
       if (savedPin) setDisguisePin(savedPin);
+      if (savedPasskey) {
+        setPasskeyConfig(savedPasskey);
+        if (saved && savedPasskey.enabled && savedPasskey.passkeyHash) {
+          setIsPasskeyLocked(true);
+        }
+      }
       if (saved) setCurrentUser(saved);
       setRestoringSession(false);
       await syncOfflineAndConfig(saved);
     })();
   }, []);
+
+  // Auto-Lock App with Passkey whenever returning from Background!
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' || nextState === 'inactive') {
+        backgroundAtRef.current = Date.now();
+      } else if (nextState === 'active') {
+        if (
+          currentUser &&
+          passkeyConfig.enabled &&
+          passkeyConfig.passkeyHash &&
+          backgroundAtRef.current !== null
+        ) {
+          const elapsedSec = (Date.now() - backgroundAtRef.current) / 1000;
+          if (elapsedSec >= (passkeyConfig.autoLockSeconds || 0)) {
+            setIsPasskeyLocked(true);
+          }
+        }
+        backgroundAtRef.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, [currentUser, passkeyConfig]);
 
   // Instant Panic Calculator Disguise Screen!
   if (disguiseLocked) {
@@ -238,6 +281,26 @@ export default function App() {
       <DisguiseCalculatorLock
         secretPin={disguisePin}
         onUnlock={() => setDisguiseLocked(false)}
+      />
+    );
+  }
+
+  // Post-Login Passkey / Biometric App Lock Screen!
+  if (currentUser && passkeyConfig.enabled && passkeyConfig.passkeyHash && isPasskeyLocked) {
+    return (
+      <PasskeyLockScreen
+        userName={currentUser.full_name}
+        config={passkeyConfig}
+        onUnlock={() => setIsPasskeyLocked(false)}
+        onLogoutReset={async () => {
+          const resetCfg: PasskeyConfig = { ...DEFAULT_PASSKEY_CONFIG };
+          await savePasskeyConfig(resetCfg);
+          setPasskeyConfig(resetCfg);
+          setIsPasskeyLocked(false);
+          setAuthToken(null);
+          await clearUserSession();
+          setCurrentUser(null);
+        }}
       />
     );
   }
@@ -537,6 +600,16 @@ export default function App() {
           return next;
         });
         break;
+      case 'OPEN_PASSKEY_SETUP':
+        setShowPasskeySetup(true);
+        break;
+      case 'LOCK_APP_NOW':
+        if (passkeyConfig.enabled && passkeyConfig.passkeyHash) {
+          setIsPasskeyLocked(true);
+        } else {
+          setShowPasskeySetup(true);
+        }
+        break;
       case 'OPEN_NOTIFICATIONS':
         pollAlertsAndInbox(currentUser.id);
         setShowNotiModal(true);
@@ -781,6 +854,9 @@ export default function App() {
             currentUser={currentUser}
             permissions={permissions}
             disguisePin={disguisePin}
+            passkeyEnabled={passkeyConfig.enabled}
+            onOpenPasskeySetup={() => setShowPasskeySetup(true)}
+            onLockAppNow={() => setIsPasskeyLocked(true)}
             onChangeDisguisePin={(p) => setDisguisePin(p)}
             onActivateDisguise={() => setDisguiseLocked(true)}
             onRefreshPermissions={() => syncOfflineAndConfig()}
@@ -1080,7 +1156,17 @@ export default function App() {
         unreadMsgCount={unreadMsgCount}
         offlinePendingCount={offlinePendingCount}
         largeTextMode={largeTextMode}
+        passkeyEnabled={passkeyConfig.enabled}
         onSelectAction={handleDrawerAction}
+      />
+
+      {/* Post-Login Passkey & Biometric App Lock Setup Modal */}
+      <PasskeySetupModal
+        visible={showPasskeySetup}
+        config={passkeyConfig}
+        onClose={() => setShowPasskeySetup(false)}
+        onSaved={(next) => setPasskeyConfig(next)}
+        onLockNow={() => setIsPasskeyLocked(true)}
       />
 
       {/* Live Incoming Voice Call Modal (via /api/rtc/signal) */}

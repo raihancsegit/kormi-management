@@ -19,14 +19,19 @@
                          },
                  "android":  {
                                  "package":  "com.kormishakti.app",
-                                 "versionCode":  11,
+                                 "versionCode":  12,
                                  "permissions":  [
                                                      "ACCESS_COARSE_LOCATION",
                                                      "ACCESS_FINE_LOCATION",
                                                      "CAMERA",
+                                                     "READ_MEDIA_IMAGES",
+                                                     "READ_EXTERNAL_STORAGE",
+                                                     "WRITE_EXTERNAL_STORAGE",
                                                      "RECORD_AUDIO",
                                                      "VIBRATE",
-                                                     "RECEIVE_BOOT_COMPLETED"
+                                                     "RECEIVE_BOOT_COMPLETED",
+                                                     "USE_BIOMETRIC",
+                                                     "USE_FINGERPRINT"
                                                  ],
                                  "adaptiveIcon":  {
                                                       "foregroundImage":  "./assets/adaptive-icon.png",
@@ -45,6 +50,19 @@
                                                          "usesCleartextTraffic":  true,
                                                          "kotlinVersion":  "1.9.25"
                                                      }
+                                     }
+                                 ],
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "photosPermission":  "প্রোফাইল ছবি ও প্রমাণ যুক্ত করতে গ্যালারি ব্যবহারের অনুমতি দিন।",
+                                         "cameraPermission":  "সরাসরি ছবি তোলার জন্য ক্যামেরা ব্যবহারের অনুমতি দিন।"
+                                     }
+                                 ],
+                                 [
+                                     "expo-local-authentication",
+                                     {
+                                         "faceIDPermission":  "আপনার কর্মী অ্যাপ সুরক্ষিত রাখতে বায়োমেট্রিক পাসকি ব্যবহার করুন।"
                                      }
                                  ]
                              ],
