@@ -759,3 +759,35 @@ export interface DetentionRecord {
   created_at: string;
   updated_at: string;
 }
+
+// 32. Day-Wise Public Social Media & Narrative Monitoring Tracker
+export type SocialPlatform =
+  | 'FACEBOOK'
+  | 'YOUTUBE'
+  | 'INSTAGRAM'
+  | 'LINKEDIN'
+  | 'X_TWITTER'
+  | 'TIKTOK'
+  | 'NEWS_PORTAL';
+
+export type MonitorSentiment =
+  | 'CRITICAL_OPPOSITION'
+  | 'DISINFO_RUMOR'
+  | 'NEUTRAL_NEWS'
+  | 'SUPPORTIVE';
+
+export interface SocialMediaMonitorEntry {
+  id: string;
+  date_iso: string; // YYYY-MM-DD (Day-wise grouping key!)
+  platform: SocialPlatform;
+  source_name: string; // Public page / channel / portal name
+  post_url: string;
+  title_or_excerpt: string;
+  sentiment: MonitorSentiment;
+  keywords_matched: string[];
+  source_type: 'LIVE_AUTO_SCAN' | 'MEDIA_CELL_LOG';
+  response_status: 'PENDING_REVIEW' | 'FACT_CHECK_PUBLISHED' | 'REPORTED_PLATFORM' | 'MONITORING';
+  counter_response_bn?: string;
+  logged_by_name?: string;
+  created_at: string;
+}

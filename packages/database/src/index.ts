@@ -43,7 +43,8 @@ import {
   DetentionRecord,
   DetentionEpisode,
   DetentionStatus,
-  SecurityAuditEntry
+  SecurityAuditEntry,
+  SocialMediaMonitorEntry
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -305,6 +306,7 @@ export class KormiDatabaseStore {
     }
   ];
   public pushTokens: Record<string, string> = {};
+  public socialMonitorEntries: SocialMediaMonitorEntry[] = [];
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -316,13 +318,43 @@ export class KormiDatabaseStore {
     return KormiDatabaseStore.instance;
   }
 
-  // Geo Methods
+  // Geo Methods (100% REAL LIVE COMPUTED CADRE COUNTS — ZERO STATIC NUMBERS!)
   public getDivisions(): GeoUnit[] {
-    return this.divisions;
+    return this.divisions.map((div) => {
+      const bnClean = div.bn_name.replace(/বিভাগ/g, '').trim();
+      const count = this.users.filter((u) => {
+        const d = (u.division_name_bn || '').trim();
+        return (
+          (d && (d.includes(bnClean) || bnClean.includes(d))) ||
+          u.unit_id === div.id
+        );
+      }).length;
+      const activity_level: GeoUnit['activity_level'] =
+        count >= 3 ? 'high' : count >= 1 ? 'medium' : 'low';
+      return {
+        ...div,
+        cadre_count: count,
+        activity_level
+      };
+    });
   }
 
-  public getDistrictsByDivision(divisionId: string): GeoUnit[] {
-    return this.districts.filter(d => d.parent_id === divisionId);
+  public getDistrictsByDivision(divisionId?: string): GeoUnit[] {
+    const base = divisionId
+      ? this.districts.filter((d) => d.parent_id === divisionId)
+      : this.districts;
+    return base.map((dist) => {
+      const bnClean = dist.bn_name.replace(/জেলা/g, '').trim();
+      const count = this.users.filter((u) => {
+        const d = (u.district_name_bn || '').trim();
+        return (d && (d.includes(bnClean) || bnClean.includes(d))) || u.unit_id === dist.id;
+      }).length;
+      return {
+        ...dist,
+        cadre_count: count,
+        activity_level: count >= 2 ? 'high' : count >= 1 ? 'medium' : 'low'
+      };
+    });
   }
 
   public getUpazilasByDistrict(districtId: string): GeoUnit[] {
@@ -943,9 +975,44 @@ export class KormiDatabaseStore {
     return item;
   }
 
-  // KPIs
+  // 100% REAL LIVE COMPUTED KPIs (ZERO HARDCODED STATIC NUMBERS!)
   public getKPIs(): DashboardKPIs {
-    return this.kpis;
+    const totalCadres = this.users.length;
+    const approvedActive = this.users.filter(
+      (u) => u.is_active !== false && (u.approval_status || 'APPROVED') === 'APPROVED'
+    ).length;
+    const activePrograms = this.fieldTasks.length + this.partyEvents.length;
+    const pendingDossiers = this.dossiers.filter(
+      (d) => d.status !== 'ACTION_TAKEN' && d.status !== 'DISMISSED'
+    ).length;
+    const criticalDossiers = this.dossiers.filter(
+      (d) =>
+        (d.severity === 'CRITICAL_EMERGENCY' || d.severity === 'HIGH') &&
+        d.status !== 'ACTION_TAKEN' &&
+        d.status !== 'DISMISSED'
+    ).length;
+    const activeSos = this.sosAlerts.filter((s) => s.status === 'ACTIVE').length;
+    const totalBoothEntries = this.boothFamilies.length + this.e10Tallies.length;
+    const votedCount = this.boothFamilies.filter((b) => b.voted_status === 'VOTED').length;
+    const boothReadinessPct =
+      this.boothFamilies.length > 0
+        ? Math.round((votedCount / this.boothFamilies.length) * 1000) / 10
+        : this.e10Tallies.length > 0
+        ? 100
+        : 0;
+    const approvedPct =
+      totalCadres > 0 ? Math.round((approvedActive / totalCadres) * 1000) / 10 : 0;
+
+    return {
+      total_cadres: totalCadres,
+      cadre_growth_pct: approvedPct,
+      active_today_programs: activePrograms,
+      pending_dossiers: pendingDossiers,
+      critical_red_alerts: criticalDossiers + activeSos,
+      booth_readiness_pct: boothReadinessPct,
+      total_booths: totalBoothEntries,
+      online_cadres_count: approvedActive
+    };
   }
 
   // =========================================================================
@@ -1704,6 +1771,46 @@ export class KormiDatabaseStore {
     }
     rec.updated_at = new Date().toISOString().split('T')[0];
     return rec;
+  }
+
+  // =========================================================================
+  // DAY-WISE PUBLIC SOCIAL MEDIA MONITOR & COUNTER-NARRATIVE TRACKER
+  // =========================================================================
+  public getSocialMonitorEntries(): SocialMediaMonitorEntry[] {
+    return this.socialMonitorEntries;
+  }
+
+  public addSocialMonitorEntry(
+    data: Omit<SocialMediaMonitorEntry, 'id' | 'created_at'>
+  ): SocialMediaMonitorEntry {
+    // Deduplicate by exact post_url
+    const existing = this.socialMonitorEntries.find(
+      (x) => x.post_url && data.post_url && x.post_url.trim().toLowerCase() === data.post_url.trim().toLowerCase()
+    );
+    if (existing) return existing;
+
+    const nowStr = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    const entry: SocialMediaMonitorEntry = {
+      ...data,
+      id: `sm-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      created_at: nowStr
+    };
+    this.socialMonitorEntries.unshift(entry);
+    // Sort newest date first
+    this.socialMonitorEntries.sort((a, b) => (b.date_iso || '').localeCompare(a.date_iso || ''));
+    return entry;
+  }
+
+  public updateSocialMonitorEntry(
+    id: string,
+    updates: Partial<Pick<SocialMediaMonitorEntry, 'response_status' | 'counter_response_bn' | 'sentiment'>>
+  ): SocialMediaMonitorEntry | null {
+    const item = this.socialMonitorEntries.find((x) => x.id === id);
+    if (!item) return null;
+    if (updates.response_status) item.response_status = updates.response_status;
+    if (updates.counter_response_bn !== undefined) item.counter_response_bn = updates.counter_response_bn;
+    if (updates.sentiment) item.sentiment = updates.sentiment;
+    return item;
   }
 }
 

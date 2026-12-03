@@ -2,7 +2,7 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { dbStore, paginateArray } from '@kormi/database';
-import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry } from '@kormi/shared-types';
+import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment } from '@kormi/shared-types';
 import {
   SECURITY_HEADERS,
   MAX_BODY_BYTES,
@@ -32,6 +32,7 @@ const COMMUNITY_PERSIST_FILE = path.join(__dirname, '..', 'kormi-community-store
 const DETENTIONS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-detentions-store.enc.json');
 const AUDIT_PERSIST_FILE = path.join(__dirname, '..', 'kormi-audit-store.enc.json');
 const REVOKED_PERSIST_FILE = path.join(__dirname, '..', 'kormi-revoked-store.json');
+const MEDIA_MONITOR_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-monitor-store.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -365,8 +366,18 @@ try {
       dbStore.revokedBeforeByUser = savedRev;
     }
   }
+  if (fs.existsSync(MEDIA_MONITOR_PERSIST_FILE)) {
+    const savedMon = JSON.parse(fs.readFileSync(MEDIA_MONITOR_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedMon)) {
+      dbStore.socialMonitorEntries = savedMon;
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
+}
+
+function saveMediaMonitorToDisk() {
+  try { fs.writeFileSync(MEDIA_MONITOR_PERSIST_FILE, JSON.stringify(dbStore.socialMonitorEntries.slice(0, 600), null, 2), 'utf8'); } catch {}
 }
 
 function saveDetentionsToDisk() {
@@ -666,18 +677,12 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 4. Geographic Districts
+    // 4. Geographic Districts (100% Live Computed Counts!)
     if (pathname === '/api/geo/districts' && method === 'GET') {
-      const divisionId = urlObj.searchParams.get('divisionId');
-      if (divisionId) {
-        return sendJson(res, 200, {
-          success: true,
-          data: dbStore.getDistrictsByDivision(divisionId)
-        });
-      }
+      const divisionId = urlObj.searchParams.get('divisionId') || undefined;
       return sendJson(res, 200, {
         success: true,
-        data: dbStore.districts
+        data: dbStore.getDistrictsByDivision(divisionId)
       });
     }
 
@@ -2875,6 +2880,225 @@ const server = http.createServer(async (req, res) => {
         severity: 'INFO'
       });
       saveAuditLogsToDisk();
+      return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // =========================================================================
+    // 39. DAY-WISE PUBLIC SOCIAL MEDIA MONITOR & LIVE RSS/YOUTUBE SCANNER
+    // =========================================================================
+    if (pathname === '/api/media-monitor' && method === 'GET') {
+      const dateFilter = urlObj.searchParams.get('date') || '';
+      const platformFilter = urlObj.searchParams.get('platform') || 'ALL';
+      const sentimentFilter = urlObj.searchParams.get('sentiment') || 'ALL';
+      const q = (urlObj.searchParams.get('query') || '').trim().toLowerCase();
+
+      const allItems = dbStore.getSocialMonitorEntries();
+      const daySummary: Record<string, { total: number; critical: number; disinfo: number }> = {};
+      const platformSummary: Record<string, number> = {};
+      for (const item of allItems) {
+        const d = item.date_iso || new Date().toISOString().split('T')[0];
+        if (!daySummary[d]) daySummary[d] = { total: 0, critical: 0, disinfo: 0 };
+        daySummary[d].total += 1;
+        if (item.sentiment === 'CRITICAL_OPPOSITION') daySummary[d].critical += 1;
+        if (item.sentiment === 'DISINFO_RUMOR') daySummary[d].disinfo += 1;
+        platformSummary[item.platform] = (platformSummary[item.platform] || 0) + 1;
+      }
+
+      let filtered = allItems;
+      if (dateFilter && dateFilter !== 'ALL') {
+        filtered = filtered.filter((i) => i.date_iso === dateFilter);
+      }
+      if (platformFilter && platformFilter !== 'ALL') {
+        filtered = filtered.filter((i) => i.platform === platformFilter);
+      }
+      if (sentimentFilter && sentimentFilter !== 'ALL') {
+        filtered = filtered.filter((i) => i.sentiment === sentimentFilter);
+      }
+      if (q) {
+        filtered = filtered.filter(
+          (i) =>
+            i.title_or_excerpt.toLowerCase().includes(q) ||
+            i.source_name.toLowerCase().includes(q) ||
+            i.post_url.toLowerCase().includes(q)
+        );
+      }
+
+      return sendList(res, filtered, urlObj, {
+        day_summary: daySummary,
+        platform_summary: platformSummary
+      });
+    }
+
+    if (pathname === '/api/media-monitor' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_or_excerpt || !body.source_name) {
+        return sendJson(res, 400, { success: false, error: 'পেজ/চ্যানেলের নাম ও পোস্টের বিবরণ আবশ্যক।' });
+      }
+      const actorId = authToken?.sub || body.logged_by_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      const created = dbStore.addSocialMonitorEntry({
+        date_iso: (body.date_iso || new Date().toISOString().split('T')[0]).slice(0, 10),
+        platform: (body.platform || 'FACEBOOK') as SocialPlatform,
+        source_name: String(body.source_name).trim(),
+        post_url: String(body.post_url || '').trim(),
+        title_or_excerpt: String(body.title_or_excerpt).trim(),
+        sentiment: (body.sentiment || 'CRITICAL_OPPOSITION') as MonitorSentiment,
+        keywords_matched: Array.isArray(body.keywords_matched) ? body.keywords_matched : ['আওয়ামী লীগ'],
+        source_type: 'MEDIA_CELL_LOG',
+        response_status: 'PENDING_REVIEW',
+        logged_by_name: actor?.full_name || body.logged_by_name || 'মিডিয়া সেল'
+      });
+      saveMediaMonitorToDisk();
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
+    if (pathname.startsWith('/api/media-monitor/live-scan') && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const keyword = String(body.keyword || 'আওয়ামী লীগ').trim();
+      const platformScope = String(body.platform || 'ALL').toUpperCase();
+
+      const detectPlatform = (url: string, src: string): SocialPlatform => {
+        const u = (url + ' ' + src).toLowerCase();
+        if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YOUTUBE';
+        if (u.includes('facebook.com') || u.includes('fb.com') || u.includes('fb.watch')) return 'FACEBOOK';
+        if (u.includes('instagram.com')) return 'INSTAGRAM';
+        if (u.includes('linkedin.com')) return 'LINKEDIN';
+        if (u.includes('tiktok.com')) return 'TIKTOK';
+        if (u.includes('twitter.com') || u.includes('x.com')) return 'X_TWITTER';
+        return 'NEWS_PORTAL';
+      };
+
+      const classifySentiment = (text: string): MonitorSentiment => {
+        const lower = text.toLowerCase();
+        const disinfoWords = ['গুজব', 'ভুয়া', 'ভুয়া', 'ডিপফেক', 'অপপ্রচার', 'fake', 'rumor', 'deepfake', 'hoax', 'মিথ্যা'];
+        const criticalWords = ['বিরোধ', 'সমালোচন', 'বিক্ষোভ', 'প্রতিবাদ', 'অভিযোগ', 'হামলা', 'নিষিদ্ধ', 'মামলা', 'গ্রেপ্তার', 'পতন', 'critic', 'protest', 'against', 'ban', 'arrest', 'attack', 'oppos'];
+        const supportWords = ['স্বাগত', 'উন্নয়ন', 'জয় বাংলা', 'সমর্থন', 'সাফল্য', 'support', 'rally', 'victory'];
+        if (disinfoWords.some((w) => lower.includes(w))) return 'DISINFO_RUMOR';
+        if (criticalWords.some((w) => lower.includes(w))) return 'CRITICAL_OPPOSITION';
+        if (supportWords.some((w) => lower.includes(w))) return 'SUPPORTIVE';
+        return 'NEUTRAL_NEWS';
+      };
+
+      const stripHtml = (s: string) =>
+        s
+          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+          .replace(/<[^>]+>/g, '')
+          .replace(/&amp;/g, '&')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .trim();
+
+      const queries: { q: string; forcedPlatform?: SocialPlatform }[] = [];
+      if (platformScope === 'ALL' || platformScope === 'NEWS_PORTAL') {
+        queries.push({ q: keyword });
+      }
+      if (platformScope === 'ALL' || platformScope === 'YOUTUBE') {
+        queries.push({ q: `${keyword} youtube`, forcedPlatform: 'YOUTUBE' });
+      }
+      if (platformScope === 'ALL' || platformScope === 'FACEBOOK') {
+        queries.push({ q: `${keyword} facebook`, forcedPlatform: 'FACEBOOK' });
+      }
+      if (platformScope === 'ALL' || platformScope === 'INSTAGRAM') {
+        queries.push({ q: `${keyword} instagram`, forcedPlatform: 'INSTAGRAM' });
+      }
+      if (platformScope === 'ALL' || platformScope === 'LINKEDIN') {
+        queries.push({ q: `${keyword} linkedin`, forcedPlatform: 'LINKEDIN' });
+      }
+
+      const addedItems: SocialMediaMonitorEntry[] = [];
+      let scannedCount = 0;
+
+      for (const itemQ of queries) {
+        try {
+          const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(itemQ.q)}&hl=bn&gl=BD&ceid=BD:bn`;
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const resp = await fetch(rssUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0 KormiMediaMonitor/1.0' },
+            signal: ctrl.signal
+          });
+          clearTimeout(timer);
+          if (!resp.ok) continue;
+          const xml = await resp.text();
+          const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+          for (const rawItem of itemMatches.slice(0, 8)) {
+            scannedCount++;
+            const titleMatch = rawItem.match(/<title>([\s\S]*?)<\/title>/);
+            const linkMatch = rawItem.match(/<link>([\s\S]*?)<\/link>/);
+            const pubMatch = rawItem.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+            const srcMatch = rawItem.match(/<source[^>]*>([\s\S]*?)<\/source>/);
+            const title = titleMatch ? stripHtml(titleMatch[1]) : '';
+            const link = linkMatch ? stripHtml(linkMatch[1]) : '';
+            const sourceName = srcMatch ? stripHtml(srcMatch[1]) : 'পাবলিক অনলাইন সোর্স';
+            if (!title || !link) continue;
+            let dateIso = new Date().toISOString().split('T')[0];
+            if (pubMatch) {
+              const parsedDate = new Date(pubMatch[1]);
+              if (!Number.isNaN(parsedDate.getTime())) {
+                dateIso = parsedDate.toISOString().split('T')[0];
+              }
+            }
+            const detected = detectPlatform(link, sourceName + ' ' + title);
+            const finalPlatform =
+              detected !== 'NEWS_PORTAL'
+                ? detected
+                : itemQ.forcedPlatform && (title.toLowerCase().includes(itemQ.forcedPlatform.toLowerCase()) || sourceName.toLowerCase().includes(itemQ.forcedPlatform.toLowerCase()))
+                ? itemQ.forcedPlatform
+                : detected;
+
+            const prevLen = dbStore.socialMonitorEntries.length;
+            const entry = dbStore.addSocialMonitorEntry({
+              date_iso: dateIso,
+              platform: finalPlatform,
+              source_name: sourceName,
+              post_url: link,
+              title_or_excerpt: title,
+              sentiment: classifySentiment(title),
+              keywords_matched: [keyword],
+              source_type: 'LIVE_AUTO_SCAN',
+              response_status: 'PENDING_REVIEW',
+              logged_by_name: 'লাইভ অটো-স্ক্যানার'
+            });
+            if (dbStore.socialMonitorEntries.length > prevLen) {
+              addedItems.push(entry);
+            }
+          }
+        } catch {
+          // ignore network hiccup on individual RSS feed
+        }
+      }
+
+      if (addedItems.length > 0) saveMediaMonitorToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: `লাইভ স্ক্যান সম্পন্ন: ${scannedCount}টি পাবলিক পোস্ট যাচাই করে ${addedItems.length}টি নতুন পোস্ট তারিখ অনুযায়ী যুক্ত হয়েছে।`,
+        data: { scanned_count: scannedCount, added_count: addedItems.length, items: addedItems }
+      });
+    }
+
+    if (pathname.startsWith('/api/media-monitor/') && !pathname.endsWith('/live-scan') && (method === 'PATCH' || method === 'PUT')) {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const updated = dbStore.updateSocialMonitorEntry(id, {
+        response_status: body.response_status,
+        counter_response_bn: body.counter_response_bn,
+        sentiment: body.sentiment
+      });
+      if (!updated) return sendJson(res, 404, { success: false, error: 'এন্ট্রি পাওয়া যায়নি।' });
+      if (body.publish_fact_check && body.counter_response_bn) {
+        dbStore.addFactCheck({
+          rumor_claim_bn: `[${updated.platform}] ${updated.source_name}: ${updated.title_or_excerpt}`,
+          verdict: updated.sentiment === 'DISINFO_RUMOR' ? 'FALSE_RUMOR' : 'MISLEADING',
+          truth_explanation_bn: body.counter_response_bn,
+          share_reply_bn: `🔍 সত্যতা যাচাই: ${body.counter_response_bn} — বাংলাদেশ আওয়ামী লীগ মিডিয়া সেল।`,
+          source_proof_bn: updated.post_url || updated.source_name,
+          reported_by_name: 'কেন্দ্রীয় মিডিয়া মনিটরিং সেল'
+        });
+        saveNotificationsToDisk();
+      }
+      saveMediaMonitorToDisk();
       return sendJson(res, 200, { success: true, data: updated });
     }
 

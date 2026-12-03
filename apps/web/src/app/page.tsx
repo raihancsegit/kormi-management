@@ -186,14 +186,18 @@ function DashboardInner() {
     }
     loadLiveData();
 
-    // Auto-poll every 6 seconds so new Mobile App registrations, pending approvals & complaints show up live!
+    // Auto-poll every 6 seconds so KPIs, Division counts, registrations, pending approvals & complaints show up live!
     const pollTimer = setInterval(async () => {
       try {
-        const [liveCadres, sbCadres, liveDossiers] = await Promise.all([
+        const [liveKpis, liveDivs, liveCadres, sbCadres, liveDossiers] = await Promise.all([
+          api.getKPIs(),
+          api.getDivisions(),
           api.getCadres(),
           supabaseGetCadres(),
           api.getDossiers()
         ]);
+        if (liveKpis) setKpis(liveKpis);
+        if (liveDivs?.length) setDivisions(liveDivs);
         const combinedMap = new Map<string, CadreUser>();
         (liveCadres || []).forEach((c) => combinedMap.set(c.id, c));
         (sbCadres || []).forEach((c) => {

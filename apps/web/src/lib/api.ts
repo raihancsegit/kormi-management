@@ -32,7 +32,11 @@ import {
   DetentionRecord,
   DetentionEpisode,
   DetentionStatus,
-  SecurityAuditEntry
+  SecurityAuditEntry,
+  SocialMediaMonitorEntry,
+  E10TallySubmission,
+  VoterRecord,
+  EmergencySOSAlert
 } from '@kormi/shared-types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
@@ -925,5 +929,124 @@ export const api = {
     } catch {
       return { ok: false, message: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
     }
+  },
+
+  // 15. Real E-10 Tallies, Voters, SOS Alerts & Day-Wise Social Media Monitor
+  getE10Tallies: (): Promise<E10TallySubmission[]> =>
+    safeFetch('/e10-tallies', () => dbStore.getE10Tallies()),
+
+  submitE10Tally: async (payload: any): Promise<E10TallySubmission | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/e10-tallies`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getVoters: (query?: string): Promise<VoterRecord[]> => {
+    const qs = query?.trim() ? `?query=${encodeURIComponent(query.trim())}` : '';
+    return safeFetch(`/voters${qs}`, () => dbStore.searchVoters(query));
+  },
+
+  addVoter: async (payload: any): Promise<VoterRecord | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/voters`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(4000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getSosAlerts: (): Promise<EmergencySOSAlert[]> =>
+    safeFetch('/sos', () => dbStore.getSosAlerts()),
+
+  getMediaMonitor: async (params?: {
+    date?: string;
+    platform?: string;
+    sentiment?: string;
+    query?: string;
+  }): Promise<{
+    items: SocialMediaMonitorEntry[];
+    day_summary: Record<string, { total: number; critical: number; disinfo: number }>;
+    platform_summary: Record<string, number>;
+  }> => {
+    const qs = new URLSearchParams();
+    if (params?.date && params.date !== 'ALL') qs.set('date', params.date);
+    if (params?.platform && params.platform !== 'ALL') qs.set('platform', params.platform);
+    if (params?.sentiment && params.sentiment !== 'ALL') qs.set('sentiment', params.sentiment);
+    if (params?.query?.trim()) qs.set('query', params.query.trim());
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor?${qs.toString()}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          day_summary: json.day_summary || {},
+          platform_summary: json.platform_summary || {}
+        };
+      }
+    } catch {}
+    return { items: [], day_summary: {}, platform_summary: {} };
+  },
+
+  addMediaMonitorEntry: async (payload: any): Promise<SocialMediaMonitorEntry | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  runLiveMediaScan: async (payload: {
+    keyword: string;
+    platform?: string;
+  }): Promise<{ ok: boolean; message?: string; scanned_count: number; added_count: number }> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/live-scan`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return {
+        ok: res.ok,
+        message: json.message || json.error,
+        scanned_count: json.data?.scanned_count || 0,
+        added_count: json.data?.added_count || 0
+      };
+    } catch {
+      return { ok: false, message: 'লাইভ স্ক্যানে সংযোগ পাওয়া যায়নি।', scanned_count: 0, added_count: 0 };
+    }
+  },
+
+  updateMediaMonitorEntry: async (id: string, payload: any): Promise<SocialMediaMonitorEntry | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
   }
 };

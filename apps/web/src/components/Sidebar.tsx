@@ -80,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'feed', label: '৫. মাঠ সোশ্যাল ফিড', icon: MessageSquare, color: 'text-emerald-400' },
     { id: 'gismap', label: '৬. জিআইএস ওয়ার-রুম', icon: MapPin, color: 'text-cyan-400' },
     { id: 'radio', label: '৭. ওয়াকি-টকি রেডিও', icon: Radio, color: 'text-amber-400' },
-    { id: 'media', label: '৮. মিডিয়া ও ডিপফেক', icon: Megaphone, color: 'text-teal-400' },
+    { id: 'media', label: '৮. সোশ্যাল মিডিয়া ট্র্যাকার', icon: Megaphone, badge: 'লাইভ', color: 'text-cyan-400' },
     {
       id: 'tally',
       label: '৯. ফলাফল ও ট্যালি',

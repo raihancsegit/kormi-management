@@ -33,10 +33,19 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
   onNavigateToDossier,
   onNavigateToCadres,
 }) => {
+  const openCriticalDossiers = recentDossiers.filter(
+    (d) =>
+      (d.severity === 'CRITICAL_EMERGENCY' || d.severity === 'HIGH') &&
+      d.status !== 'ACTION_TAKEN' &&
+      d.status !== 'DISMISSED'
+  );
+  const topCritical = openCriticalDossiers[0] || recentDossiers[0];
+  const dynamicMaxDivCadres = Math.max(1, ...divisions.map((d) => d.cadre_count || 0));
+
   return (
     <div className="space-y-6">
-      {/* Red Alert Banner if critical cases exist */}
-      {kpis.critical_red_alerts > 0 && (
+      {/* Red Alert Banner if real live critical cases exist */}
+      {kpis.critical_red_alerts > 0 && topCritical && (
         <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/80 via-slate-900 to-slate-900 border border-rose-500/40 flex items-center justify-between shadow-xl shadow-rose-950/20">
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
@@ -44,18 +53,18 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </div>
             <div>
               <div className="text-sm font-extrabold text-white flex items-center gap-2">
-                <span>জরুরি ভিজিলেন্স সতর্কতা: {kpis.critical_red_alerts}টি ক্রিটিক্যাল অন্তর্ঘাত রিপোর্ট কেন্দ্রীয় কমান্ডে জমা হয়েছে!</span>
+                <span>জরুরি ভিজিলেন্স সতর্কতা: {kpis.critical_red_alerts}টি লাইভ জরুরি রিপোর্ট/অ্যালার্ট অপেক্ষমাণ!</span>
                 <span className="text-[10px] bg-rose-500 text-white px-2 py-0.5 rounded-full uppercase tracking-wider font-bold">
                   Action Required
                 </span>
               </div>
               <p className="text-xs text-rose-200/80 mt-0.5">
-                বগুড়া ও চট্টগ্রাম অঞ্চলে বিপক্ষের সাথে আঁতাত এবং গোপনে বিদ্রোহী প্রার্থী দাঁড় করানোর সুস্পষ্ট প্রমাণাদি অন্তর্ভুক্ত।
+                সর্বশেষ কেস #{topCritical.case_number}: {topCritical.accused_person_name} — {topCritical.incident_location} ({topCritical.incident_type})
               </p>
             </div>
           </div>
           <button
-            onClick={() => onNavigateToDossier('dos-891')}
+            onClick={() => onNavigateToDossier(topCritical.id)}
             className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/30 shrink-0"
           >
             কেস ফাইল ইনস্পেক্ট করুন
@@ -63,7 +72,7 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
         </div>
       )}
 
-      {/* 4 Global KPI Cards */}
+      {/* 4 Global LIVE Computed KPI Cards (ZERO STATIC NUMBERS!) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Cadres */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
@@ -79,18 +88,18 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
             <span className="text-xs font-bold text-emerald-400 flex items-center gap-0.5 bg-emerald-500/10 px-2 py-0.5 rounded-full">
               <TrendingUp className="w-3 h-3" />
-              +{kpis.cadre_growth_pct}%
+              {kpis.cadre_growth_pct}% অনুমোদিত
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            ৬৪ জেলা ও ৪৯৫ উপজেলায় সক্রিয় তৃণমূল নেটওয়ার্ক
+            লাইভ ডেটাবেজে সক্রিয় ও অনুমোদিত: {kpis.online_cadres_count.toLocaleString()} জন
           </p>
         </div>
 
-        {/* Card 2: Today Programs */}
+        {/* Card 2: Live Field Programs */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">আজকের ফিল্ড কর্মসূচি</span>
+            <span className="text-xs font-bold text-slate-400">লাইভ ফিল্ড রিপোর্ট ও ইভেন্ট</span>
             <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
               <Activity className="w-4 h-4" />
             </div>
@@ -101,18 +110,18 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
             <span className="text-xs font-bold text-cyan-400 flex items-center gap-0.5 bg-cyan-500/10 px-2 py-0.5 rounded-full">
               <CheckCircle2 className="w-3 h-3" />
-              জিপিএস ভেরিফাইড
+              রিয়েল-টাইম ডেটা
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            উঠান বৈঠক, মিছিল, লিফলেট ও ডোর-টু-ডোর
+            মোট জমা হওয়া GPS রিপোর্ট ও QR ইভেন্ট সংখ্যা
           </p>
         </div>
 
         {/* Card 3: Pending Dossiers */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">বিপক্ষের অন্তর্ঘাত ডসিয়ার</span>
+            <span className="text-xs font-bold text-slate-400">অভিযোগ ও অন্তর্ঘাত ডসিয়ার</span>
             <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
               <ShieldAlert className="w-4 h-4" />
             </div>
@@ -126,14 +135,14 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            ফরেনসিক অডিও, চ্যাট স্ক্রিনশট ও প্রমাণ সংযুক্ত
+            অমীমাংসিত অভিযোগ ও সক্রিয় SOS অ্যালার্ট (লাইভ)
           </p>
         </div>
 
-        {/* Card 4: Booth Readiness */}
+        {/* Card 4: Live Booth & E-10 Tracking */}
         <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400">নির্বাচনী বুথ টিম প্রস্তুতি</span>
+            <span className="text-xs font-bold text-slate-400">বুথ টার্নআউট ও E-10 ট্যালি</span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <Vote className="w-4 h-4" />
             </div>
@@ -143,11 +152,11 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
               {kpis.booth_readiness_pct}%
             </span>
             <span className="text-xs font-bold text-amber-400 flex items-center gap-0.5 bg-amber-500/10 px-2 py-0.5 rounded-full">
-              {kpis.total_booths.toLocaleString()} কেন্দ্র
+              {kpis.total_booths.toLocaleString()} এন্ট্রি
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            প্রতিটি কেন্দ্রে পাতা প্রমুখ ও বুথ কমান্ডার নিয়োজিত
+            জমা দেওয়া লাইভ বুথ পরিবার ও কেন্দ্র ফলাফল অনুযায়ী
           </p>
         </div>
       </div>
@@ -159,11 +168,11 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-extrabold text-white flex items-center gap-2">
-                <span>বিভাগভিত্তিক সাংগঠনিক সক্রিয়তা ও কর্মী ঘনত্ব</span>
+                <span>বিভাগভিত্তিক নিবন্ধিত কর্মী সংখ্যা (লাইভ)</span>
                 <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">৮টি বিভাগ</span>
               </h2>
               <p className="text-xs text-slate-400">
-                লাইভ জিপিএস ফিল্ড ডেটা ও মেম্বারশিপ এনগেজমেন্ট ইনডেক্স
+                সর্বমোট {kpis.total_cadres} জন নিবন্ধিত কর্মীর বিভাগভিত্তিক বাস্তব হিসাব
               </p>
             </div>
             <button
@@ -177,7 +186,7 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2">
             {divisions.map((div) => {
-              const maxCadres = 90000;
+              const maxCadres = dynamicMaxDivCadres;
               const pct = Math.min(100, Math.round(((div.cadre_count || 0) / maxCadres) * 100));
               const isHigh = div.activity_level === 'high';
               const isMedium = div.activity_level === 'medium';

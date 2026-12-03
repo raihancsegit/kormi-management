@@ -1,0 +1,642 @@
+[
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Daily Voice Of Asia",
+    "post_url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxPNGd5YlhQTFdDZzFCYy16czJnZkI1bnJ3NjlwWDkyWEdCcFdaWExuOHV6dlY1el9FMEwtNDlQd0Zkb2hlTEFYREl6MEliN0hjUkVKOUNLS2tQbVlnN3JSbDJRUHk2dXpEOWNJczNLMGJlaXU1LWNoQmk0Wlp4bU4tQy1wRHVRUkxpSmtGUnZVWG5MSEx0RUE?oc=5",
+    "title_or_excerpt": "ঢাকায় নিষিদ্ধ আওয়ামী লীগের দুই সাবেক এমপি গ্রেপ্তার - Daily Voice Of Asia",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956848-363",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "জাতীয় অর্থনীতি",
+    "post_url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxNdWZydkwya1JwLWZMUlJDMlZFaENXOGNmeWpvSi1RTFV2ankxYk5NSkZGeWpYRHJDbDdLemZ0R19LRElZamkzSzZEZzhfazREZ3I1QzRpTEs0TTBjNUc4Nk9TcnNWV2tZUmVDNVNkOG9lN0ZoWl93UlM2RXVPWE9wRmtnSjNCdzVLejdoa0NTNA?oc=5",
+    "title_or_excerpt": "আটক আওয়ামী লীগ নেতার সঙ্গে এমন আচরণ কেন? (ভিডিও) - জাতীয় অর্থনীতি",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955689-839",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Dhakatimes24",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE83THBQUmdnMW04TFlTdzdMTFhBZ0tPcHhPMi1ZajZYdUVuTUdRNkdoTm5oY2ZnWHRLdlhrMjNXOVh4Q1BYSktmX3VKanoyVzlIRkpPdlhNbUhPUQ?oc=5",
+    "title_or_excerpt": "জামালপুরে নাশকতার মামলায় আওয়ামী লীগ নেতা গ্রেপ্তার - Dhakatimes24",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955124-15",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFB2aVVMWVFFYVcxbXVlWDFlTnJMMHcxR091cFFISVZadl9RYWpreGlIbmJPbVlLajFrcE03YjJ0SktGUE5LVUdBRkxTZ2VvN3VHdEF4VWtXRHdoTm1IME5oYmxxV3HSAXJBVV95cUxOV2JtRjRqeTF3b1UxdnpDeU1hT2hQUVNib2x2aUdubUpjeXo0S3RoWGxhRlI4U2hDb3V3cVFfTWlobXZ2d19oRDlkdjN6MV8yY3pHclktVW5Ga1lLTW95dHZMMjJJcEQ1TUJIM0lNWEF2S0E?oc=5",
+    "title_or_excerpt": "ঢাকায় কার্যক্রম নিষিদ্ধ আওয়ামী লীগের কেন্দ্রীয় নেতা ও স্বাচিপ নেতাসহ চারজন গ্রেপ্তার - প্রথম আলো",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955123-264",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFBTYWFtWkpRZjFEdGU3dlctNUtQYTl5RFNnR1JtSHNfQ2xVM1R0c0l1TTZqZk1rX0ZnU2NEVHc0QlNLMzBoMGVBVWRVdkJTTkhNS1JOVkpKYmw4aXZUcEdlWEJHSG5UNUU?oc=5",
+    "title_or_excerpt": "নারায়ণগঞ্জের আওয়ামী লীগ নেতা বিরু ঢাকায় গ্রেপ্তার - bdnews24.com",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955123-722",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9vaktlLXpOYWctSndEODhJZFpZYWtKZDNCOU4xVUU1VkNsV055a1NsbEJQNDJ4QlVrMXZ6MnhnMjIwZ0p0b0REalp5Rk9XbXgwd242dThn?oc=5",
+    "title_or_excerpt": "‘আওয়ামী লীগ ঠেকাতে’ বেনাপোলে বাড়তি সতর্কতা, মাঠে রাজনৈতিক দল - bdnews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955122-553",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bd24live",
+    "post_url": "https://news.google.com/rss/articles/CBMiT0FVX3lxTE9ERGRSUlM2T0VyQ25FX2RGY2Z0eVplbk54Yms5bmU0S1ppS2JJb01ob1ZKRzFVdWgxdkFQX2FoQU0ydmRVclNib0t4SjE4Qzg?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগের মিছিলে নেতৃত্ব, এবার জামায়াতের ব্যানারে! - Bd24live",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955121-33",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "The Daily Ittefaq",
+    "post_url": "https://news.google.com/rss/articles/CBMi9gNBVV95cUxQUjJwNjQ4dUJxM1I0UFZlZjliNXhCV2tKQU5oYURPcnU5S0Nub0stT3cwMTJXZERqS2VyeEItZjlvaWZKUk05cy1sbkdZN0RoSHVfSkFXWm15OFl1aU5iU2Z1SWJEY3dhV3l1djlUQWpRNEk1bndubElSZVhrc1VWUXdJS3N6TUo3ZGdkZVhCbmZ3aGZQcTI4bUFZc211THhUTTBMcEFEVG5SUUt6VE9KdmRHRHVfdW0yQnEtQVhCamtfZVpYZjBNR1htVExOdFZ1TEkyc2V4NDU1Y0k1cXVZbVRPd01FM1hjZkgwZ25nTGJoR2QtT29Md2hOdGdjWG1EMXk3ajdDOTgyMVFRNURWemtWZDNqRDBWaHV1MHdWRlBRTFQ5M2ExSGp1ZVlfRUFxeDllYWdPZkFsMU1aMk4tTzB3MmlwWDVQcy11bko1OF8zbHE0dmtFal9nbThNclR1b3NGcHpZQmVabkNWMGdESGpzSUxZbTh6VGhidG82MV9kV0t2WVhwbERrblR4ZWMySnBmanJvazFiaWsxQ3pnejFGVUNlMVAtYldJbzN3SHVrNlFVNnZKVmRqVVdRTTFPZ1lTdVV0dlVtQUpvS180ZTBsSkxLbG5PX3U3T1VHdXhkdFB2aWpBZ2RLcjlCRWdEMnF4OEFR0gH7A0FVX3lxTE50REZLejJUNU9UOTMzalA4Vm9ib0lTa1ExQzZGZmFxUW5oWWllMXVFcnBJOUYxYjlFUHNvc1BSYWxBNGlhdENzR24zSTNkVncyN016ajdkVE1PRHRZMmdxTDltVHpKeFhpcFNFMEZhSTlHUWRvOXVxbUd6S0pqbU5zLU5RY0JmdWpKX18tOUpoejVEWmk2Z3ZDSXNXa29HNlpYbVh1RE9CNlpSZjBFaTZMbGdDT2hISkd1QnZ0VTJRSy0zeERta1k1UjlYb2FlQm9YckFHT0xfM0M1Ui0xdi1ROEpHV2NCaTh2XzE4MzZHOXJITnRPY3M5c19xbGJNb0tzZmRrcDctYXV5Wk5GMWFXSVJ2dUJ2M2swaFhra2FsOTFfM0dxRlFTS1JXRDZaQ0xuc1djajhBNmxtTkZuV3pReHE2X3gxMnJUdy1Ud004UkxPVGo4ODRyRzRnM1NfUzU0YTFzT21RMzNHanN5VTFaTGFjaGZyQkFJYWtGM1cwd2hWU1h0QXFZbWhfbmVZLVJUU2FhSlZoOVZGNUVZdkxSWmtiNng4aENGZG8wcGZBbGdZYWlfWWdSbGtYQ2lVSWQwTkk5MmdlTk53dWFmOTdpblJIUXl3YXozQTFSSFZta3hiRnBYa3Utc1g4dVFVelhwcGF0VkdSUEt1Zw?oc=5",
+    "title_or_excerpt": "আগে আওয়ামী লীগের মিছিলে নেতৃত্ব দিতেন, এখন জামায়াতের মিছিলে সামনের সারিতে - The Daily Ittefaq",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955119-919",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBGQ2Fzemg4dUxWbXRRRHlJa1prZGktSjdKQXBjQnRsWnVBQmlSLVBNWGhpNk1HSXFpZlFWcm9QUy16VHZkdnhKc1dXeXB3M0hGTGZEOUN5dDFEOGxtOE5tcTJmb2RtX09W0gF2QVVfeXFMTUJ5WG02N3V6M0REcEs5bmZuN3BDQmhmV3NxQlpubl84VElJdEhoYWYzdFpqV2xwYndYeHE2UjJPWGplbTcyenFIemVENTRfZDByR3VRSGVVSkNrcFJrWEV2bmNRcGh6Q2IzYnBZSWJMaUJBMHplUQ?oc=5",
+    "title_or_excerpt": "আগে আওয়ামী লীগের মিছিলে নেতৃত্ব দিতেন, এখন জামায়াতের মিছিলে সামনের সারিতে - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955118-670",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-01",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Rumor Scanner",
+    "post_url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxQR1pfNmNUWkVMT3lZSUx6VkQ0MGttSVZGRmt5bUtYTlVoN1NjWEQ2UjJxOTlSaklscXFMX0VRQUp1WXVpOXN5Sko1ZmIzWTZDQ2l0N0pDN2QxcWt5YUZhZVdMM1FqQXpqcUVFUi10Sy1uMmpQaGhDaWY5SDZqVXU2VnJwa0NqVGZPeENGXzlDQVJKTzB4SkxiSTUyV1YyNXpjdXFnT0ZmXzFIeGlZQmxkWUxnMk8?oc=5",
+    "title_or_excerpt": "বেনাপোল-পেট্রাপোল সীমান্ত কার্যক্রম নিষিদ্ধ আ.লীগের দখলে দাবিতে বিএনপির মশাল মিছিলের ভিডিও প্রচার - Rumor Scanner",
+    "sentiment": "DISINFO_RUMOR",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956849-162",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-12-01",
+    "platform": "NEWS_PORTAL",
+    "source_name": "কালবেলা",
+    "post_url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9iWjVGdndQWWRNeVg4YWZ6RGVBd24zRWdwNzJTQmdFdUMwbkNJbEt6WDNCTWFBdXE0ZWQ4czBiTUMxdzg0VXhQLXJ4YVBOYlA5Y0RDeXAxUC1xdDA?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগ বাংলাদেশকে দাস রাষ্ট্রে পরিনত করার অপচেষ্টা করছে: ইশরাক | নিউজ | ভিডিও গ্যালারি - কালবেলা",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955691-570",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-30",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Daily Vorer Pata",
+    "post_url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1rT2FHTGtBSGVkcXdLRjdfOFE5b1FBNmVseXBCUU9CVk9yYjJfS2FoTXJGQzRaakVXdk5pUzgxN3BQcVMyYTYxNFNRdVgtZW1wclZWNg?oc=5",
+    "title_or_excerpt": "‘আওয়ামী লীগ এখন শুধু ফেসবুকেই আছে, অন্য কোথাও নেই’: তথ্য উপদেষ্টা - Daily Vorer Pata",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956182-205",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-30",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBXejdMWVExVjdMOTJiRlBsZkZqUk9TUml2RFpMS242QnFUOFd4TWRKZ0dHcTI0aE41d2VYR1lMb2F2Y3NPYy1NdHJPX3NwaWljQ1k1UjN5enNtLTY4a3FaMVRMSmJ1V3pM0gF2QVVfeXFMTVFmN2RJamtzR3FLT01xVTJJZUdHbTBldUM0MUxPbi1zaEIyUENPYUQzSWVoMWpBVjYzeWl0MGZlN0NaeGJudWRJT3Mxa0Nqci1UUFJ3QjR0WVFETFJINVVvSS1abUpQcXQ0Tlh0dVk5ZkJMWjhldw?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগের আগুন দেওয়ার ভিডিও থানার ফেসবুক স্টোরিতে - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956180-762",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Jagonews24",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFBQbi04Y2dpYkZBOGpYb25paHJ0TUlVRFhYREVMd0lqZnNSZkpjdzRjMmZwcE5RenRDOVdPT0NaZHIzaS1PWGZ1VVlQdTdFSklVM3pjSXJVWl84QQ?oc=5",
+    "title_or_excerpt": "ডা. জাহেদ উর রহমান • শেখ হাসিনা দেশে ফিরতে পারবেন না, আওয়ামী লীগ ফেসবুকেই থাকবে - Jagonews24",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956185-764",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "FACEBOOK",
+    "source_name": "Facebook",
+    "post_url": "https://news.google.com/rss/articles/CBMi7ARBVV95cUxNbVlkdzZLd2F2M1pXaEJVV0lxaUNKa3ZhVGFPRFFMTWZQblRqblZ5czB4ekNTcGVHeWRja1VxbjdSdWNORVRMZGpBbDI0MWJXcVFWSnhkX2d6YWI1cUs5d0tBNDZRSkZjUGxKSnJvSnhicldkTWVZMTFaSGFMRGlLSHJyWXlBemkyNDZhYUpWdFo3RHJoUUhfb3pmZmxmV2pPUnpYMEFIUGdrSUlWYkY3U05ZUUhENWxaM1ZyS0tFLVl2R2pYTE13eUxxRjhDeExMeU5zUW5tdzAzQ2tWT183WXNBQ3g1SGhERVB1NFlXWWZSQkg5R1FocTJxd1ducGNhRnF0WXdpS2JXbnp6VWVfN1FTd05QVVczc3VLLUFkMnJQMnFZdFpNZkdUSWQ0S1F5VXc4UEtSRUU2azBBS2RhU0VOZVFiRklYbFhrN2U3UEgxTHlmWDV0Y1I3RmRXQURUR0hhLU84bFFCRUw5UVh2VTd6SGVKN3pWWXgtSm9QWGxROGVUOGdyclcwMGlDaWtqcWk3YVZKUHB5N0ZJN2RGQmVJX1BvUTFyc05IRURKMExSRkhFbUlkVXktVTVnN3RHSzVYYWJqRVg0ZGFMXzNQNGNfQXZvUS1NMkpzZHZqSXFHNWJWU0RoMXhZV1Y5Y3FGZVEzUTEzRjlCSU1kNHhVd3JobmJpREl1SHd6LTdNRmRWUkFiSEIyZUo1NElXSmtMSG1qQ0Rsb2l5ZUlyTjVBWDZfbTV2YnhTZllSOURnNUlmT2V0Tk9ZaDdZdTlsdXBrbThBOGRmb3ZadTZ3UTFWUGF6ejhFa0Jyd2phSw?oc=5",
+    "title_or_excerpt": "Saddam Hossain | ‘জনগণই আওয়ামী লীগের শক্তি দাবায়ে রাখতে পারব না!’ | #shorts #zee24ghanta \n\n#BangladeshUnrest #Zee24Ghanta #LatestNews - Facebook",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956184-713",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Daily Observer",
+    "post_url": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE5GeWhOR2xIVDRsaVpPUXpIck5VUHlUdlJjcE1xRmMtaVp3TTZKdlRySFVIN3p0MzN2cko2XzhROHROYVRINW1PUnVmWElBQQ?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগ ফেসবুকে, সাংবাদিকতায় নিবন্ধন বাধ্যতামূলক: তথ্য উপদেষ্টা - Daily Observer",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956183-598",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Barta Bazar",
+    "post_url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE8wblNrZVgtZDlPaDlnSFdnQzR2clZ0MWdBSy1rZUhVZTNMZjZRZTBUWHhfeU05UXNlWDZsUlVXZVhUNFNHaGUyNkI0Yw?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগের আগুন দেওয়ার ভিডিও থানার ফেসবুকে, ওসি বললেন ‘ভুলে আপলোড’ - Barta Bazar",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956183-903",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Amader Barta",
+    "post_url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxNRWZTUzV4eVJpSmZfcXRfdDE3Wi02TG5JdlV6N0dGUmo3LTVjNUV4NVprTW9iWGpucmFBTHdmNUJHX2pPMEtiWEZ5al9LS0VSUGRDUEJ6MWZ0T3EtcUNMa253ZWo4WS1vS1FETnpVUDJVNTRKT19YT2NkZ3NlZ1BSLWYxaGI3Y05JUzhPd05MOUpOdnJ6ZDAxQ0dUdGozRHg0TkoxRG15UFY?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগ শুধু ফেসবুকে, আর কোথাও নেই: ডা. জাহেদ - Amader Barta",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956182-505",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTFBoTWZTdWpVSW1hdjBJSWhTQ1M4T0NkNENGUmdIQUNRQTM2T0FRRk9tMF9SclR3SFFydE5yeVFicjNyOFY0Y2FxanBXckNrc3hTQ2hWSzFQbXF6MW85dnpudHlyZ2dSWTVV0gF2QVVfeXFMUFBNeHJlNkxZbldaNG5LUnV1N0FsdzVaeVQySHgwX0UyTXdMLWVSZGpiXzloUXZDQmU1ZHpBUG82M01md3JGNUIwWXRKZG5ITEotdWtESFoyZmdVME4zLTc2RC1NWXc2cWFuMGRGRndmVm40ZUUwZw?oc=5",
+    "title_or_excerpt": "নোয়াখালীতে চলন্ত বাসে আগুন, ছড়িয়ে পড়েছে ভিডিও - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955692-514",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Rumor Scanner",
+    "post_url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxQSnlpM1VucURfeFBMejJlUXZYTGV6N0lGTGNHWFNWNnNlX2JyUHFGR1ViTjhFVjNwZDdKQXk4UDNmMkY0akt4emxBMWYxRjg2LVBHd3lXOWlJS0lpRDB3Nkh2OWxmUkVZTHo0UjNyTkFUZDBLdkp3d1IyN2FSUkI1eEhicS1qOW5PMFVjWDNlaFptMGo5alAzV1BiZnhMSHpTNTBHTjF6MlNSb1pvZWc?oc=5",
+    "title_or_excerpt": "ঢাকা-টাঙ্গাইল-উত্তরবঙ্গ মহাসড়কে আওয়ামী লীগের মশাল মিছিল দাবিতে গোপালগঞ্জের ভিডিও প্রচার - Rumor Scanner",
+    "sentiment": "DISINFO_RUMOR",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955690-611",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5mdGg4Rmo4YURlVnRLM0Z1c2J3UlNsYjNxN3N5NElXc2JjS1pGUmVXSktsZVZKOGpBRjhoRV9KLXdQMnAyRlkwZkNObnVoR0UyOGNpalY4SXlOdzVpZExfd2c4UU3SAXJBVV95cUxPZE1xSnJPa2VMdFgzV1F3T3hrS0JBVFNQeWFEenQwU1BVLUFoUFdOZ1hQX0NndWc1bkxVV3M0MnRkT1IwTUtrYS1sZkc3UnFURmZJelpTZlFLUWpweGZUaW5xRG1vVDBjUXZuU2c1SVdzZVE?oc=5",
+    "title_or_excerpt": "পদ্মা সেতুর কাছে বিএনপির সঙ্গে সংঘর্ষে আওয়ামী লীগের দুই কর্মী নিহত - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955690-800",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "BBC",
+    "post_url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE1wYVhWd09uOFUxR3RWdWhMUlNyZjcxclZGZDVGYm5RVEdNLTBON0N5amtpNFdMLW1DSlJIT1V6dU0xcmRFZS1IOFROYkh4akc1eWQzZDA1MXBxWndDM1M40gFkQVVfeXFMT3QyRTYwUS00NTZjU1pUbTNlYjVRT3VRUHYweXVLVGJFQnJ3NkRvSWpSWExhZDBJQ3pQaVQzNEozcmRaTHNmc2hDNTZTVl9KUXdtbHhXSTdSa0VwZzc0NmR6M01GNg?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগের কর্মসূচিকে ঘিরে গোপালগঞ্জ, শরীয়তপুর, মাদারীপুরে কী ঘটেছে? - BBC",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955124-110",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-27",
+    "platform": "NEWS_PORTAL",
+    "source_name": "কালবেলা",
+    "post_url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE1TTk9SVV9YVDNqRElMeDFxV0NwUzA1b2RpQ3Znd2dXUURFbkRIbmg0NnNNbzhwR1lBVHhHUGV0TjhHa2V5ZEotSks4anBleDdY?oc=5",
+    "title_or_excerpt": "লন্ডনে এনসিপির অনুষ্ঠানে আ.লীগের হামলা, ৯ জনকে গ্রেপ্তারের দাবি আসিফের - কালবেলা",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957335-921",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-26",
+    "platform": "NEWS_PORTAL",
+    "source_name": "দৈনিক আগামীর সময়",
+    "post_url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE5vSWtDaFBhektmb2hmQUVkaUNXUF9fYzNNWDZVblFXTnRPYVRMaWRLWF9YV2lRXzU0MHVYQV9fZ2ZLVVExTDVtR1E1c2JUU2NQekVJUU1vaw?oc=5",
+    "title_or_excerpt": "লন্ডনে সংঘর্ষের ঘটনায় আ. লীগের ৬, এনসিপির ৩ জন আটক - দৈনিক আগামীর সময়",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957336-177",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-26",
+    "platform": "FACEBOOK",
+    "source_name": "Facebook",
+    "post_url": "https://news.google.com/rss/articles/CBMigwZBVV95cUxQSjhsOVAwWHNoSWd1UE50UUlqWUdpN09BRmdWZTRLRXdfeUFMTXd1V3RPc0kwWHhiTHhiR1dQTVRDSzhNU3JsdUpJbzlnN0ZmcVNrWHh3ZTZJQkRRZzR6TWg3TFpwZ0pJYThUVGlVRTZZekJ3UEdLdE1CZHNpbWlMQXA5NmZFdzRsM21rQ1RmX3RSbTF3N2I0N25CbVF1S29oV2lFWVVLeExLTEVMSmNxLVptOGJvbVdiTEJoWmEtRWJucktKQURWRk9XYU1JN3NPYk5IcllOcERKVkRNZmZEVWVTV3owbWV3cmRISFdGRVNyckMtV250N2lXRnRfd2ZwNXFrY1pMNlkyQU9HblI3dlVUdG4zVHV2bDRuRFVuNjZPT3pRREowUU9wQXE0V2Jta05LWWtwenBMSW9ldkwtaVZJZlc2eV93RllEbGM2TFdEYnQ3MVItd0VrVDBVbWR4TjFRZkgwOERWNnVJUE5rU3R1ME9xc3dMOWR4ZGh3ZjJnWXhWMnRqa1N5ZTk0Z0tPdXBTWmVVREg1dENJRWtBM1dzclQ4WmZ3ZjJDWHFRZC1NZHdYMEJZTUs0bnhvSTlsV1AxbUV1b1B2d3ZPTk5fYnNTNU4zeTNnX05PdHdwSnQ2QVh1S0xKNXd5NjJ2VjFsdzhCS3RtdC02dTR0eE82bzRIRGtzWTg3VEo0TkM1VDBtVXo1bHJRU2NyOC10YV9yVlV4R0ZVMEwzWlhGaVpydTFOb1ZjUl9xNUdzMy0xR3dMa0h2RXBrQ0hCWmx5QzRTc1U4OGtad2dtdllqaDUzUk84YURZU093dDhISkxpbHFZM19KV2s5eldFZ3BFWHNBTWF2YUdFQzFLWERyVmhVdUxuSUJPbVRfeFFaYjFGWFVtcFV6R2t6akRXM1I3QTFMakRmdnlIZkRJcF9RQ1MzbDJReV8xVjRVd1l1U09wNVJURTlKOVczR1UwSVR1SjQwMTBnUVB1b1N6dVpWbFBtb3JoZWZtMTRld1FtYlA1OExuOEE?oc=5",
+    "title_or_excerpt": "Awami League Leader|  হাসিনা দেশে ফেরার বার্তায় বাংলাদেশে ফিরছেন আওয়ামী লীগ নেতারা।  | Zee 24 Ghanta\n\n#BangladeshNews #AwamiLeague #SheikhHasina #Zee24Ghanta - Facebook",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956179-487",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-25",
+    "platform": "NEWS_PORTAL",
+    "source_name": "কালের কণ্ঠ",
+    "post_url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFA3NzZEOHctdU1fNDNWdV9Hc0lUdjJfZzNlR0paMGJWMHhwNFJVNWFlZGJqbExjai10a2FmWUtqZXJERkMtLUhuYk90c3V3Vnl1ekpla0lLQ0VaTjFucnh6NmM5cWN6bjRuVDFV?oc=5",
+    "title_or_excerpt": "আওয়ামী লীগকে বিলুপ্ত ও ফেসবুক-ইউটিউবে ‘ব্লক’ চেয়ে রিট - কালের কণ্ঠ",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955691-668",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-21",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFBUQnNNNlh6T3VsSHgxWlpVcVpxa0d5N3BWZFdNeUpmd3ZpS01qSHpmenJ2amVSVlMzTlhmSG03bHdTZEg2c0ZoT2hFVUZzVnlxTFJiT184YzgxelE40gFqQVVfeXFMTUxSMlhkSmROd05zUDZXVW11ZVlYY3V5dVozNG84Y2I1Q2YzNF9LYVQ2WVNvdXk4ZzVEekRrOHF5VjVBNFhWX0FRSVpqTXZsdVUtdGpIZXRERGFSbm1KemdkZ1pjdmtub2RDdw?oc=5",
+    "title_or_excerpt": "লন্ডনে নাহিদের সংবর্ধনা শেষে এনসিপির ওপর আ.লীগের হামলা, কী ঘটেছিল সেদিন রাতে - প্রথম আলো",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957327-250",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-18",
+    "platform": "NEWS_PORTAL",
+    "source_name": "thenews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE5BTm9YVkY5WHJ6VkVHUC1lbXN1czJ1cU83encxRGkwTGJ1Sm52cU5PUnNVRWp6SC1peTlHWGxJNEVTS0UxVi01OHVlcE13SXFybW1HNndlS19wSm8?oc=5",
+    "title_or_excerpt": "ফেসবুক-ইনস্টাগ্রাম ব্যবহারে মানতে হবে নতুন নিয়ম - thenews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956849-703",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-17",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Ajker Patrika",
+    "post_url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE5TNkJLcFppNXlmYkhubFIzZmtueXh4NjJjaFFnUnpHZ1hPU2JsbHExV2xCZlBNTmhPajVtWHp3VGxvamZsY0tRdVhoUngwQ2Q4QjJET1oyUXJjM0ZHMkFyZNIBZkFVX3lxTFBrdkNlakRVN0NmMFpYRTFIS0VxSmZjN3lTd1RzR2N1QVZzbWtQUWZqR3FmMkpkTElNc1BxQl9ZZEdNNHE2cm04c1FyM2RlTmRYSXZRZEJ6Ny1VR3ZfdEtnNVFESXZ1Zw?oc=5",
+    "title_or_excerpt": "লন্ডনে আওয়ামী লীগ-এনসিপি সংঘর্ষ, আহত ৪ - Ajker Patrika",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957334-660",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-17",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Anandabazar Patrika",
+    "post_url": "https://news.google.com/rss/articles/CBMiiwJBVV95cUxNY0xsbjlyamVnU3F2OGxKa19TYThmV3I4dWlxTHlZcFR3dDZLZG5PR21ueC16VUdvWEFNeVY4QUpwR3dhYkJxWG9ST1B5OFF1UzhvNl9oY1JVYXk1REphMl9GOWVpeVRta0ZuNjFtVnQ2TjRUMGhZRF96Q1lGNnBYMzRmWjFRSnp4dW1zNHFESnJCdmVNZm1wVFh6cENLZENxMFd5R3pYOWxjV3F3UTIzaW1tdVJ6engyek51NlFtbE0tV25wVVRHeHRyS2Z6UHd5ZVpDeUlJNVBhT2RrTFBRaXpFc0pzaXFvcFVubE01SE9Rd3BIZ3BtYTRQdmtIT1ZieXlzR1RxWXJQRkHSAZACQVVfeXFMUElCQnJzQU1HNGpOV3JmSW5adFNKNURaYjRVSV9DRVNQaXhSSUlUQ2toNG9WT3ZVSmZ6UlVQSFB6RWNZYVdHT1g2cm5SSUVYcmRtb29PS3RHaGprWmJkRGxXY3liQ3VUaEtXcHRUODljeW5vNjB1NlloTU05ZHB5M0tZMEVOemNGZjBnQ3FUZDNNcF91T3g3a2N6UjdPcnFmT21yV3c5SjlZNDJpcTFUaTNOdU10R1BPUDRsemxRaUZJUFA2NDd3VVh1cXpFOURmcEZ3UDRhRGJ0aGl0N2tuVUNjbGthS1pBdmJNT0ZxejFSbmdKaGpEUjNVeGxnYWI0clV4Yy1EaWFfLXB0ZTNIeU4?oc=5",
+    "title_or_excerpt": "ঢাকার আঁচ লন্ডনেও! নাহিদের সংবর্ধনা অনুষ্ঠানের বাইরে আওয়ামী লীগ ও এনসিপি-র সংঘর্ষ, জখম ৫ - Anandabazar Patrika",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957333-409",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-17",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Samakal",
+    "post_url": "https://news.google.com/rss/articles/CBMi1AVBVV95cUxQeTBKLS1HSi15SVBlOWV2UjZHSlNLSDRkUmx0V2JzS0haUm1HSmhwMjRndXh5RWswcGQ1Qll2YTliWFVjaDRTUTdZcWxhM0F1ZWJfQXJzTjQyc1BjTHpWTjRqNWhVcU16bHhlN2MzSlpkUkhJdUttLWZESVQyX1lnaldnTE5iRXJrUjl3cTB4dDZ6c3dXV2dHSURtVW1QY01lMEZnZE1ydE1JT3lSVHI3V1BnZHJObWFWZlBBQUVVODI5aElTS1Vvb0gxNTRpR1dHV0tPVEY5OWI4WTU2TUZ2eEZhX1VSMXdkSWNjd3R5Qm1JRFVNcGFDclJPdlRfemNaVWlMVW1jSWljZmlpQUxmSEE5a3FPaGRsTzl4YUNQTnU2RUVqY3VWdU50RTc3Rk52Wnp3R2JOS3V6T1FOLVhwMU5PTkxNS3BKS1JIaC1lRlg0ZmllSWFJZmJkalVWZWtodlVwajNFZFplVXFOTHh1ZmlISDVLUkxsd0Q2OUdtcGFjbGw5b0JKNGRpa2Rud2FWMW1jbUFpazF4X01YUmlUUDNvSDRkWGc3eFRDRXdULWo5WFJQRFp1aG9tWFdRMThVbXBsbGdUdk1OSmxMcHM2c0p0bkIyck1LZms5REdfd19NU2czMGxLd1ZfdV94NF9Cb2JzaHlidVZNVFVfR29vLTV2cDJZVXhFX2lNVnVRYzdDVjdsWmVnOFFOVmF4UFQ1bmNWY1lfcVR2U0d3SlpSRHctZGhPdWQ3YnM1czl2VmR5UmJKakZ1X0N0b1V5SVRzMGF2SXhKNDQxUlJPd2ZVQlBsM0JOb202MTBxWGVkcVJ5eDkwdmlrcDlBQmJYMlVfc2NPM1ZYQnhYc3FNRy1XbEZLSVdXRUpDMzNoblAzdEIxVmtkOHJzajc4UlViZXpqa2R5ZDFqZnZDZHdWbDJ4VDJzS2pMX0NIN0k0bFBSS0dRTmZD?oc=5",
+    "title_or_excerpt": "লন্ডনে নাহিদ ইসলামের সংবর্ধনা শেষে আওয়ামী লীগ-এনসিপির সংঘর্ষ - Samakal",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957331-246",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-17",
+    "platform": "NEWS_PORTAL",
+    "source_name": "The Daily Ittefaq",
+    "post_url": "https://news.google.com/rss/articles/CBMi1gRBVV95cUxORDlMWEN2T3Q1TDVoMGxTcjAySTVVZ3dqZWp6elk0WjNqaHRPTkllTzBULURZSUNHZmRaTXZ6N1ByVzBMaTlfVXhKWjlIa2lOMzY2QW50RkdWZWFOLXRLdm5ERlllTHJjd211cjJNVV83eFBZX3I0alBZWG1aTGx4Q2dPSXlYMTRrMTlIOFJtMl9lNFJkakxPOHJmXzgtSDc3bWNjbXU2SWJDTTY0RmJlbkYwdk5nZEJ4aE5RTkRVN3Rwc3A1a05IRS16UGh6MGExWk9laG40MnFDaG0wSFl0UlY5dXNYZ0kxMElmTzBIOUZYanV1dmxLMjUwRTVYSkRyb3oxYWlkeHZFR25OY2lPR3JFQ2lJU0I2MllnZFg2R3QwYkd1TXdoZGZZTnlCWU1abjhzWFZzc3o4eUpCT1FlMDdTaGZpWDZ2U3VJdDZtWUQxUWFoZEdDZjJUZkdpaVllN1RLdjZXZUUyT1JVWlU0cTNCMTN4RFVWMWV6YmFienoyaG9lRDgzYW5OY3gycmItOHd5bWxVRUVsN01qcmVjTDk0cVQ2TkxHX3pCZ1dYRFRJTm9JaW9pdHB6ZldhVjIwcXJURWxWT1ZuaFFkMlVtQUpnUUlHc29iNWExUmFRU0FyN2I1Q2VnZUNVd25DMV8ydGlNTmhTS2w1SnpBSVBZM2lsVUdWZ1V6aGY2TW5RaXBhdnkyeU5XaHBfWlZIZHdld3JjMy03RldfUHp6Z2gtb2Fkb0FYa2duRDUwZGdER2k0cTFzSHZuNFd3WFM2S2gyTkdYQklR0gHbBEFVX3lxTE56XzdjMTlRWnJOQW5zWVBCRUNTRXJOZ2ZoSW1LdzVLeGtYckZLLXVtcEJtSHZReWMtNWk3VmNiRVRjWXRDQlV1ZExlS2NZQ2dwWjJQcF9NN1p1a0dNRjhfYmlZcGgta1Y3M0NuSjdseFllSmR4NmJBY2F1WmFzNHlQN1pHYmYxcm1FNldyaGNmY2U1YmxkcS04OFNURGpHSHdIY1hxQWhYejZxV2xoejhyNWV5NFRwU3FjSWJndjhUUGZIX1dRQlR3RXp6dDQyRGRmZnFQU0hhM3U4djZQeG11VnBwOGowakx1Tm1OaTEwcTJLLVNCemNkU3ZUU3JURHFEbThkX290cEU4NFZtZjNTSkhVMTdOSUNUQTdvTVNNa0Itc2l1UzNsOGJxTVJmSExNeGJjb09JbVFGaWxxeUZRdFhUUTNvQnQ4ajFWdGM1bDNuaGRyLThBZFl5ZllJcVowS2JiTUNTT0J4T0s2bnE1RXdCblRRUHRpcWpWOWc0VXpaT1NleC04QlVRaU0zVW1YWkdJX1lzUnNGM3BqRGlTMi12QjdrX0ZlUW81VnlEbE5kM0RSWWxPMlpOS0NGRmZ2MENoZG4wYmJjeU9tZGZmaUc0MlpTd1ZZRkowSXF3QVhYcFFwa01IQTQ2aHVjaVotYVkxTHhTbmRzX3dXSkN5X1NJWFRRVmcwV1NBWTNHdXhyeU1KWElsZzhkcFBrMUNyWDBGX3p1NjRSZUJueHozUnZ2enUzXzl2STVCMWRROURDVWUzall5aXZpRG1JenpySXJYbmxRSV9Mcw?oc=5",
+    "title_or_excerpt": "লন্ডনে আওয়ামী লীগের হামলা, যুক্তরাজ্য সরকারের কাছে নিরপেক্ষ তদন্তের দাবি নাহিদের - The Daily Ittefaq",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957329-37",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-17",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE04RU9LM09VRWV2eU9UV0JfQUxranpWVG1ydlZsQ25NcW9wNnF2cTllWE5BRGxRaUFGLVcyTVFTWTlJTnQxck94dHZtV1FCOE1KakNrNGdka0Jkdw?oc=5",
+    "title_or_excerpt": "নাহিদের সংবর্ধনা শেষে লন্ডনে আওয়ামী লীগ-এনসিপির সংঘর্ষ - bdnews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256957325-963",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-15",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Daily Voice Of Asia",
+    "post_url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNNWEzZ0J0Vzk1SXFKeExJZVpLT3RSaWE5Um1DbE1HM2JXMjRwcWJHS0xNVmdDd2ZHLS02VGpyWjMtVWRsSlh0QXp0cEgwb3k3NWZjQnJrNVo2Q0NJLWVZX1FYQnNobVNTUVNUX0paRmRiUEJxemxhdDQ4M1c4ZlhXdTR5OU53eXhEYXhIY0xWbWd5Y2l4Q1FfNVRVcGRmMVp5Y000ZjFBNmRhQ3BBNUpmSA?oc=5",
+    "title_or_excerpt": "গোপালগঞ্জে দেশি অস্ত্র নিয়ে কার্যক্রম নিষিদ্ধ আওয়ামী লীগের মিছিল, ভাঙচুর - Daily Voice Of Asia",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956851-142",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-12",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Fact-Watch",
+    "post_url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9EaF82S1ljTk8zTzVxR0l5VkRYQkFuUW5zSjIwQlc0R3doOWx6anVRVV9PeVIySUlGbEZzUVRfY2JVS1JpMGZ1Q1NGYmNEOVJNMVhieDFMeS04T3lLY2RkVA?oc=5",
+    "title_or_excerpt": "বিএনপির পুরোনো ভিডিওকে আওয়ামী লীগের ধর্মঘট বলে প্রচার - Fact-Watch",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955692-9",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-12",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bangladesh Sangbad Sangstha (BSS)",
+    "post_url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5pTWpXV292T0d1XzJWenpSVnlHTUF1SzFvZHRwSVVGV2RzOVBqdEFEblYtZ01RMGMtYnVKZTZJMU9qOTFYT0w2VHp3SUxwZzRmOFdPLTRRWTVTX3V2?oc=5",
+    "title_or_excerpt": "বিএনপির পুরোনো ভিডিওকে নিষিদ্ধ ঘোষিত আওয়ামী লীগের ধর্মঘট দাবীতে প্রচার: ফ্যাক্টওয়াচ - Bangladesh Sangbad Sangstha (BSS)",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256955691-572",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-07",
+    "platform": "NEWS_PORTAL",
+    "source_name": "RTV News",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5SMV9hdVV0VW4xdWJvSVRmcEJpTUl0cFBGNjhmNzFSRDlxTkM0QW95OU9vd3BLRF9wQkhPcE4xUW9XTkFJN3A0Qi1YeXZsZFZwVXhYaFFFMGVjZw?oc=5",
+    "title_or_excerpt": "ইনস্টাগ্রামে রিলস দেখেই আয়ের সুযোগ, যেভাবে করবেন আবেদন - RTV News",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956850-494",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-11-02",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Rumor Scanner",
+    "post_url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxOYVBjRGpjUFVSYThNRHRXZTM1alUyTVNNX195M2RRcFdHTTZVOFpFeEtJMTJaT0ZLVV95Q3ktZXh4NnBoNGo5elFmenh6S3lyQzctelU3OVcyU1VMd01HWXZ5eVdIQTJOeXI5NndLUWxGa2MxU3BvUGM2UzFaYkJfWTVlNkkzVVhMbjVjcGw0VVhCVUFSekJ5TXFlei1Zenp0bTVNT0xtX2wwZVdIbGhINnU3ajFTTnM?oc=5",
+    "title_or_excerpt": "সংসদ ভবন এলাকায় আওয়ামী লীগের সাম্প্রতিক মিছিলের দাবিতে যমুনা টিভির ভুয়া ফটোকার্ড প্রচার - Rumor Scanner",
+    "sentiment": "DISINFO_RUMOR",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956852-374",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-10-24",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Jagonews24",
+    "post_url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9RNFAxb2lQZ3FGUkdnS01NWm5GRzNMYjJYN0NmWEtmYkdXbE4tTHdTa0xGVzJtMDBiMnZUWTFOdHVSb2pTRnBHaGNSWTZIQUlsZFRLRlpxRkhmNUpkTDU4?oc=5",
+    "title_or_excerpt": "ঝলমলে সাজ নয়, স্নিগ্ধ আভিজাত্যেই বাজিমাত ভূমি পেডনেকরের - Jagonews24",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956852-190",
+    "created_at": "০৬:১৫ AM"
+  },
+  {
+    "date_iso": "2026-08-26",
+    "platform": "NEWS_PORTAL",
+    "source_name": "BBC",
+    "post_url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE9TSWlubGJJYUV4WUNYcndJZnlQSUZ3ay01Wi0xNklnZEZfSnhDRUNsLXBybWpscHJxekF1aG5kTWpmUmtQbWhoSE02WlozZmhjM21LNHhMVko2ZzRxd2fSAWNBVV95cUxQZmlvdFFRTnlXUW05Uloyd2JCeGpYOWs5N1lkWTN2X1VmNlZlZ0liSXdTYjU5Z2x4dmUzS2s1clhtSmtqRWpURVhfV2F5RkFvcG5Za19sbG8tcmNXREQyeUlYNnc?oc=5",
+    "title_or_excerpt": "ফেসবুক-ইনস্টাগ্রামে শিশুদের ক্ষতি: ১৮০০ কোটি ডলার পরিশোধে সম্মত মেটা - BBC",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1796256956850-182",
+    "created_at": "০৬:১৫ AM"
+  }
+]
