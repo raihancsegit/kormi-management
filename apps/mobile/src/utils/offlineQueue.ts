@@ -8,6 +8,7 @@ const AUTH_TOKEN_KEY = 'kormi_mobile_auth_token_v1';
 const DISGUISE_PIN_KEY = 'kormi_mobile_disguise_pin_v1';
 const PASSKEY_CONFIG_KEY = 'kormi_mobile_passkey_config_v1';
 const THEME_MODE_KEY = 'kormi_mobile_theme_mode_v1';
+const KNOWN_SOCIAL_ACCOUNTS_KEY = 'kormi_mobile_known_social_accounts_v1';
 
 export async function saveThemeMode(mode: 'dark' | 'light'): Promise<void> {
   try {
@@ -102,8 +103,39 @@ export async function wipeAllSensitiveLocalData(): Promise<void> {
       AUTH_TOKEN_KEY,
       OFFLINE_QUEUE_KEY,
       PASSKEY_CONFIG_KEY,
+      KNOWN_SOCIAL_ACCOUNTS_KEY,
     ]);
   } catch {}
+}
+
+// Persistent Remembered Google / Facebook Accounts (Survives normal logout so re-login NEVER forces re-signup!)
+export async function loadKnownSocialAccounts(): Promise<CadreUser[]> {
+  try {
+    const raw = await AsyncStorage.getItem(KNOWN_SOCIAL_ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CadreUser[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function rememberSocialAccount(user: CadreUser): Promise<void> {
+  try {
+    const email = (user?.email || '').trim().toLowerCase();
+    if (!email) return;
+    const list = await loadKnownSocialAccounts();
+    const filtered = list.filter((u) => (u.email || '').trim().toLowerCase() !== email);
+    const next = [{ ...user, email }, ...filtered].slice(0, 10);
+    await AsyncStorage.setItem(KNOWN_SOCIAL_ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {}
+}
+
+export async function findKnownSocialAccountByEmail(email: string): Promise<CadreUser | null> {
+  const clean = (email || '').trim().toLowerCase();
+  if (!clean) return null;
+  const list = await loadKnownSocialAccounts();
+  return list.find((u) => (u.email || '').trim().toLowerCase() === clean) || null;
 }
 
 export async function saveAuthToken(token: string | null): Promise<void> {
@@ -151,6 +183,9 @@ export interface OfflineQueuedItem {
 export async function saveUserSession(user: CadreUser): Promise<void> {
   try {
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    if (user?.email) {
+      await rememberSocialAccount(user);
+    }
   } catch {
     // ignore storage errors
   }

@@ -40,8 +40,11 @@ import {
 } from '../types';
 import {
   enqueueOfflineRequest,
+  findKnownSocialAccountByEmail,
+  getOfflineQueue,
   loadAuthToken,
   loadCustomApiBase,
+  rememberSocialAccount,
   saveAuthToken,
   saveCustomApiBase,
 } from '../utils/offlineQueue';
@@ -590,9 +593,10 @@ export const mobileApi = {
     email: string
   ): Promise<{ exists: boolean; user: CadreUser | null; reachable: boolean }> => {
     const clean = email.trim().toLowerCase();
+    let serverReachable = false;
     try {
       const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 5000);
+      const t = setTimeout(() => controller.abort(), 5500);
       const res = await fetch(`${activeApiBase}/auth/social-check`, {
         method: 'POST',
         headers: API_HEADERS,
@@ -601,18 +605,98 @@ export const mobileApi = {
       });
       clearTimeout(t);
       if (res.ok) {
+        serverReachable = true;
         const json = await res.json();
-        return {
-          exists: Boolean(json.data?.exists),
-          user: json.data?.user || null,
-          reachable: true,
-        };
+        if (json.data?.exists && json.data?.user) {
+          if (json.data?.token) setAuthToken(json.data.token);
+          await rememberSocialAccount(json.data.user);
+          return {
+            exists: true,
+            user: json.data.user,
+            reachable: true,
+          };
+        }
       }
     } catch {
-      // check local fallback
+      // server temporarily unreachable — check device memory below
     }
+
+    // Check remembered social accounts on this device (survives logout!)
+    const knownLocal = await findKnownSocialAccountByEmail(clean);
+    if (knownLocal) {
+      // If server is online now but missed earlier offline signup, auto-sync silently!
+      if (serverReachable) {
+        try {
+          const syncRes = await fetch(`${activeApiBase}/auth/social`, {
+            method: 'POST',
+            headers: API_HEADERS,
+            body: JSON.stringify({
+              provider: knownLocal.auth_provider === 'facebook' ? 'facebook' : 'google',
+              full_name: knownLocal.full_name,
+              email: clean,
+              phone: knownLocal.phone,
+              role: knownLocal.role,
+              wing: knownLocal.wing,
+              division_name_bn: knownLocal.division_name_bn || 'ঢাকা',
+              district_name_bn: knownLocal.district_name_bn || 'ঢাকা',
+              upazila_name_bn: knownLocal.upazila_name_bn || 'সাভার',
+              union_name_bn: knownLocal.union_name_bn || '',
+              village_name_bn: knownLocal.village_name_bn || '',
+              requested_leader_id: knownLocal.requested_leader_id,
+              requested_leader_name: knownLocal.requested_leader_name,
+            }),
+          });
+          if (syncRes.ok) {
+            const sj = await syncRes.json();
+            if (sj.data?.token) setAuthToken(sj.data.token);
+            if (sj.data?.user) {
+              await rememberSocialAccount(sj.data.user);
+              return { exists: true, user: sj.data.user, reachable: true };
+            }
+          }
+        } catch {}
+      }
+      return { exists: true, user: knownLocal, reachable: serverReachable };
+    }
+
+    // Also check pending offline registration queue for this email
+    try {
+      const queue = await getOfflineQueue();
+      const queuedSocial = queue.find(
+        (q) =>
+          (q.endpoint === '/auth/social' || q.endpoint === '/auth/register') &&
+          String(q.body?.email || '').trim().toLowerCase() === clean
+      );
+      if (queuedSocial?.body) {
+        const b = queuedSocial.body;
+        const recovered: CadreUser = {
+          id: `user-${b.provider || 'google'}-queued`,
+          full_name: b.full_name || clean.split('@')[0],
+          email: clean,
+          phone: b.phone || '',
+          role: b.role || 'CADRE_VILLAGE',
+          designation_bn: ROLE_LABELS_BN[(b.role || 'CADRE_VILLAGE') as UserRole],
+          unit_id: 'unit-queued',
+          unit_name_bn: [b.village_name_bn, b.union_name_bn, b.upazila_name_bn, b.district_name_bn].filter(Boolean).join(' • ') || 'ঢাকা ইউনিট',
+          division_name_bn: b.division_name_bn || 'ঢাকা',
+          district_name_bn: b.district_name_bn || 'ঢাকা',
+          upazila_name_bn: b.upazila_name_bn || '',
+          union_name_bn: b.union_name_bn || '',
+          village_name_bn: b.village_name_bn || '',
+          auth_provider: b.provider || 'google',
+          approval_status: 'PENDING',
+          is_verified: false,
+          is_active: false,
+          loyalty_points: 100,
+          qr_code_token: `QR-KS-QUEUED`,
+        };
+        await rememberSocialAccount(recovered);
+        return { exists: true, user: recovered, reachable: serverReachable };
+      }
+    } catch {}
+
     const local = FALLBACK_CADRES.find((u) => u.email?.toLowerCase() === clean);
-    return { exists: Boolean(local), user: local || null, reachable: false };
+    return { exists: Boolean(local), user: local || null, reachable: serverReachable };
   },
 
   getAppConfig: async (): Promise<MobileAppConfig> => {
@@ -704,6 +788,7 @@ export const mobileApi = {
       }
       if (json.data?.token) setAuthToken(json.data.token);
       if (json.data?.user) {
+        await rememberSocialAccount(json.data.user);
         return { user: json.data.user, syncedToServer: true };
       }
     } catch {
@@ -749,6 +834,7 @@ export const mobileApi = {
       loyalty_points: 100,
       qr_code_token: `QR-KS-${digits}-${payload.provider.toUpperCase()}`,
     };
+    await rememberSocialAccount(offlineUser);
     return { user: offlineUser, syncedToServer: false };
   },
 

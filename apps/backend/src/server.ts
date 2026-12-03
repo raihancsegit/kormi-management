@@ -2003,21 +2003,29 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 22A. Check if Social Email already exists (for 2-Step Google/Facebook Onboarding)
+    // 22A. Check if Social Email already exists (for 1-Tap Returning Social Login & 2-Step Onboarding)
     if (pathname === '/api/auth/social-check' && method === 'POST') {
       const body = await parseJsonBody(req);
       const email = (body.email || '').trim().toLowerCase();
       if (!email) {
         return sendJson(res, 400, { success: false, error: 'সঠিক ইমেইল দিন।' });
       }
-      const existing = dbStore.getUsers().find((u) => u.email?.toLowerCase() === email);
-      return sendJson(res, 200, {
-        success: true,
-        data: {
-          exists: Boolean(existing),
-          user: existing || null
-        }
-      });
+      const config = dbStore.getAppConfig();
+      const existing = dbStore.getUsers().find((u) => (u.email || '').trim().toLowerCase() === email);
+      return sendJson(
+        res,
+        200,
+        {
+          success: true,
+          data: {
+            exists: Boolean(existing),
+            user: existing || null,
+            token: existing ? signAuthToken(existing.id, existing.role) : null,
+            permissions: existing ? config.role_permissions[existing.role] : null
+          }
+        },
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
     // 22. Social Media Login / Registration (Google & Facebook) with Mandatory Area Info

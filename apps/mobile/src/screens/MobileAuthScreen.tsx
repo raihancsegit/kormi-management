@@ -24,6 +24,7 @@ import {
 import { BD_DIVISIONS_DISTRICTS } from '../config/bdGeoData';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
+import { loadKnownSocialAccounts } from '../utils/offlineQueue';
 
 interface MobileAuthScreenProps {
   appConfig: MobileAppConfig;
@@ -62,6 +63,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [socialName, setSocialName] = useState('');
   const [socialEmail, setSocialEmail] = useState('');
   const [socialPhone, setSocialPhone] = useState('');
+  const [savedSocialAccounts, setSavedSocialAccounts] = useState<CadreUser[]>([]);
 
   // Shared 6-Tier Area, Wing & Level Selection (used for BOTH Social Step 2 & Phone Register!)
   const [selectedWing, setSelectedWing] = useState<PartyWing>('AWAMI_LEAGUE');
@@ -88,6 +90,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
   useEffect(() => {
     checkHealth();
+    loadKnownSocialAccounts().then(setSavedSocialAccounts);
   }, []);
 
   const currentDivObj =
@@ -181,8 +184,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     }
   };
 
-  // STEP 1: Open Clean Social Login Modal (NO FAKE PREFILLED EMAIL!)
-  const openSocialModal = (provider: 'google' | 'facebook') => {
+  // STEP 1: Open Clean Social Login Modal (loads any previously logged-in accounts for 1-tap login!)
+  const openSocialModal = async (provider: 'google' | 'facebook') => {
     if (provider === 'google' && !appConfig.allow_google_login) {
       Alert.alert('বন্ধ রয়েছে', 'অ্যাডমিন প্যানেল থেকে Google লগইন বর্তমানে বন্ধ রাখা হয়েছে।');
       return;
@@ -191,6 +194,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       Alert.alert('বন্ধ রয়েছে', 'অ্যাডমিন প্যানেল থেকে Facebook লগইন বর্তমানে বন্ধ রাখা হয়েছে।');
       return;
     }
+    const known = await loadKnownSocialAccounts();
+    setSavedSocialAccounts(known);
     setSocialName('');
     setSocialEmail('');
     setSocialPhone('');
@@ -198,15 +203,26 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     setSocialProvider(provider);
   };
 
-  // STEP 1 -> Check if Google/Facebook email is already registered or needs Step 2 (Area & Tier)!
+  // 1-Tap Instant Re-Login for previously used Google / Facebook account
+  const handleQuickSocialRelogin = async (savedUser: CadreUser) => {
+    const email = (savedUser.email || '').trim().toLowerCase();
+    if (!email) return;
+    setLoading(true);
+    try {
+      const check = await mobileApi.checkSocialEmail(email);
+      setServerOnline(check.reachable);
+      setSocialProvider(null);
+      onAuthenticated(check.user || savedUser, check.reachable);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // STEP 1 -> Check email FIRST! Existing user logs straight in WITHOUT re-entering name or signup!
   const handleSocialStep1Next = async () => {
     const cleanEmail = socialEmail.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
       Alert.alert('সঠিক ইমেইল দিন', 'অনুগ্রহ করে আপনার আসল Google/Facebook ইমেইল ঠিকানা লিখুন (যেমন: yourname@gmail.com)।');
-      return;
-    }
-    if (!socialName.trim()) {
-      Alert.alert('নাম দিন', 'অনুগ্রহ করে আপনার পুরো নাম লিখুন।');
       return;
     }
 
@@ -222,16 +238,32 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         return;
       }
 
-      // Brand-new social user -> MUST complete Step 2 (Tier + Division/District/Thana/Union/Village)!
+      if (!check.reachable) {
+        Alert.alert(
+          '⚠️ সার্ভার কানেকশন পাওয়া যায়নি',
+          'এই ইমেইলটি আগে নিবন্ধিত কি না তা সার্ভার থেকে যাচাই করা যায়নি। আগে থেকে একাউন্ট থাকলে ইন্টারনেট চেক করে "আবার চেষ্টা করুন", অথবা নতুন হলে নিবন্ধন এগিয়ে নিন।',
+          [
+            { text: 'আবার চেষ্টা করুন', style: 'cancel' },
+            { text: 'নতুন নিবন্ধন করুন', onPress: () => setSocialStep(2) },
+          ]
+        );
+        return;
+      }
+
+      // Brand-new social user -> move to Step 2 (Full Name + Mobile + Area)!
       setSocialStep(2);
     } finally {
       setLoading(false);
     }
   };
 
-  // STEP 2 -> Submit Complete Social Registration with Mandatory Area Address!
+  // STEP 2 -> Submit Complete Social Registration with Mandatory Name, Phone & Area Address!
   const handleSocialStep2Submit = async () => {
     if (!socialProvider) return;
+    if (!socialName.trim()) {
+      Alert.alert('নাম দিন', 'অনুগ্রহ করে আপনার আসল পুরো নাম লিখুন।');
+      return;
+    }
     if (!/^01[3-9]\d{8}$/.test(socialPhone.trim())) {
       Alert.alert('মোবাইল নম্বর দিন', 'যোগাযোগ ও যাচাইয়ের জন্য আপনার ১১-সংখ্যার বাংলাদেশি মোবাইল নম্বর লিখুন।');
       return;
@@ -718,6 +750,54 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
             {socialStep === 1 ? (
               <View>
+                {/* 1-Tap Returning Social Account Picker (Survives Logout!) */}
+                {savedSocialAccounts.length > 0 && (
+                  <View style={{ marginBottom: 14, gap: 8 }}>
+                    <Text style={[styles.inputLabel, { marginBottom: 2, color: '#10b981' }]}>
+                      ⚡ পূর্বে লগইন করা একাউন্ট (১ ট্যাপে সরাসরি লগইন)
+                    </Text>
+                    {savedSocialAccounts.map((acc) => (
+                      <TouchableOpacity
+                        key={acc.email || acc.id}
+                        disabled={loading}
+                        onPress={() => handleQuickSocialRelogin(acc)}
+                        style={{
+                          backgroundColor: theme.isLight ? '#ecfdf5' : '#052e16',
+                          borderWidth: 1.2,
+                          borderColor: '#10b98166',
+                          borderRadius: 14,
+                          padding: 12,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{ color: theme.isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900' }}
+                            numberOfLines={1}
+                          >
+                            👤 {acc.full_name}
+                          </Text>
+                          <Text
+                            style={{ color: theme.isLight ? '#047857' : '#a7f3d0', fontSize: 11, marginTop: 2 }}
+                            numberOfLines={1}
+                          >
+                            ✉️ {acc.email}
+                          </Text>
+                        </View>
+                        <View style={{ backgroundColor: '#10b981', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}>
+                          <Text style={{ color: '#03150e', fontSize: 11, fontWeight: '900' }}>লগইন →</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                    <Text style={{ color: '#64748b', fontSize: 11, textAlign: 'center', marginTop: 2 }}>
+                      — অথবা অন্য ইমেইল দিন —
+                    </Text>
+                  </View>
+                )}
+
                 <Text style={styles.inputLabel}>আপনার আসল ইমেইল ঠিকানা *</Text>
                 <TextInput
                   style={styles.input}
@@ -732,15 +812,9 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                   }
                   placeholderTextColor="#64748b"
                 />
-
-                <Text style={styles.inputLabel}>আপনার পুরো নাম *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={socialName}
-                  onChangeText={setSocialName}
-                  placeholder="আপনার আসল পুরো নাম লিখুন"
-                  placeholderTextColor="#64748b"
-                />
+                <Text style={{ color: '#64748b', fontSize: 11, marginTop: -4, marginBottom: 10 }}>
+                  ℹ️ আগে একাউন্ট থাকলে সরাসরি লগইন হয়ে যাবে; নতুন হলে পরের ধাপে নাম ও এলাকা দিতে হবে।
+                </Text>
 
                 <View style={styles.modalActions}>
                   <TouchableOpacity
@@ -758,7 +832,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                     disabled={loading}
                   >
                     <Text style={styles.confirmSocialBtnText}>
-                      {loading ? 'যাচাই হচ্ছে...' : 'পরবর্তী: এলাকা নির্বাচন →'}
+                      {loading ? 'যাচাই হচ্ছে...' : 'লগইন / এগিয়ে যান →'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -767,9 +841,18 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
               <View>
                 <View style={styles.verifiedEmailPill}>
                   <Text style={styles.verifiedEmailText}>
-                    ✉️ {socialEmail.trim().toLowerCase()} • 👤 {socialName.trim()}
+                    ✉️ নতুন নিবন্ধন: {socialEmail.trim().toLowerCase()}
                   </Text>
                 </View>
+
+                <Text style={styles.inputLabel}>আপনার পুরো নাম *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={socialName}
+                  onChangeText={setSocialName}
+                  placeholder="আপনার আসল পুরো নাম লিখুন"
+                  placeholderTextColor="#64748b"
+                />
 
                 <Text style={styles.inputLabel}>আপনার সক্রিয় মোবাইল নম্বর (১১ ডিজিট) *</Text>
                 <TextInput
