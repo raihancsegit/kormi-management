@@ -76,6 +76,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
 
   const [subTab, setSubTab] = useState<HomeSubTab>(initialSubTab);
   const [showEasyGuide, setShowEasyGuide] = useState(false);
+  const [showMoreServices, setShowMoreServices] = useState(false);
 
   // Sync subTab whenever Drawer Menu navigates directly to feed / report / voter / e10 / legal
   useEffect(() => {
@@ -546,43 +547,43 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               )}
             </View>
 
-            {/* Big 2-Column 1-Tap Visual Action Grid */}
-            <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13, fontWeight: '900', marginLeft: 2 }}>
-              👇 আপনি এখন কী করতে চান? (যেকোনো বক্সে চাপ দিন)
+            {/* Clean 6-Card Primary Action Grid (bKash Style — Zero Clutter!) */}
+            <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13.5, fontWeight: '900', marginLeft: 2 }}>
+              👇 প্রধান কাজগুলো (যেকোনো বক্সে চাপ দিন)
             </Text>
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 11 }}>
               {[
                 {
+                  icon: '📰',
+                  title: 'দলের খবর ও পোস্ট',
+                  desc: 'মাঠের খবর, ছবি পোস্ট ও গুজব যাচাই',
+                  pts: '+২৫ পয়েন্ট',
+                  bg: '#052e16',
+                  border: '#10b98166',
+                  onPress: () => setSubTab('feed'),
+                },
+                {
+                  icon: '💬',
+                  title: 'নেতার সাথে কথা ও কল',
+                  desc: 'টিম মেসেজ, ভয়েস কল ও কমিটি নম্বর',
+                  pts: 'সরাসরি',
+                  bg: '#082f49',
+                  border: '#0284c766',
+                  onPress: () => onQuickNavigate && onQuickNavigate('comms'),
+                },
+                {
                   icon: '🏛️',
-                  title: 'কারাবন্দি ও পুনঃগ্রেপ্তার',
-                  desc: 'জেলে বন্দি, রিমান্ড ও বারবার গ্রেপ্তারের তালিকা',
+                  title: 'কারাবন্দি ও আইনি সেল',
+                  desc: 'জেল, রিমান্ড, পুনঃগ্রেপ্তার ও উকিল কল',
                   pts: 'জরুরি',
                   bg: '#4c0519',
                   border: '#f43f5e88',
                   onPress: () => onQuickNavigate && onQuickNavigate('detention'),
                 },
                 {
-                  icon: '🎯',
-                  title: 'আজকের দলীয় মিশন',
-                  desc: 'প্রতিদিনের দলীয় কাজ শেষ করে পয়েন্ট নিন',
-                  pts: '+৩৫ পয়েন্ট',
-                  bg: '#064e3b',
-                  border: '#34d39988',
-                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'missions'),
-                },
-                {
-                  icon: '🔍',
-                  title: 'গুজব যাচাই ও সত্য',
-                  desc: 'ভুয়া ভিডিও/গুজবের জবাব ১ ক্লিকে শেয়ার',
-                  pts: '+১৫ পয়েন্ট',
-                  bg: '#4c0519',
-                  border: '#fb718566',
-                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'factcheck'),
-                },
-                {
                   icon: '🛡️',
-                  title: 'মিথ্যা মামলা ও অভিযোগ',
+                  title: 'মিথ্যা মামলা / অভিযোগ',
                   desc: 'নির্যাতন বা দলের ক্ষতি হলে ছবিসহ জানান',
                   pts: '+৪০ পয়েন্ট',
                   bg: '#3f0f1d',
@@ -590,166 +591,25 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   onPress: () => onQuickNavigate && onQuickNavigate('complaint'),
                 },
                 {
-                  icon: '📞',
-                  title: 'নেতার সাথে কথা ও কল',
-                  desc: 'নেতা ও টিমের সাথে মেসেজ, ভয়েস ও কল',
-                  pts: 'সরাসরি',
-                  bg: '#082f49',
-                  border: '#0284c766',
-                  onPress: () => onQuickNavigate && onQuickNavigate('comms'),
-                },
-                {
-                  icon: '🎓',
-                  title: '১ মিনিটের প্রশিক্ষণ',
-                  desc: 'আদর্শ, ভোটকেন্দ্র ও নিরাপত্তা কুইজ',
-                  pts: '+৩০ পয়েন্ট',
-                  bg: '#1e1b4b',
-                  border: '#818cf866',
-                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'learning'),
-                },
-                {
-                  icon: '🗳️',
-                  title: 'ভোটকেন্দ্র ও পরিবার',
-                  desc: 'কারা ভোট দিয়েছে আর কারা বাকি ট্র্যাক করুন',
-                  pts: 'ভোটের দিন',
-                  bg: '#0c4a6e',
-                  border: '#38bdf866',
-                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'booth'),
-                },
-                {
-                  icon: '⚖️',
-                  title: 'কারাবন্দি পরিবার কল্যাণ',
-                  desc: 'মামলার তারিখ, উকিল কল ও পরিবার ভাতা',
-                  pts: 'কল্যাণ সেল',
-                  bg: '#422006',
-                  border: '#fbbf2466',
-                  onPress: () => onQuickNavigate && onQuickNavigate('power', 'welfare'),
-                },
-                {
-                  icon: '📰',
-                  title: 'মাঠের খবর ও ছবি দিন',
-                  desc: 'মিছিল, বৈঠক বা কাজের ছবি পোস্ট করুন',
-                  pts: '+২৫ পয়েন্ট',
-                  bg: '#052e16',
-                  border: '#10b98166',
-                  onPress: () => setSubTab('feed'),
-                },
-                {
                   icon: '📍',
-                  title: 'মিটিং-মিছিলে হাজিরা',
-                  desc: 'কোড দিয়ে মিটিংয়ে উপস্থিতি নিশ্চিত করুন',
+                  title: 'মাঠ রিপোর্ট ও হাজিরা',
+                  desc: 'GPS উঠান বৈঠক, মিটিং হাজিরা ও মিশন',
                   pts: '+৫০ পয়েন্ট',
                   bg: '#172554',
                   border: '#3b82f666',
-                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'qr'),
+                  onPress: () =>
+                    permissions.can_submit_field_report
+                      ? setSubTab('report')
+                      : onQuickNavigate && onQuickNavigate('services', 'qr'),
                 },
                 {
                   icon: '🩸',
-                  title: 'জরুরি রক্ত ও চিকিৎসা',
-                  desc: 'রক্ত চাই বা আশপাশের রক্তদাতা খুঁজুন',
+                  title: 'রক্তদান ও মানবিক সেবা',
+                  desc: 'জরুরি রক্ত, ত্রাণ আবেদন ও নাগরিক গাইড',
                   pts: '+৬০ পয়েন্ট',
                   bg: '#450a0a',
                   border: '#f43f5e66',
                   onPress: () => onQuickNavigate && onQuickNavigate('services', 'blood'),
-                },
-                {
-                  icon: '💰',
-                  title: 'দলীয় চাঁদা ও রশিদ',
-                  desc: 'বিকাশ/নগদে চাঁদা দিয়ে রশিদ নিন',
-                  pts: '+৩০ পয়েন্ট',
-                  bg: '#422006',
-                  border: '#f59e0b66',
-                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'fund'),
-                },
-                {
-                  icon: '🎨',
-                  title: 'নৌকার পোস্টার বানান',
-                  desc: 'নিজের ছবি দিয়ে ১ চাপে দলীয় পোস্টার',
-                  pts: '+১৫ পয়েন্ট',
-                  bg: '#042f2e',
-                  border: '#14b8a666',
-                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'poster'),
-                },
-                {
-                  icon: '📊',
-                  title: 'ভোটার ও জনমত জরিপ',
-                  desc: 'এলাকার ভোটারদের মতামত জমা দিন',
-                  pts: '+২০ পয়েন্ট',
-                  bg: '#2e1065',
-                  border: '#8b5cf666',
-                  onPress: () => onQuickNavigate && onQuickNavigate('services', 'survey'),
-                },
-                {
-                  icon: '⚖️',
-                  title: 'উকিল ও আইনি সাহায্য',
-                  desc: 'মামলায় জরুরি আইনজীবীর সাহায্য নিন',
-                  pts: '২৪ ঘণ্টা',
-                  bg: '#1e293b',
-                  border: '#64748b66',
-                  onPress: () => setSubTab('legal'),
-                },
-                {
-                  icon: '🏛️',
-                  title: 'কমিটি ও জরুরি নম্বর',
-                  desc: 'এলাকার নেতা, থানা, ফায়ার ও হাসপাতাল কল',
-                  pts: '১ চাপে কল',
-                  bg: '#064e3b',
-                  border: '#10b98166',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'directory'),
-                },
-                {
-                  icon: '📋',
-                  title: 'সরকারি নাগরিক সেবা',
-                  desc: 'ভাতা, জন্ম নিবন্ধন, NID ও জমি খতিয়ান গাইড',
-                  pts: 'জনসেবা',
-                  bg: '#0c4a6e',
-                  border: '#38bdf866',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'guides'),
-                },
-                {
-                  icon: '🗳️',
-                  title: 'পোল, নোটিশ ও লাইব্রেরি',
-                  desc: 'দলীয় মতামত ভোট, প্রেস রিলিজ ও গঠনতন্ত্র',
-                  pts: '+১০ পয়েন্ট',
-                  bg: '#312e81',
-                  border: '#818cf866',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'polls_notices'),
-                },
-                {
-                  icon: '📅',
-                  title: 'ক্যালেন্ডার ও RSVP',
-                  desc: 'জাতীয় দিবস ও মিটিংয়ে উপস্থিতি নিশ্চিত',
-                  pts: '+১০ পয়েন্ট',
-                  bg: '#134e4a',
-                  border: '#2dd4bf66',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'calendar'),
-                },
-                {
-                  icon: '🤝',
-                  title: 'মানবিক ত্রাণ ও চাকরি',
-                  desc: 'চিকিৎসা/ত্রাণ আবেদন, আইটি স্কিল ও প্রবাসী ডেস্ক',
-                  pts: 'সহায়তা',
-                  bg: '#451a03',
-                  border: '#f59e0b66',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'aid_jobs'),
-                },
-                {
-                  icon: '🏆',
-                  title: 'সেরা কর্মী ও সনদ',
-                  desc: 'টপ ১০ লিডারবোর্ড, ডিজিটাল সনদ ও রেফারেল',
-                  pts: '+২৫ রেফার',
-                  bg: '#4c1d95',
-                  border: '#a78bfa66',
-                  onPress: () => onQuickNavigate && onQuickNavigate('community', 'leaderboard'),
-                },
-                {
-                  icon: '🪪',
-                  title: 'আমার আইডি, ছবি ও পয়েন্ট',
-                  desc: 'নিজের ছবি/তথ্য বদলান ও পয়েন্ট দেখুন',
-                  pts: 'প্রোফাইল',
-                  bg: '#0f172a',
-                  border: '#34d39966',
-                  onPress: () => onQuickNavigate && onQuickNavigate('profile'),
                 },
               ].map((tile, idx) => (
                 <TouchableOpacity
@@ -759,25 +619,25 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                     width: '48%',
                     backgroundColor: isLight ? '#ffffff' : tile.bg,
                     borderWidth: 1.4,
-                    borderColor: isLight ? tile.border : tile.border,
+                    borderColor: tile.border,
                     borderLeftWidth: isLight ? 4 : 1.4,
                     borderRadius: 18,
-                    padding: 13,
+                    padding: 14,
                     justifyContent: 'space-between',
-                    minHeight: 118,
+                    minHeight: 120,
                   }}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 24 }}>{tile.icon}</Text>
+                    <Text style={{ fontSize: 26 }}>{tile.icon}</Text>
                     <Text
                       numberOfLines={1}
                       style={{
-                        fontSize: 9,
+                        fontSize: 9.5,
                         fontWeight: '900',
                         color: isLight ? '#047857' : '#fde68a',
                         backgroundColor: isLight ? '#ecfdf5' : 'rgba(0,0,0,0.35)',
                         paddingHorizontal: 7,
-                        paddingVertical: 2,
+                        paddingVertical: 2.5,
                         borderRadius: 99,
                         overflow: 'hidden',
                       }}
@@ -785,22 +645,132 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                       {tile.pts}
                     </Text>
                   </View>
-                  <View style={{ marginTop: 8 }}>
+                  <View style={{ marginTop: 10 }}>
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                      style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 12.5, fontWeight: '900' }}
+                      minimumFontScale={0.82}
+                      style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900' }}
                     >
                       {tile.title}
                     </Text>
-                    <Text numberOfLines={2} style={{ color: isLight ? '#475569' : '#cbd5e1', fontSize: 10, marginTop: 3, lineHeight: 14 }}>
+                    <Text numberOfLines={2} style={{ color: isLight ? '#475569' : '#cbd5e1', fontSize: 10.5, marginTop: 3, lineHeight: 15 }}>
                       {tile.desc}
                     </Text>
                   </View>
                 </TouchableOpacity>
               ))}
             </View>
+
+            {/* Expandable More Services Toggle (Keeps Home Ultra-Clean!) */}
+            <TouchableOpacity
+              onPress={() => setShowMoreServices(!showMoreServices)}
+              activeOpacity={0.8}
+              style={{
+                backgroundColor: isLight ? '#ffffff' : '#0f172a',
+                borderWidth: 1.2,
+                borderColor: isLight ? '#cbd5e1' : '#334155',
+                borderRadius: 16,
+                paddingVertical: 13,
+                paddingHorizontal: 15,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: isLight ? '#0f172a' : '#f8fafc', fontSize: 13, fontWeight: '900' }}>
+                  📂 আরও সেবা দেখুন
+                </Text>
+                <Text style={{ color: isLight ? '#64748b' : '#94a3b8', fontSize: 10.5, marginTop: 1 }}>
+                  গুজব যাচাই, ভোটার/নির্বাচন, পোস্টার, চাঁদা, পোল ও সনদ
+                </Text>
+              </View>
+              <Text style={{ color: '#10b981', fontSize: 13, fontWeight: '900', marginLeft: 8 }}>
+                {showMoreServices ? '▲ লুকান' : '▼ খুলুন'}
+              </Text>
+            </TouchableOpacity>
+
+            {showMoreServices && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {[
+                  {
+                    icon: '🔍',
+                    title: 'গুজব যাচাই ও সত্য',
+                    desc: 'ভুয়া খবরের জবাব শেয়ার',
+                    onPress: () => onQuickNavigate && onQuickNavigate('power', 'factcheck'),
+                  },
+                  {
+                    icon: '🎯',
+                    title: 'দলীয় মিশন ও প্রশিক্ষণ',
+                    desc: 'দৈনিক কাজ ও ১ মিনিট কুইজ',
+                    onPress: () => onQuickNavigate && onQuickNavigate('power', 'missions'),
+                  },
+                  {
+                    icon: '🗳️',
+                    title: 'ভোটার স্লিপ ও নির্বাচন',
+                    desc: 'ভোটকেন্দ্র, বুথ পরিবার ও E-10',
+                    onPress: () => setSubTab('voter'),
+                  },
+                  {
+                    icon: '🎨',
+                    title: 'পোস্টার ও দলীয় চাঁদা',
+                    desc: 'নৌকার পোস্টার ও রশিদ',
+                    onPress: () => onQuickNavigate && onQuickNavigate('services', 'poster'),
+                  },
+                  {
+                    icon: '🏛️',
+                    title: 'কমিটি ও জরুরি নম্বর',
+                    desc: 'এলাকার নেতা ও নাগরিক গাইড',
+                    onPress: () => onQuickNavigate && onQuickNavigate('community', 'directory'),
+                  },
+                  {
+                    icon: '📅',
+                    title: 'পোল, নোটিশ ও ক্যালেন্ডার',
+                    desc: 'দলীয় মতামত ও মিটিং RSVP',
+                    onPress: () => onQuickNavigate && onQuickNavigate('community', 'polls_notices'),
+                  },
+                  {
+                    icon: '⚖️',
+                    title: 'পরিবার কল্যাণ ও উকিল',
+                    desc: 'মামলার তারিখ ও পরিবার ভাতা',
+                    onPress: () => onQuickNavigate && onQuickNavigate('power', 'welfare'),
+                  },
+                  {
+                    icon: '🏆',
+                    title: 'সেরা কর্মী ও সনদ',
+                    desc: 'লিডারবোর্ড ও রেফারেল কোড',
+                    onPress: () => onQuickNavigate && onQuickNavigate('community', 'leaderboard'),
+                  },
+                ].map((sub, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    onPress={sub.onPress}
+                    style={{
+                      width: '48%',
+                      backgroundColor: isLight ? '#ffffff' : '#0f172a',
+                      borderWidth: 1,
+                      borderColor: isLight ? '#e2e8f0' : '#1e293b',
+                      borderRadius: 15,
+                      padding: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 9,
+                    }}
+                  >
+                    <Text style={{ fontSize: 20 }}>{sub.icon}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ color: isLight ? '#0f172a' : '#f1f5f9', fontSize: 11.5, fontWeight: '900' }}>
+                        {sub.title}
+                      </Text>
+                      <Text numberOfLines={1} style={{ color: isLight ? '#64748b' : '#94a3b8', fontSize: 9.5, marginTop: 1 }}>
+                        {sub.desc}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
 
             {/* Quick Emergency Help Strip */}
             {permissions.can_walkie_talkie && (

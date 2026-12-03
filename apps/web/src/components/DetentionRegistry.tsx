@@ -9,6 +9,7 @@ import {
   PartyWing
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { exportBengaliPdfReport } from '@/lib/pdfExport';
 import { BdAddressSelect } from './BdAddressSelect';
 import { PaginationBar } from './PaginationBar';
 import {
@@ -246,7 +247,38 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
             কারাগারে থাকা কর্মী, রিমান্ড, জেলগেট থেকে পুনঃগ্রেপ্তার (Shown Arrest), একাধিকবার গ্রেপ্তারের টাইমলাইন ও কোর্ট হাজিরার সম্পূর্ণ সুরক্ষিত রেকর্ড।
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() =>
+              exportBengaliPdfReport({
+                titleBn: 'কারাবন্দি, রিমান্ড ও পুনঃগ্রেপ্তার রেজিস্ট্রি রিপোর্ট',
+                subtitleBn: 'আদালত, আইনজীবী ও কেন্দ্রীয় লিগ্যাল সেলের জন্য প্রস্তুতকৃত পূর্ণাঙ্গ তালিকা',
+                summaryPills: [
+                  { label: 'মোট নথিভুক্ত', value: `${summary.total_records} জন` },
+                  { label: 'বর্তমানে কারাগারে', value: `${summary.currently_in_jail} জন` },
+                  { label: 'বর্তমানে রিমান্ডে', value: `${summary.on_remand} জন` },
+                  { label: '২+ বার পুনঃগ্রেপ্তার', value: `${summary.repeat_detainees} জন` },
+                  { label: 'মোট আইনি সহায়তা', value: `৳${summary.total_legal_fund_bdt.toLocaleString()}` }
+                ],
+                headers: ['নাম ও পদবি', 'এলাকা / ইউনিট', 'বর্তমান অবস্থা', 'গ্রেপ্তার সংখ্যা', 'কারাগার / মামলা নং', 'পরবর্তী হাজিরা', 'আইনজীবী'],
+                rows: records.map((r) => {
+                  const ep = r.episodes[r.episodes.length - 1];
+                  return [
+                    `${r.full_name} (${r.designation_bn})`,
+                    r.unit_name_bn,
+                    STATUS_META[r.current_status]?.label || r.current_status,
+                    `${r.arrest_count} বার`,
+                    `${r.current_jail_bn || '—'} | ${ep?.case_fir_no || '—'}`,
+                    r.next_hearing_date || '—',
+                    r.assigned_lawyer_bn ? `${r.assigned_lawyer_bn} ${r.lawyer_phone || ''}` : '—'
+                  ];
+                })
+              })
+            }
+            className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-black text-white flex items-center gap-1.5"
+          >
+            🖨️ PDF রিপোর্ট
+          </button>
           <button
             onClick={loadData}
             className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"

@@ -10,6 +10,7 @@ import {
   SocialPlatform
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { exportBengaliPdfReport } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
 import {
   Megaphone,
@@ -498,7 +499,35 @@ export const PublicMediaShield: React.FC = () => {
                   disabled={entries.length === 0}
                   className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-emerald-300 text-xs font-bold flex items-center gap-1"
                 >
-                  <Download className="w-3.5 h-3.5" /> 📥 CSV এক্সপোর্ট
+                  <Download className="w-3.5 h-3.5" /> 📥 CSV
+                </button>
+                <button
+                  disabled={sortedEntries.length === 0}
+                  onClick={() =>
+                    exportBengaliPdfReport({
+                      titleBn: 'সোশ্যাল মিডিয়া ডে-ওয়াইজ মনিটরিং রিপোর্ট',
+                      subtitleBn: `ফিল্টার তারিখ: ${dateFilter === 'ALL' ? 'সকল তারিখ' : dateFilter} | মোট পোস্ট: ${sortedEntries.length}টি`,
+                      summaryPills: [
+                        { label: 'মোট পোস্ট', value: sortedEntries.length },
+                        { label: 'বিরোধিতা/সমালোচনা', value: sortedEntries.filter((x) => x.sentiment === 'CRITICAL_OPPOSITION').length },
+                        { label: 'গুজব/অপপ্রচার', value: sortedEntries.filter((x) => x.sentiment === 'DISINFO_RUMOR').length },
+                        { label: 'ইতিবাচক', value: sortedEntries.filter((x) => x.sentiment === 'SUPPORTIVE').length }
+                      ],
+                      headers: ['তারিখ', 'প্ল্যাটফর্ম', 'সোর্স/পেজ', 'ধরন', 'টপিক', 'পোস্টের সারাংশ', 'দলের জবাব'],
+                      rows: sortedEntries.map((item) => [
+                        item.date_iso,
+                        PLATFORM_META[item.platform]?.label || item.platform,
+                        item.source_name,
+                        SENTIMENT_META[item.sentiment]?.label || item.sentiment,
+                        (item.top_topics || []).join(', '),
+                        item.title_or_excerpt,
+                        item.counter_response_bn || 'অপেক্ষমাণ'
+                      ])
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1"
+                >
+                  🖨️ PDF রিপোর্ট
                 </button>
                 <button
                   onClick={() => setShowAddModal(true)}

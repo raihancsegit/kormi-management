@@ -550,31 +550,25 @@ export default function App() {
     );
   }
 
-  // 4. Build Dynamic Bottom Tabs strictly from Web Admin Role Permissions (Plain Bengali Labels!)
+  // 4. Clean 5-Tab Standard Bottom Navigation (Spacious, Uncluttered, Zero Confusion!)
   const allowedTabs: { id: MobileTab; icon: string; label: string }[] = [
     { id: 'home', icon: '🏠', label: 'হোম' },
   ];
 
   if (permissions.can_send_direct_message || permissions.can_voice_call || permissions.can_view_subordinates) {
-    allowedTabs.push({ id: 'comms', icon: '📞', label: 'কথা/কল' });
+    allowedTabs.push({ id: 'comms', icon: '💬', label: 'কথা/কল' });
   }
 
-  if (permissions.can_submit_complaint) {
-    allowedTabs.push({ id: 'complaint', icon: '🛡️', label: 'অভিযোগ' });
-  }
-
+  allowedTabs.push({ id: 'detention', icon: '🏛️', label: 'কারাবন্দি' });
   allowedTabs.push({ id: 'services', icon: '⛵', label: 'সেবা' });
-
-  if (permissions.can_walkie_talkie) {
-    allowedTabs.push({ id: 'ptt', icon: '🆘', label: 'বিপদ' });
-  }
-
   allowedTabs.push({ id: 'profile', icon: '🪪', label: 'আইডি' });
 
   const safeActiveTab: MobileTab =
     activeTab === 'power' ||
     activeTab === 'community' ||
     activeTab === 'detention' ||
+    activeTab === 'complaint' ||
+    activeTab === 'ptt' ||
     allowedTabs.some((t) => t.id === activeTab)
       ? activeTab
       : 'home';
@@ -852,19 +846,21 @@ export default function App() {
             )}
           </TouchableOpacity>
 
-          {/* Panic Calculator Disguise */}
-          <TouchableOpacity
-            style={[
-              styles.fbCircleBtn,
-              {
-                backgroundColor: isLight ? '#e2e8f0' : '#1e293b',
-                borderColor: isLight ? '#94a3b8' : '#475569',
-              },
-            ]}
-            onPress={() => setDisguiseLocked(true)}
-          >
-            <Text style={{ fontSize: 14 }}>🧮</Text>
-          </TouchableOpacity>
+          {/* 1-Tap Red Emergency SOS / Walkie-Talkie Button (Always Reachable!) */}
+          {permissions.can_walkie_talkie && (
+            <TouchableOpacity
+              style={[
+                styles.fbCircleBtn,
+                {
+                  backgroundColor: '#dc2626',
+                  borderColor: '#f87171',
+                },
+              ]}
+              onPress={() => setActiveTab('ptt')}
+            >
+              <Text style={{ fontSize: 13 }}>🆘</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -1453,7 +1449,10 @@ export default function App() {
                 styles.navBtn,
                 active && (isLight ? { backgroundColor: '#dcfce7' } : styles.navBtnActive),
               ]}
-              onPress={() => setActiveTab(tab.id)}
+              onPress={() => {
+                if (tab.id === 'home') setHomeSubTab('menu');
+                setActiveTab(tab.id);
+              }}
             >
               <View style={{ position: 'relative' }}>
                 <Text style={styles.navIcon}>{tab.icon}</Text>
