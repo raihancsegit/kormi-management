@@ -34,6 +34,10 @@ import {
   DetentionStatus,
   SecurityAuditEntry,
   SocialMediaMonitorEntry,
+  MediaMonitorConfig,
+  MediaWatchlistFeed,
+  SocialPlatform,
+  MonitorSentiment,
   E10TallySubmission,
   VoterRecord,
   EmergencySOSAlert
@@ -973,32 +977,38 @@ export const api = {
     date?: string;
     platform?: string;
     sentiment?: string;
+    topic?: string;
     query?: string;
   }): Promise<{
     items: SocialMediaMonitorEntry[];
-    day_summary: Record<string, { total: number; critical: number; disinfo: number }>;
+    day_summary: Record<string, { total: number; critical: number; disinfo: number; neutral?: number; supportive?: number }>;
     platform_summary: Record<string, number>;
+    topic_summary: Record<string, number>;
+    daily_series: { date: string; total: number; critical: number; disinfo: number; neutral: number; supportive: number }[];
   }> => {
     const qs = new URLSearchParams();
     if (params?.date && params.date !== 'ALL') qs.set('date', params.date);
     if (params?.platform && params.platform !== 'ALL') qs.set('platform', params.platform);
     if (params?.sentiment && params.sentiment !== 'ALL') qs.set('sentiment', params.sentiment);
+    if (params?.topic && params.topic !== 'ALL') qs.set('topic', params.topic);
     if (params?.query?.trim()) qs.set('query', params.query.trim());
     try {
       const res = await fetch(`${API_BASE}/media-monitor?${qs.toString()}`, {
         headers: buildHeaders(),
-        signal: AbortSignal.timeout(5000)
+        signal: AbortSignal.timeout(6000)
       });
       if (res.ok) {
         const json = await res.json();
         return {
           items: Array.isArray(json.data) ? json.data : [],
           day_summary: json.day_summary || {},
-          platform_summary: json.platform_summary || {}
+          platform_summary: json.platform_summary || {},
+          topic_summary: json.topic_summary || {},
+          daily_series: Array.isArray(json.daily_series) ? json.daily_series : []
         };
       }
     } catch {}
-    return { items: [], day_summary: {}, platform_summary: {} };
+    return { items: [], day_summary: {}, platform_summary: {}, topic_summary: {}, daily_series: [] };
   },
 
   addMediaMonitorEntry: async (payload: any): Promise<SocialMediaMonitorEntry | null> => {
@@ -1017,23 +1027,24 @@ export const api = {
   runLiveMediaScan: async (payload: {
     keyword: string;
     platform?: string;
-  }): Promise<{ ok: boolean; message?: string; scanned_count: number; added_count: number }> => {
+  }): Promise<{ ok: boolean; message?: string; scanned_count: number; added_count: number; sources_used: string[] }> => {
     try {
       const res = await fetch(`${API_BASE}/media-monitor/live-scan`, {
         method: 'POST',
         headers: buildHeaders(),
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25000)
+        signal: AbortSignal.timeout(30000)
       });
       const json = await res.json().catch(() => ({}));
       return {
         ok: res.ok,
         message: json.message || json.error,
         scanned_count: json.data?.scanned_count || 0,
-        added_count: json.data?.added_count || 0
+        added_count: json.data?.added_count || 0,
+        sources_used: Array.isArray(json.data?.sources_used) ? json.data.sources_used : []
       };
     } catch {
-      return { ok: false, message: 'লাইভ স্ক্যানে সংযোগ পাওয়া যায়নি।', scanned_count: 0, added_count: 0 };
+      return { ok: false, message: 'লাইভ স্ক্যানে সংযোগ পাওয়া যায়নি।', scanned_count: 0, added_count: 0, sources_used: [] };
     }
   },
 
@@ -1048,5 +1059,85 @@ export const api = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  getMediaMonitorConfig: async (): Promise<(MediaMonitorConfig & { has_youtube_key?: boolean; has_meta_token?: boolean }) | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/config`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  saveMediaMonitorConfig: async (payload: Partial<MediaMonitorConfig>): Promise<{ ok: boolean; message?: string; data?: any }> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/config`, {
+        method: 'PUT',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error, data: json.data };
+    } catch {
+      return { ok: false, message: 'কনফিগারেশন সংরক্ষণে ব্যর্থ।' };
+    }
+  },
+
+  addWatchlistFeed: async (payload: { label: string; platform?: SocialPlatform; feed_url: string }): Promise<{ ok: boolean; error?: string; data?: MediaWatchlistFeed }> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/watchlist`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, error: json.error, data: json.data };
+    } catch {
+      return { ok: false, error: 'ওয়াচলিস্ট যোগ করতে সমস্যা হয়েছে।' };
+    }
+  },
+
+  removeWatchlistFeed: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/watchlist/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  fetchUrlMetadata: async (url: string): Promise<{
+    ok: boolean;
+    error?: string;
+    data?: {
+      post_url: string;
+      platform: SocialPlatform;
+      source_name: string;
+      title_or_excerpt: string;
+      thumbnail_url?: string;
+      sentiment: MonitorSentiment;
+      top_topics: string[];
+    };
+  }> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/fetch-url`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ url }),
+        signal: AbortSignal.timeout(8000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, error: json.error, data: json.data };
+    } catch {
+      return { ok: false, error: 'লিংক অটো-ফেচ ব্যর্থ হয়েছে।' };
+    }
   }
 };

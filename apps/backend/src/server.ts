@@ -33,6 +33,7 @@ const DETENTIONS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-detentions-sto
 const AUDIT_PERSIST_FILE = path.join(__dirname, '..', 'kormi-audit-store.enc.json');
 const REVOKED_PERSIST_FILE = path.join(__dirname, '..', 'kormi-revoked-store.json');
 const MEDIA_MONITOR_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-monitor-store.json');
+const MEDIA_CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-config.enc.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -372,6 +373,12 @@ try {
       dbStore.socialMonitorEntries = savedMon;
     }
   }
+  if (fs.existsSync(MEDIA_CONFIG_PERSIST_FILE)) {
+    const savedMCfg = decryptJsonAtRest<any>(fs.readFileSync(MEDIA_CONFIG_PERSIST_FILE, 'utf8'));
+    if (savedMCfg && typeof savedMCfg === 'object') {
+      dbStore.updateMediaMonitorConfig(savedMCfg);
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
 }
@@ -379,6 +386,357 @@ try {
 function saveMediaMonitorToDisk() {
   try { fs.writeFileSync(MEDIA_MONITOR_PERSIST_FILE, JSON.stringify(dbStore.socialMonitorEntries.slice(0, 600), null, 2), 'utf8'); } catch {}
 }
+function saveMediaConfigToDisk() {
+  try { fs.writeFileSync(MEDIA_CONFIG_PERSIST_FILE, encryptJsonAtRest(dbStore.getMediaMonitorConfig()), 'utf8'); } catch {}
+}
+
+// Shared Bangla/English Public Narrative Classifiers & Topic Extractor
+function detectSocialPlatform(url: string, src = ''): SocialPlatform {
+  const u = (url + ' ' + src).toLowerCase();
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YOUTUBE';
+  if (u.includes('facebook.com') || u.includes('fb.com') || u.includes('fb.watch')) return 'FACEBOOK';
+  if (u.includes('instagram.com')) return 'INSTAGRAM';
+  if (u.includes('linkedin.com')) return 'LINKEDIN';
+  if (u.includes('tiktok.com')) return 'TIKTOK';
+  if (u.includes('twitter.com') || u.includes('x.com')) return 'X_TWITTER';
+  return 'NEWS_PORTAL';
+}
+
+function classifyNarrativeSentiment(text: string): MonitorSentiment {
+  const lower = text.toLowerCase();
+  const disinfoWords = ['গুজব', 'ভুয়া', 'ভুয়া', 'ডিপফেক', 'অপপ্রচার', 'fake', 'rumor', 'deepfake', 'hoax', 'মিথ্যা', 'বানোয়াট'];
+  const criticalWords = ['বিরোধ', 'সমালোচন', 'বিক্ষোভ', 'প্রতিবাদ', 'অভিযোগ', 'হামলা', 'নিষিদ্ধ', 'মামলা', 'গ্রেপ্তার', 'পতন', 'দুর্নীতি', 'critic', 'protest', 'against', 'ban', 'arrest', 'attack', 'oppos', 'corrupt'];
+  const supportWords = ['স্বাগত', 'উন্নয়ন', 'জয় বাংলা', 'সমর্থন', 'সাফল্য', 'support', 'rally', 'victory', 'উৎসব'];
+  if (disinfoWords.some((w) => lower.includes(w))) return 'DISINFO_RUMOR';
+  if (criticalWords.some((w) => lower.includes(w))) return 'CRITICAL_OPPOSITION';
+  if (supportWords.some((w) => lower.includes(w))) return 'SUPPORTIVE';
+  return 'NEUTRAL_NEWS';
+}
+
+function extractNarrativeTopics(text: string): string[] {
+  const lower = text.toLowerCase();
+  const topicRules: { label: string; keys: string[] }[] = [
+    { label: 'মামলা ও গ্রেপ্তার', keys: ['মামলা', 'গ্রেপ্তার', 'কারাগার', 'রিমান্ড', 'জামিন', 'আদালত', 'arrest', 'jail', 'court', 'case'] },
+    { label: 'নির্বাচন ও রাজনীতি', keys: ['নির্বাচন', 'ভোট', 'রাজনীতি', 'দল', 'কমিটি', 'election', 'vote', 'politic'] },
+    { label: 'গুজব ও অপপ্রচার', keys: ['গুজব', 'ভুয়া', 'ভুয়া', 'ডিপফেক', 'অপপ্রচার', 'fake', 'rumor', 'deepfake'] },
+    { label: 'আন্দোলন ও বিক্ষোভ', keys: ['বিক্ষোভ', 'মিছিল', 'সমাবেশ', 'হরতাল', 'প্রতিবাদ', 'হামলা', 'protest', 'rally', 'clash'] },
+    { label: 'অর্থনীতি ও দ্রব্যমূল্য', keys: ['বাজার', 'দাম', 'মূল্য', 'অর্থনীতি', 'ব্যাংক', 'টাকা', 'economy', 'price', 'inflation'] },
+    { label: 'আন্তর্জাতিক ও কূটনীতি', keys: ['ভারত', 'আমেরিকা', 'জাতিসংঘ', 'দিল্লি', 'বিদেশ', 'india', 'us ', 'un ', 'diplom'] }
+  ];
+  const matched = topicRules.filter((r) => r.keys.some((k) => lower.includes(k))).map((r) => r.label);
+  return matched.length > 0 ? matched : ['সাধারণ রাজনৈতিক আলোচনা'];
+}
+
+function stripXmlHtml(s: string): string {
+  return s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isSafePublicHttpUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      host.endsWith('.local')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function runFullSocialListeningScan(keywordOverride?: string, platformScope = 'ALL'): Promise<{
+  scanned_count: number;
+  added_count: number;
+  sources_used: string[];
+  items: SocialMediaMonitorEntry[];
+}> {
+  const cfg = dbStore.getMediaMonitorConfig();
+  const primaryKeyword = (keywordOverride || cfg.keywords[0] || 'আওয়ামী লীগ').trim();
+  const matchKeywords = Array.from(new Set([primaryKeyword, ...(cfg.keywords || [])].map((k) => k.trim().toLowerCase()).filter(Boolean)));
+  const addedItems: SocialMediaMonitorEntry[] = [];
+  const sourcesUsed: string[] = [];
+  let scannedCount = 0;
+
+  // SOURCE 1: Official Public Watchlist Feeds (YouTube Channel Atom Feeds + Bangla News RSS — Zero API Key!)
+  const activeFeeds = (cfg.watchlist_feeds || []).filter(
+    (f) => f.enabled && isSafePublicHttpUrl(f.feed_url) && (platformScope === 'ALL' || f.platform === platformScope)
+  );
+  for (const feed of activeFeeds) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      const resp = await fetch(feed.feed_url, {
+        headers: { 'User-Agent': 'Mozilla/5.0 KormiMediaMonitor/2.0' },
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (!resp.ok) continue;
+      sourcesUsed.push(feed.label);
+      const xml = await resp.text();
+      // Support BOTH YouTube Atom (<entry>) and Standard RSS (<item>)
+      const blocks = xml.match(/<(entry|item)[\s>][\s\S]*?<\/\1>/g) || [];
+      for (const blk of blocks.slice(0, 15)) {
+        const titleM = blk.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+        const linkHrefM = blk.match(/<link[^>]*href="([^"]+)"/);
+        const linkTagM = blk.match(/<link[^>]*>([\s\S]*?)<\/link>/);
+        const pubM = blk.match(/<(published|pubDate|updated)>([\s\S]*?)<\/\1>/);
+        const vidIdM = blk.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
+        const title = titleM ? stripXmlHtml(titleM[1]) : '';
+        const link = linkHrefM ? linkHrefM[1].trim() : linkTagM ? stripXmlHtml(linkTagM[1]) : '';
+        if (!title || !link) continue;
+        scannedCount++;
+
+        // Only store watchlist posts that match one of the configured keywords!
+        const lowerTitle = title.toLowerCase();
+        const matchedKws = matchKeywords.filter((kw) => lowerTitle.includes(kw));
+        if (matchedKws.length === 0) continue;
+
+        let dateIso = new Date().toISOString().split('T')[0];
+        if (pubM) {
+          const pd = new Date(pubM[2]);
+          if (!Number.isNaN(pd.getTime())) dateIso = pd.toISOString().split('T')[0];
+        }
+        const thumb = vidIdM ? `https://i.ytimg.com/vi/${vidIdM[1].trim()}/hqdefault.jpg` : undefined;
+        const prevLen = dbStore.socialMonitorEntries.length;
+        const entry = dbStore.addSocialMonitorEntry({
+          date_iso: dateIso,
+          platform: feed.platform,
+          source_name: feed.label,
+          post_url: link,
+          title_or_excerpt: title,
+          thumbnail_url: thumb,
+          sentiment: classifyNarrativeSentiment(title),
+          keywords_matched: matchedKws,
+          top_topics: extractNarrativeTopics(title),
+          source_type: 'WATCHLIST_RSS',
+          response_status: 'PENDING_REVIEW',
+          logged_by_name: 'ওয়াচলিস্ট অটো-স্ক্যানার'
+        });
+        if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
+      }
+    } catch {
+      // skip unreachable feed
+    }
+  }
+
+  // SOURCE 2: Official YouTube Data API v3 (Public Videos + Public Comment Sentiment Analysis!)
+  if (cfg.youtube_api_key && (platformScope === 'ALL' || platformScope === 'YOUTUBE')) {
+    try {
+      const ytUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&order=date&maxResults=6&q=${encodeURIComponent(primaryKeyword)}&key=${encodeURIComponent(cfg.youtube_api_key)}`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(ytUrl, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (r.ok) {
+        sourcesUsed.push('YouTube Data API v3');
+        const ytJson: any = await r.json();
+        const vids = Array.isArray(ytJson.items) ? ytJson.items : [];
+        for (const v of vids) {
+          const vidId = v?.id?.videoId;
+          const sn = v?.snippet;
+          if (!vidId || !sn?.title) continue;
+          scannedCount++;
+          const dateIso = sn.publishedAt ? String(sn.publishedAt).slice(0, 10) : new Date().toISOString().split('T')[0];
+
+          // Pull real public comments on this video for aggregate sentiment analysis
+          let commentSamples: { text: string; sentiment: MonitorSentiment; published_at: string; like_count?: number }[] = [];
+          let criticalComments = 0;
+          try {
+            const cUrl = `https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&maxResults=10&order=relevance&videoId=${encodeURIComponent(vidId)}&key=${encodeURIComponent(cfg.youtube_api_key)}`;
+            const cr = await fetch(cUrl);
+            if (cr.ok) {
+              const cj: any = await cr.json();
+              const cItems = Array.isArray(cj.items) ? cj.items : [];
+              commentSamples = cItems.map((ci: any) => {
+                const top = ci?.snippet?.topLevelComment?.snippet;
+                const txt = stripXmlHtml(String(top?.textOriginal || top?.textDisplay || '')).slice(0, 220);
+                const sent = classifyNarrativeSentiment(txt);
+                if (sent === 'CRITICAL_OPPOSITION' || sent === 'DISINFO_RUMOR') criticalComments++;
+                return {
+                  text: txt,
+                  sentiment: sent,
+                  published_at: String(top?.publishedAt || dateIso).slice(0, 10),
+                  like_count: Number(top?.likeCount) || 0
+                };
+              }).filter((c: any) => Boolean(c.text));
+            }
+          } catch {}
+
+          const fullText = `${sn.title} ${sn.description || ''}`;
+          const prevLen = dbStore.socialMonitorEntries.length;
+          const entry = dbStore.addSocialMonitorEntry({
+            date_iso: dateIso,
+            platform: 'YOUTUBE',
+            source_name: sn.channelTitle || 'YouTube Public Channel',
+            post_url: `https://www.youtube.com/watch?v=${vidId}`,
+            title_or_excerpt: stripXmlHtml(sn.title),
+            thumbnail_url: sn.thumbnails?.high?.url || `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
+            sentiment: classifyNarrativeSentiment(fullText),
+            keywords_matched: [primaryKeyword],
+            top_topics: extractNarrativeTopics(fullText),
+            comment_sample_count: commentSamples.length,
+            critical_comments_count: criticalComments,
+            public_comments_preview: commentSamples.slice(0, 6),
+            source_type: 'YOUTUBE_API_V3',
+            response_status: 'PENDING_REVIEW',
+            logged_by_name: 'YouTube API v3'
+          });
+          if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
+        }
+      }
+    } catch {}
+  }
+
+  // SOURCE 3: Official Meta Graph API (Party's Own Facebook Page Posts & Public Comments!)
+  if (cfg.meta_page_id && cfg.meta_access_token && (platformScope === 'ALL' || platformScope === 'FACEBOOK')) {
+    try {
+      const mUrl = `https://graph.facebook.com/v19.0/${encodeURIComponent(cfg.meta_page_id)}/posts?fields=id,message,created_time,permalink_url,comments.limit(10){message,created_time,like_count}&limit=6&access_token=${encodeURIComponent(cfg.meta_access_token)}`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const mr = await fetch(mUrl, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (mr.ok) {
+        sourcesUsed.push('Meta Graph API (Official Page)');
+        const mj: any = await mr.json();
+        const fbPosts = Array.isArray(mj.data) ? mj.data : [];
+        for (const p of fbPosts) {
+          if (!p.message && !p.permalink_url) continue;
+          scannedCount++;
+          const dateIso = p.created_time ? String(p.created_time).slice(0, 10) : new Date().toISOString().split('T')[0];
+          const rawComments = Array.isArray(p.comments?.data) ? p.comments.data : [];
+          let criticalComments = 0;
+          const commentSamples = rawComments.map((c: any) => {
+            const txt = stripXmlHtml(String(c.message || '')).slice(0, 220);
+            const sent = classifyNarrativeSentiment(txt);
+            if (sent === 'CRITICAL_OPPOSITION' || sent === 'DISINFO_RUMOR') criticalComments++;
+            return {
+              text: txt,
+              sentiment: sent,
+              published_at: String(c.created_time || dateIso).slice(0, 10),
+              like_count: Number(c.like_count) || 0
+            };
+          }).filter((c: any) => Boolean(c.text));
+
+          const excerpt = stripXmlHtml(String(p.message || 'Facebook Page Post')).slice(0, 220);
+          const prevLen = dbStore.socialMonitorEntries.length;
+          const entry = dbStore.addSocialMonitorEntry({
+            date_iso: dateIso,
+            platform: 'FACEBOOK',
+            source_name: `Official FB Page (${cfg.meta_page_id})`,
+            post_url: p.permalink_url || `https://facebook.com/${p.id}`,
+            title_or_excerpt: excerpt,
+            sentiment: criticalComments > 0 ? 'CRITICAL_OPPOSITION' : classifyNarrativeSentiment(excerpt),
+            keywords_matched: [primaryKeyword],
+            top_topics: extractNarrativeTopics(excerpt),
+            comment_sample_count: commentSamples.length,
+            critical_comments_count: criticalComments,
+            public_comments_preview: commentSamples.slice(0, 6),
+            source_type: 'META_GRAPH_API',
+            response_status: 'PENDING_REVIEW',
+            logged_by_name: 'Meta Graph API'
+          });
+          if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
+        }
+      }
+    } catch {}
+  }
+
+  // SOURCE 4: Live Google News Public RSS Index
+  const rssQueries: { q: string; forced?: SocialPlatform }[] = [];
+  if (platformScope === 'ALL' || platformScope === 'NEWS_PORTAL') rssQueries.push({ q: primaryKeyword });
+  if (platformScope === 'ALL' || platformScope === 'YOUTUBE') rssQueries.push({ q: `${primaryKeyword} youtube`, forced: 'YOUTUBE' });
+  if (platformScope === 'ALL' || platformScope === 'FACEBOOK') rssQueries.push({ q: `${primaryKeyword} facebook`, forced: 'FACEBOOK' });
+  if (platformScope === 'ALL' || platformScope === 'INSTAGRAM') rssQueries.push({ q: `${primaryKeyword} instagram`, forced: 'INSTAGRAM' });
+  if (platformScope === 'ALL' || platformScope === 'LINKEDIN') rssQueries.push({ q: `${primaryKeyword} linkedin`, forced: 'LINKEDIN' });
+
+  for (const rq of rssQueries) {
+    try {
+      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(rq.q)}&hl=bn&gl=BD&ceid=BD:bn`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 7000);
+      const resp = await fetch(rssUrl, { headers: { 'User-Agent': 'Mozilla/5.0 KormiMediaMonitor/2.0' }, signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!resp.ok) continue;
+      if (!sourcesUsed.includes('Google News Public RSS')) sourcesUsed.push('Google News Public RSS');
+      const xml = await resp.text();
+      const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+      for (const rawItem of itemMatches.slice(0, 8)) {
+        scannedCount++;
+        const titleM = rawItem.match(/<title>([\s\S]*?)<\/title>/);
+        const linkM = rawItem.match(/<link>([\s\S]*?)<\/link>/);
+        const pubM = rawItem.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+        const srcM = rawItem.match(/<source[^>]*>([\s\S]*?)<\/source>/);
+        const title = titleM ? stripXmlHtml(titleM[1]) : '';
+        const link = linkM ? stripXmlHtml(linkM[1]) : '';
+        const sourceName = srcM ? stripXmlHtml(srcM[1]) : 'পাবলিক অনলাইন সোর্স';
+        if (!title || !link) continue;
+        let dateIso = new Date().toISOString().split('T')[0];
+        if (pubM) {
+          const pd = new Date(pubM[1]);
+          if (!Number.isNaN(pd.getTime())) dateIso = pd.toISOString().split('T')[0];
+        }
+        const detected = detectSocialPlatform(link, sourceName + ' ' + title);
+        const finalPlatform =
+          detected !== 'NEWS_PORTAL'
+            ? detected
+            : rq.forced && (title.toLowerCase().includes(rq.forced.toLowerCase()) || sourceName.toLowerCase().includes(rq.forced.toLowerCase()))
+            ? rq.forced
+            : detected;
+        const prevLen = dbStore.socialMonitorEntries.length;
+        const entry = dbStore.addSocialMonitorEntry({
+          date_iso: dateIso,
+          platform: finalPlatform,
+          source_name: sourceName,
+          post_url: link,
+          title_or_excerpt: title,
+          sentiment: classifyNarrativeSentiment(title),
+          keywords_matched: [primaryKeyword],
+          top_topics: extractNarrativeTopics(title),
+          source_type: 'LIVE_AUTO_SCAN',
+          response_status: 'PENDING_REVIEW',
+          logged_by_name: 'লাইভ অটো-স্ক্যানার'
+        });
+        if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
+      }
+    } catch {}
+  }
+
+  dbStore.updateMediaMonitorConfig({ last_auto_scan_at: new Date().toLocaleString('bn-BD') });
+  saveMediaConfigToDisk();
+  if (addedItems.length > 0) saveMediaMonitorToDisk();
+  return { scanned_count: scannedCount, added_count: addedItems.length, sources_used: sourcesUsed, items: addedItems };
+}
+
+// Background Scheduled Auto-Scan (respects Admin interval setting!)
+let lastAutoRunMs = 0;
+setInterval(() => {
+  const cfg = dbStore.getMediaMonitorConfig();
+  if (!cfg.auto_scan_enabled) return;
+  const intervalMs = Math.max(30, Number(cfg.auto_scan_interval_min) || 180) * 60 * 1000;
+  if (Date.now() - lastAutoRunMs >= intervalMs) {
+    lastAutoRunMs = Date.now();
+    runFullSocialListeningScan(cfg.keywords?.[0] || 'আওয়ামী লীগ', 'ALL').catch(() => {});
+  }
+}, 5 * 60 * 1000).unref();
 
 function saveDetentionsToDisk() {
   try { fs.writeFileSync(DETENTIONS_PERSIST_FILE, encryptJsonAtRest(dbStore.detentionRecords), 'utf8'); } catch {}
@@ -2884,25 +3242,43 @@ const server = http.createServer(async (req, res) => {
     }
 
     // =========================================================================
-    // 39. DAY-WISE PUBLIC SOCIAL MEDIA MONITOR & LIVE RSS/YOUTUBE SCANNER
+    // 39. DAY-WISE PUBLIC SOCIAL MEDIA MONITOR, WATCHLIST, API v3 & OPENGRAPH
     // =========================================================================
     if (pathname === '/api/media-monitor' && method === 'GET') {
       const dateFilter = urlObj.searchParams.get('date') || '';
       const platformFilter = urlObj.searchParams.get('platform') || 'ALL';
       const sentimentFilter = urlObj.searchParams.get('sentiment') || 'ALL';
+      const topicFilter = (urlObj.searchParams.get('topic') || '').trim();
       const q = (urlObj.searchParams.get('query') || '').trim().toLowerCase();
 
       const allItems = dbStore.getSocialMonitorEntries();
-      const daySummary: Record<string, { total: number; critical: number; disinfo: number }> = {};
+      const daySummary: Record<string, { total: number; critical: number; disinfo: number; neutral: number; supportive: number }> = {};
       const platformSummary: Record<string, number> = {};
+      const topicSummary: Record<string, number> = {};
+
       for (const item of allItems) {
         const d = item.date_iso || new Date().toISOString().split('T')[0];
-        if (!daySummary[d]) daySummary[d] = { total: 0, critical: 0, disinfo: 0 };
+        if (!daySummary[d]) daySummary[d] = { total: 0, critical: 0, disinfo: 0, neutral: 0, supportive: 0 };
         daySummary[d].total += 1;
         if (item.sentiment === 'CRITICAL_OPPOSITION') daySummary[d].critical += 1;
-        if (item.sentiment === 'DISINFO_RUMOR') daySummary[d].disinfo += 1;
+        else if (item.sentiment === 'DISINFO_RUMOR') daySummary[d].disinfo += 1;
+        else if (item.sentiment === 'SUPPORTIVE') daySummary[d].supportive += 1;
+        else daySummary[d].neutral += 1;
         platformSummary[item.platform] = (platformSummary[item.platform] || 0) + 1;
+
+        const topics = item.top_topics && item.top_topics.length > 0 ? item.top_topics : extractNarrativeTopics(item.title_or_excerpt);
+        for (const t of topics) {
+          topicSummary[t] = (topicSummary[t] || 0) + 1;
+        }
       }
+
+      const dailySeries = Object.keys(daySummary)
+        .sort()
+        .slice(-14)
+        .map((date) => ({
+          date,
+          ...daySummary[date]
+        }));
 
       let filtered = allItems;
       if (dateFilter && dateFilter !== 'ALL') {
@@ -2913,6 +3289,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (sentimentFilter && sentimentFilter !== 'ALL') {
         filtered = filtered.filter((i) => i.sentiment === sentimentFilter);
+      }
+      if (topicFilter && topicFilter !== 'ALL') {
+        filtered = filtered.filter((i) => {
+          const topics = i.top_topics && i.top_topics.length > 0 ? i.top_topics : extractNarrativeTopics(i.title_or_excerpt);
+          return topics.includes(topicFilter);
+        });
       }
       if (q) {
         filtered = filtered.filter(
@@ -2925,7 +3307,9 @@ const server = http.createServer(async (req, res) => {
 
       return sendList(res, filtered, urlObj, {
         day_summary: daySummary,
-        platform_summary: platformSummary
+        platform_summary: platformSummary,
+        topic_summary: topicSummary,
+        daily_series: dailySeries
       });
     }
 
@@ -2936,14 +3320,19 @@ const server = http.createServer(async (req, res) => {
       }
       const actorId = authToken?.sub || body.logged_by_id || 'user-001';
       const actor = dbStore.getUserById(actorId);
+      const excerpt = String(body.title_or_excerpt).trim();
+      const postUrl = String(body.post_url || '').trim();
+      const platform = (body.platform || detectSocialPlatform(postUrl, String(body.source_name))) as SocialPlatform;
       const created = dbStore.addSocialMonitorEntry({
         date_iso: (body.date_iso || new Date().toISOString().split('T')[0]).slice(0, 10),
-        platform: (body.platform || 'FACEBOOK') as SocialPlatform,
+        platform,
         source_name: String(body.source_name).trim(),
-        post_url: String(body.post_url || '').trim(),
-        title_or_excerpt: String(body.title_or_excerpt).trim(),
-        sentiment: (body.sentiment || 'CRITICAL_OPPOSITION') as MonitorSentiment,
+        post_url: postUrl,
+        title_or_excerpt: excerpt,
+        thumbnail_url: body.thumbnail_url ? String(body.thumbnail_url).trim() : undefined,
+        sentiment: (body.sentiment || classifyNarrativeSentiment(excerpt)) as MonitorSentiment,
         keywords_matched: Array.isArray(body.keywords_matched) ? body.keywords_matched : ['আওয়ামী লীগ'],
+        top_topics: Array.isArray(body.top_topics) && body.top_topics.length > 0 ? body.top_topics : extractNarrativeTopics(excerpt),
         source_type: 'MEDIA_CELL_LOG',
         response_status: 'PENDING_REVIEW',
         logged_by_name: actor?.full_name || body.logged_by_name || 'মিডিয়া সেল'
@@ -2952,133 +3341,212 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, { success: true, data: created });
     }
 
-    if (pathname.startsWith('/api/media-monitor/live-scan') && method === 'POST') {
-      const body = await parseJsonBody(req);
-      const keyword = String(body.keyword || 'আওয়ামী লীগ').trim();
-      const platformScope = String(body.platform || 'ALL').toUpperCase();
-
-      const detectPlatform = (url: string, src: string): SocialPlatform => {
-        const u = (url + ' ' + src).toLowerCase();
-        if (u.includes('youtube.com') || u.includes('youtu.be')) return 'YOUTUBE';
-        if (u.includes('facebook.com') || u.includes('fb.com') || u.includes('fb.watch')) return 'FACEBOOK';
-        if (u.includes('instagram.com')) return 'INSTAGRAM';
-        if (u.includes('linkedin.com')) return 'LINKEDIN';
-        if (u.includes('tiktok.com')) return 'TIKTOK';
-        if (u.includes('twitter.com') || u.includes('x.com')) return 'X_TWITTER';
-        return 'NEWS_PORTAL';
-      };
-
-      const classifySentiment = (text: string): MonitorSentiment => {
-        const lower = text.toLowerCase();
-        const disinfoWords = ['গুজব', 'ভুয়া', 'ভুয়া', 'ডিপফেক', 'অপপ্রচার', 'fake', 'rumor', 'deepfake', 'hoax', 'মিথ্যা'];
-        const criticalWords = ['বিরোধ', 'সমালোচন', 'বিক্ষোভ', 'প্রতিবাদ', 'অভিযোগ', 'হামলা', 'নিষিদ্ধ', 'মামলা', 'গ্রেপ্তার', 'পতন', 'critic', 'protest', 'against', 'ban', 'arrest', 'attack', 'oppos'];
-        const supportWords = ['স্বাগত', 'উন্নয়ন', 'জয় বাংলা', 'সমর্থন', 'সাফল্য', 'support', 'rally', 'victory'];
-        if (disinfoWords.some((w) => lower.includes(w))) return 'DISINFO_RUMOR';
-        if (criticalWords.some((w) => lower.includes(w))) return 'CRITICAL_OPPOSITION';
-        if (supportWords.some((w) => lower.includes(w))) return 'SUPPORTIVE';
-        return 'NEUTRAL_NEWS';
-      };
-
-      const stripHtml = (s: string) =>
-        s
-          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-          .replace(/<[^>]+>/g, '')
-          .replace(/&amp;/g, '&')
-          .replace(/&quot;/g, '"')
-          .replace(/&#39;/g, "'")
-          .replace(/&lt;/g, '<')
-          .replace(/&gt;/g, '>')
-          .trim();
-
-      const queries: { q: string; forcedPlatform?: SocialPlatform }[] = [];
-      if (platformScope === 'ALL' || platformScope === 'NEWS_PORTAL') {
-        queries.push({ q: keyword });
-      }
-      if (platformScope === 'ALL' || platformScope === 'YOUTUBE') {
-        queries.push({ q: `${keyword} youtube`, forcedPlatform: 'YOUTUBE' });
-      }
-      if (platformScope === 'ALL' || platformScope === 'FACEBOOK') {
-        queries.push({ q: `${keyword} facebook`, forcedPlatform: 'FACEBOOK' });
-      }
-      if (platformScope === 'ALL' || platformScope === 'INSTAGRAM') {
-        queries.push({ q: `${keyword} instagram`, forcedPlatform: 'INSTAGRAM' });
-      }
-      if (platformScope === 'ALL' || platformScope === 'LINKEDIN') {
-        queries.push({ q: `${keyword} linkedin`, forcedPlatform: 'LINKEDIN' });
-      }
-
-      const addedItems: SocialMediaMonitorEntry[] = [];
-      let scannedCount = 0;
-
-      for (const itemQ of queries) {
-        try {
-          const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(itemQ.q)}&hl=bn&gl=BD&ceid=BD:bn`;
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 7000);
-          const resp = await fetch(rssUrl, {
-            headers: { 'User-Agent': 'Mozilla/5.0 KormiMediaMonitor/1.0' },
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          if (!resp.ok) continue;
-          const xml = await resp.text();
-          const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
-          for (const rawItem of itemMatches.slice(0, 8)) {
-            scannedCount++;
-            const titleMatch = rawItem.match(/<title>([\s\S]*?)<\/title>/);
-            const linkMatch = rawItem.match(/<link>([\s\S]*?)<\/link>/);
-            const pubMatch = rawItem.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
-            const srcMatch = rawItem.match(/<source[^>]*>([\s\S]*?)<\/source>/);
-            const title = titleMatch ? stripHtml(titleMatch[1]) : '';
-            const link = linkMatch ? stripHtml(linkMatch[1]) : '';
-            const sourceName = srcMatch ? stripHtml(srcMatch[1]) : 'পাবলিক অনলাইন সোর্স';
-            if (!title || !link) continue;
-            let dateIso = new Date().toISOString().split('T')[0];
-            if (pubMatch) {
-              const parsedDate = new Date(pubMatch[1]);
-              if (!Number.isNaN(parsedDate.getTime())) {
-                dateIso = parsedDate.toISOString().split('T')[0];
-              }
-            }
-            const detected = detectPlatform(link, sourceName + ' ' + title);
-            const finalPlatform =
-              detected !== 'NEWS_PORTAL'
-                ? detected
-                : itemQ.forcedPlatform && (title.toLowerCase().includes(itemQ.forcedPlatform.toLowerCase()) || sourceName.toLowerCase().includes(itemQ.forcedPlatform.toLowerCase()))
-                ? itemQ.forcedPlatform
-                : detected;
-
-            const prevLen = dbStore.socialMonitorEntries.length;
-            const entry = dbStore.addSocialMonitorEntry({
-              date_iso: dateIso,
-              platform: finalPlatform,
-              source_name: sourceName,
-              post_url: link,
-              title_or_excerpt: title,
-              sentiment: classifySentiment(title),
-              keywords_matched: [keyword],
-              source_type: 'LIVE_AUTO_SCAN',
-              response_status: 'PENDING_REVIEW',
-              logged_by_name: 'লাইভ অটো-স্ক্যানার'
-            });
-            if (dbStore.socialMonitorEntries.length > prevLen) {
-              addedItems.push(entry);
-            }
-          }
-        } catch {
-          // ignore network hiccup on individual RSS feed
-        }
-      }
-
-      if (addedItems.length > 0) saveMediaMonitorToDisk();
+    if (pathname === '/api/media-monitor/config' && method === 'GET') {
+      const cfg = dbStore.getMediaMonitorConfig();
+      const maskSecret = (val?: string) => (val && val.length > 6 ? `${val.slice(0, 4)}••••••••${val.slice(-4)}` : val ? '••••••••' : '');
       return sendJson(res, 200, {
         success: true,
-        message: `লাইভ স্ক্যান সম্পন্ন: ${scannedCount}টি পাবলিক পোস্ট যাচাই করে ${addedItems.length}টি নতুন পোস্ট তারিখ অনুযায়ী যুক্ত হয়েছে।`,
-        data: { scanned_count: scannedCount, added_count: addedItems.length, items: addedItems }
+        data: {
+          ...cfg,
+          youtube_api_key: maskSecret(cfg.youtube_api_key),
+          meta_access_token: maskSecret(cfg.meta_access_token),
+          has_youtube_key: Boolean(cfg.youtube_api_key),
+          has_meta_token: Boolean(cfg.meta_access_token)
+        }
       });
     }
 
-    if (pathname.startsWith('/api/media-monitor/') && !pathname.endsWith('/live-scan') && (method === 'PATCH' || method === 'PUT')) {
+    if (pathname === '/api/media-monitor/config' && (method === 'PUT' || method === 'POST')) {
+      const body = await parseJsonBody(req);
+      const current = dbStore.getMediaMonitorConfig();
+      const nextPatch: any = {};
+
+      // Only overwrite secrets if a real non-masked new value is sent, or if explicitly cleared
+      if (typeof body.youtube_api_key === 'string') {
+        const trimmed = body.youtube_api_key.trim();
+        if (trimmed === '') nextPatch.youtube_api_key = '';
+        else if (!trimmed.includes('••••')) nextPatch.youtube_api_key = trimmed;
+      }
+      if (typeof body.meta_page_id === 'string') {
+        nextPatch.meta_page_id = body.meta_page_id.trim();
+      }
+      if (typeof body.meta_access_token === 'string') {
+        const trimmed = body.meta_access_token.trim();
+        if (trimmed === '') nextPatch.meta_access_token = '';
+        else if (!trimmed.includes('••••')) nextPatch.meta_access_token = trimmed;
+      }
+      if (typeof body.auto_scan_enabled === 'boolean') {
+        nextPatch.auto_scan_enabled = body.auto_scan_enabled;
+      }
+      if (body.auto_scan_interval_min !== undefined) {
+        const mins = Math.max(15, Math.min(1440, Number(body.auto_scan_interval_min) || 180));
+        nextPatch.auto_scan_interval_min = mins;
+      }
+      if (Array.isArray(body.keywords)) {
+        const cleaned = body.keywords.map((k: any) => String(k).trim()).filter(Boolean);
+        if (cleaned.length > 0) nextPatch.keywords = cleaned;
+      }
+
+      const updated = dbStore.updateMediaMonitorConfig(nextPatch);
+      saveMediaConfigToDisk();
+      const maskSecret = (val?: string) => (val && val.length > 6 ? `${val.slice(0, 4)}••••••••${val.slice(-4)}` : val ? '••••••••' : '');
+      return sendJson(res, 200, {
+        success: true,
+        message: 'সোশ্যাল মনিটরিং কনফিগারেশন নিরাপদে (AES-256 এনক্রিপ্টেড) সংরক্ষিত হয়েছে।',
+        data: {
+          ...updated,
+          youtube_api_key: maskSecret(updated.youtube_api_key),
+          meta_access_token: maskSecret(updated.meta_access_token),
+          has_youtube_key: Boolean(updated.youtube_api_key),
+          has_meta_token: Boolean(updated.meta_access_token),
+          previous_auto_scan: current.auto_scan_enabled
+        }
+      });
+    }
+
+    if (pathname === '/api/media-monitor/watchlist' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const label = String(body.label || '').trim();
+      let feedUrl = String(body.feed_url || '').trim();
+      if (!label || !feedUrl) {
+        return sendJson(res, 400, { success: false, error: 'চ্যানেল/সোর্সের নাম এবং পাবলিক ফিড বা YouTube চ্যানেল URL দিন।' });
+      }
+      // Auto-convert YouTube Channel URL -> Official Public Atom Feed!
+      const ytChannelMatch = feedUrl.match(/youtube\.com\/channel\/(UC[a-zA-Z0-9_-]+)/i);
+      let platform: SocialPlatform = (body.platform || 'NEWS_PORTAL') as SocialPlatform;
+      if (ytChannelMatch) {
+        feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${ytChannelMatch[1]}`;
+        platform = 'YOUTUBE';
+      } else if (feedUrl.includes('youtube.com/feeds/videos.xml')) {
+        platform = 'YOUTUBE';
+      }
+      if (!isSafePublicHttpUrl(feedUrl)) {
+        return sendJson(res, 400, { success: false, error: 'নিরাপত্তা নীতি: শুধুমাত্র বৈধ পাবলিক HTTP/HTTPS ফিড URL অনুমোদিত।' });
+      }
+      const feed = dbStore.addWatchlistFeed({ label, platform, feed_url: feedUrl, enabled: true });
+      saveMediaConfigToDisk();
+      return sendJson(res, 201, { success: true, data: feed });
+    }
+
+    if (pathname.startsWith('/api/media-monitor/watchlist/') && method === 'DELETE') {
+      const id = pathname.split('/')[4];
+      const ok = dbStore.removeWatchlistFeed(id);
+      if (!ok) return sendJson(res, 404, { success: false, error: 'ওয়াচলিস্ট ফিড পাওয়া যায়নি।' });
+      saveMediaConfigToDisk();
+      return sendJson(res, 200, { success: true, data: { deleted_id: id } });
+    }
+
+    if (pathname === '/api/media-monitor/fetch-url' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const targetUrl = String(body.url || '').trim();
+      if (!targetUrl || !isSafePublicHttpUrl(targetUrl)) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'অবৈধ বা অননুমোদিত URL। শুধুমাত্র বৈধ পাবলিক http/https লিংক দিন।'
+        });
+      }
+      try {
+        // Fast-path: Official free YouTube oEmbed API (always returns exact title, channel name & thumbnail)
+        if (detectSocialPlatform(targetUrl) === 'YOUTUBE') {
+          try {
+            const oeCtrl = new AbortController();
+            const oeTimer = setTimeout(() => oeCtrl.abort(), 5000);
+            const oeResp = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`, {
+              signal: oeCtrl.signal
+            });
+            clearTimeout(oeTimer);
+            if (oeResp.ok) {
+              const oe: any = await oeResp.json();
+              if (oe?.title) {
+                const title = stripXmlHtml(String(oe.title));
+                return sendJson(res, 200, {
+                  success: true,
+                  data: {
+                    post_url: targetUrl,
+                    platform: 'YOUTUBE' as SocialPlatform,
+                    source_name: stripXmlHtml(String(oe.author_name || 'YouTube Channel')),
+                    title_or_excerpt: title,
+                    thumbnail_url: oe.thumbnail_url && isSafePublicHttpUrl(oe.thumbnail_url) ? oe.thumbnail_url : undefined,
+                    sentiment: classifyNarrativeSentiment(title),
+                    top_topics: extractNarrativeTopics(title)
+                  }
+                });
+              }
+            }
+          } catch {}
+        }
+
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6500);
+        const resp = await fetch(targetUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            'Accept-Language': 'bn,en;q=0.9'
+          },
+          redirect: 'follow',
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (!resp.ok) {
+          return sendJson(res, 502, { success: false, error: `লিংকটি লোড করা যায়নি (HTTP ${resp.status})। ম্যানুয়ালি বিবরণ লিখুন।` });
+        }
+        const html = (await resp.text()).slice(0, 220000);
+        const getMeta = (prop: string): string => {
+          const r1 = new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i');
+          const r2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, 'i');
+          const m = html.match(r1) || html.match(r2);
+          return m ? stripXmlHtml(m[1]) : '';
+        };
+        const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const ogTitle = getMeta('og:title') || getMeta('twitter:title') || (titleTag ? stripXmlHtml(titleTag[1]) : '');
+        const ogDesc = getMeta('og:description') || getMeta('description') || getMeta('twitter:description');
+        const ogImage = getMeta('og:image') || getMeta('twitter:image');
+        const ogSite = getMeta('og:site_name') || new URL(targetUrl).hostname.replace(/^www\./, '');
+        const excerpt = [ogTitle, ogDesc && ogDesc !== ogTitle ? ogDesc : ''].filter(Boolean).join(' — ').slice(0, 320);
+        const platform = detectSocialPlatform(targetUrl, ogSite);
+        const sentiment = classifyNarrativeSentiment(excerpt || ogTitle);
+        const topTopics = extractNarrativeTopics(excerpt || ogTitle);
+
+        return sendJson(res, 200, {
+          success: true,
+          data: {
+            post_url: targetUrl,
+            platform,
+            source_name: ogSite || 'পাবলিক সোর্স',
+            title_or_excerpt: excerpt || ogTitle || targetUrl,
+            thumbnail_url: ogImage && isSafePublicHttpUrl(ogImage) ? ogImage : undefined,
+            sentiment,
+            top_topics: topTopics
+          }
+        });
+      } catch {
+        return sendJson(res, 502, {
+          success: false,
+          error: 'সাইটটি প্রিভিউ ব্লক করেছে বা টাইমআউট হয়েছে। অনুগ্রহ করে পেজের নাম ও পোস্টের সারাংশ ম্যানুয়ালি দিন।'
+        });
+      }
+    }
+
+    if (pathname.startsWith('/api/media-monitor/live-scan') && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const keyword = body.keyword ? String(body.keyword).trim() : undefined;
+      const platformScope = String(body.platform || 'ALL').toUpperCase();
+      const result = await runFullSocialListeningScan(keyword, platformScope);
+      return sendJson(res, 200, {
+        success: true,
+        message: `লাইভ স্ক্যান সম্পন্ন (${result.sources_used.length}টি পাবলিক সোর্স): ${result.scanned_count}টি পোস্ট যাচাই করে ${result.added_count}টি নতুন পোস্ট তারিখ অনুযায়ী যুক্ত হয়েছে।`,
+        data: result
+      });
+    }
+
+    if (
+      pathname.startsWith('/api/media-monitor/') &&
+      !pathname.endsWith('/live-scan') &&
+      !pathname.endsWith('/config') &&
+      !pathname.endsWith('/fetch-url') &&
+      !pathname.startsWith('/api/media-monitor/watchlist') &&
+      (method === 'PATCH' || method === 'PUT')
+    ) {
       const id = pathname.split('/')[3];
       const body = await parseJsonBody(req);
       const updated = dbStore.updateSocialMonitorEntry(id, {

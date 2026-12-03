@@ -44,7 +44,9 @@ import {
   DetentionEpisode,
   DetentionStatus,
   SecurityAuditEntry,
-  SocialMediaMonitorEntry
+  SocialMediaMonitorEntry,
+  MediaMonitorConfig,
+  MediaWatchlistFeed
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -307,6 +309,51 @@ export class KormiDatabaseStore {
   ];
   public pushTokens: Record<string, string> = {};
   public socialMonitorEntries: SocialMediaMonitorEntry[] = [];
+  public mediaMonitorConfig: MediaMonitorConfig = {
+    youtube_api_key: '',
+    meta_page_id: '',
+    meta_access_token: '',
+    auto_scan_enabled: true,
+    auto_scan_interval_min: 180,
+    keywords: ['আওয়ামী লীগ', 'Awami League', 'শেখ হাসিনা'],
+    watchlist_feeds: [
+      {
+        id: 'wl-somoy-yt',
+        label: 'Somoy TV (YouTube Official)',
+        platform: 'YOUTUBE',
+        feed_url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCxHoBXkY88Tb8z1Ssj6CWsQ',
+        enabled: true
+      },
+      {
+        id: 'wl-jamuna-yt',
+        label: 'Jamuna TV (YouTube Official)',
+        platform: 'YOUTUBE',
+        feed_url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCN6sm8iHiPd0cnoUardDAnw',
+        enabled: true
+      },
+      {
+        id: 'wl-ekattor-yt',
+        label: 'Ekattor TV (YouTube Official)',
+        platform: 'YOUTUBE',
+        feed_url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UCtqvtAVmad5zywaziN6CbfA',
+        enabled: true
+      },
+      {
+        id: 'wl-prothomalo-rss',
+        label: 'প্রথম আলো (Official RSS)',
+        platform: 'NEWS_PORTAL',
+        feed_url: 'https://www.prothomalo.com/feed/',
+        enabled: true
+      },
+      {
+        id: 'wl-dailystar-rss',
+        label: 'The Daily Star (Official RSS)',
+        platform: 'NEWS_PORTAL',
+        feed_url: 'https://www.thedailystar.net/frontpage/rss.xml',
+        enabled: true
+      }
+    ]
+  };
   public kpis: DashboardKPIs = { ...INITIAL_KPIS };
 
   private constructor() {}
@@ -1811,6 +1858,34 @@ export class KormiDatabaseStore {
     if (updates.counter_response_bn !== undefined) item.counter_response_bn = updates.counter_response_bn;
     if (updates.sentiment) item.sentiment = updates.sentiment;
     return item;
+  }
+
+  public getMediaMonitorConfig(): MediaMonitorConfig {
+    return this.mediaMonitorConfig;
+  }
+
+  public updateMediaMonitorConfig(partial: Partial<MediaMonitorConfig>): MediaMonitorConfig {
+    this.mediaMonitorConfig = {
+      ...this.mediaMonitorConfig,
+      ...partial,
+      keywords: Array.isArray(partial.keywords) ? partial.keywords : this.mediaMonitorConfig.keywords,
+      watchlist_feeds: Array.isArray(partial.watchlist_feeds)
+        ? partial.watchlist_feeds
+        : this.mediaMonitorConfig.watchlist_feeds
+    };
+    return this.mediaMonitorConfig;
+  }
+
+  public addWatchlistFeed(feed: Omit<MediaWatchlistFeed, 'id'>): MediaWatchlistFeed {
+    const item: MediaWatchlistFeed = { ...feed, id: `wl-${Date.now()}` };
+    this.mediaMonitorConfig.watchlist_feeds.unshift(item);
+    return item;
+  }
+
+  public removeWatchlistFeed(id: string): boolean {
+    const before = this.mediaMonitorConfig.watchlist_feeds.length;
+    this.mediaMonitorConfig.watchlist_feeds = this.mediaMonitorConfig.watchlist_feeds.filter((f) => f.id !== id);
+    return this.mediaMonitorConfig.watchlist_feeds.length < before;
   }
 }
 

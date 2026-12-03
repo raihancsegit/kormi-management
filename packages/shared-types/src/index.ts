@@ -776,6 +776,13 @@ export type MonitorSentiment =
   | 'NEUTRAL_NEWS'
   | 'SUPPORTIVE';
 
+export interface PublicCommentSample {
+  text: string;
+  sentiment: MonitorSentiment;
+  published_at: string;
+  like_count?: number;
+}
+
 export interface SocialMediaMonitorEntry {
   id: string;
   date_iso: string; // YYYY-MM-DD (Day-wise grouping key!)
@@ -783,11 +790,35 @@ export interface SocialMediaMonitorEntry {
   source_name: string; // Public page / channel / portal name
   post_url: string;
   title_or_excerpt: string;
+  thumbnail_url?: string;
   sentiment: MonitorSentiment;
   keywords_matched: string[];
-  source_type: 'LIVE_AUTO_SCAN' | 'MEDIA_CELL_LOG';
+  top_topics?: string[];
+  comment_sample_count?: number;
+  critical_comments_count?: number;
+  public_comments_preview?: PublicCommentSample[];
+  source_type: 'LIVE_AUTO_SCAN' | 'MEDIA_CELL_LOG' | 'YOUTUBE_API_V3' | 'META_GRAPH_API' | 'WATCHLIST_RSS';
   response_status: 'PENDING_REVIEW' | 'FACT_CHECK_PUBLISHED' | 'REPORTED_PLATFORM' | 'MONITORING';
   counter_response_bn?: string;
   logged_by_name?: string;
   created_at: string;
+}
+
+export interface MediaWatchlistFeed {
+  id: string;
+  label: string;
+  platform: SocialPlatform;
+  feed_url: string;
+  enabled: boolean;
+}
+
+export interface MediaMonitorConfig {
+  youtube_api_key?: string;
+  meta_page_id?: string;
+  meta_access_token?: string;
+  auto_scan_enabled: boolean;
+  auto_scan_interval_min: number;
+  keywords: string[];
+  watchlist_feeds: MediaWatchlistFeed[];
+  last_auto_scan_at?: string;
 }

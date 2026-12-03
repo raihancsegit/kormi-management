@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   FactCheckItem,
+  MediaMonitorConfig,
   MonitorSentiment,
   PartyNoticeDocItem,
   SocialMediaMonitorEntry,
@@ -20,7 +21,15 @@ import {
   FileText,
   Radio,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Settings,
+  Download,
+  Copy,
+  Sparkles,
+  Trash2,
+  MessageSquare,
+  BarChart3,
+  Tag
 } from 'lucide-react';
 
 const PLATFORM_META: Record<SocialPlatform, { label: string; emoji: string; badge: string }> = {
@@ -40,16 +49,32 @@ const SENTIMENT_META: Record<MonitorSentiment, { label: string; cls: string }> =
   SUPPORTIVE: { label: '🟢 ইতিবাচক / সমর্থন', cls: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' }
 };
 
+const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
+  WATCHLIST_RSS: { label: '📡 ওয়াচলিস্ট ফিড', cls: 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30' },
+  YOUTUBE_API_V3: { label: '▶️ YouTube API v3', cls: 'bg-red-600/20 text-red-300 border-red-500/30' },
+  META_GRAPH_API: { label: '📘 Meta Graph API', cls: 'bg-blue-600/20 text-blue-300 border-blue-500/30' },
+  LIVE_AUTO_SCAN: { label: '🌐 লাইভ ইনডেক্স', cls: 'bg-cyan-600/20 text-cyan-300 border-cyan-500/30' },
+  MEDIA_CELL_LOG: { label: '✍️ মিডিয়া সেল লগ', cls: 'bg-amber-600/20 text-amber-300 border-amber-500/30' }
+};
+
 export const PublicMediaShield: React.FC = () => {
-  const [activeSubTab, setActiveSubTab] = useState<'tracker' | 'press' | 'debunk'>('tracker');
+  const [activeSubTab, setActiveSubTab] = useState<'tracker' | 'sources' | 'debunk' | 'press'>('tracker');
 
   // 100% REAL LIVE Day-Wise Social Media Monitor State (ZERO static arrays!)
   const [entries, setEntries] = useState<SocialMediaMonitorEntry[]>([]);
-  const [daySummary, setDaySummary] = useState<Record<string, { total: number; critical: number; disinfo: number }>>({});
+  const [daySummary, setDaySummary] = useState<
+    Record<string, { total: number; critical: number; disinfo: number; neutral?: number; supportive?: number }>
+  >({});
   const [platformSummary, setPlatformSummary] = useState<Record<string, number>>({});
+  const [topicSummary, setTopicSummary] = useState<Record<string, number>>({});
+  const [dailySeries, setDailySeries] = useState<
+    { date: string; total: number; critical: number; disinfo: number; neutral: number; supportive: number }[]
+  >([]);
+
   const [dateFilter, setDateFilter] = useState('ALL');
   const [platformFilter, setPlatformFilter] = useState('ALL');
   const [sentimentFilter, setSentimentFilter] = useState('ALL');
+  const [topicFilter, setTopicFilter] = useState('ALL');
   const [searchQ, setSearchQ] = useState('');
 
   // Live Public Scanner State
@@ -57,19 +82,42 @@ export const PublicMediaShield: React.FC = () => {
   const [scanPlatform, setScanPlatform] = useState('ALL');
   const [scanning, setScanning] = useState(false);
   const [scanBanner, setScanBanner] = useState<string | null>(null);
+  const [briefingCopied, setBriefingCopied] = useState(false);
 
-  // Manual Public Post Log Modal
+  // Manual Public Post Log Modal + Smart OpenGraph URL Auto-Fetch
   const [showAddModal, setShowAddModal] = useState(false);
   const [newPlatform, setNewPlatform] = useState<SocialPlatform>('FACEBOOK');
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newSourceName, setNewSourceName] = useState('');
   const [newPostUrl, setNewPostUrl] = useState('');
   const [newExcerpt, setNewExcerpt] = useState('');
+  const [newThumbUrl, setNewThumbUrl] = useState('');
   const [newSentiment, setNewSentiment] = useState<MonitorSentiment>('CRITICAL_OPPOSITION');
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+  const [fetchUrlMsg, setFetchUrlMsg] = useState<string | null>(null);
 
-  // Counter-Response Inline Drawer
+  // Counter-Response & Comments Expandable Drawers
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [counterDraft, setCounterDraft] = useState('');
+  const [expandedCommentsId, setExpandedCommentsId] = useState<string | null>(null);
+
+  // Sources, Watchlist & API Config State
+  const [monitorConfig, setMonitorConfig] = useState<
+    (MediaMonitorConfig & { has_youtube_key?: boolean; has_meta_token?: boolean }) | null
+  >(null);
+  const [ytKeyDraft, setYtKeyDraft] = useState('');
+  const [metaPageIdDraft, setMetaPageIdDraft] = useState('');
+  const [metaTokenDraft, setMetaTokenDraft] = useState('');
+  const [keywordsDraft, setKeywordsDraft] = useState('আওয়ামী লীগ, Awami League, শেখ হাসিনা');
+  const [autoScanEnabled, setAutoScanEnabled] = useState(true);
+  const [autoScanInterval, setAutoScanInterval] = useState(180);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configMsg, setConfigMsg] = useState<string | null>(null);
+
+  const [newFeedLabel, setNewFeedLabel] = useState('');
+  const [newFeedUrl, setNewFeedUrl] = useState('');
+  const [newFeedPlatform, setNewFeedPlatform] = useState<SocialPlatform>('YOUTUBE');
+  const [feedMsg, setFeedMsg] = useState<string | null>(null);
 
   // Live Press Releases & Fact Checks (100% real API)
   const [notices, setNotices] = useState<PartyNoticeDocItem[]>([]);
@@ -84,12 +132,26 @@ export const PublicMediaShield: React.FC = () => {
       date: dateFilter,
       platform: platformFilter,
       sentiment: sentimentFilter,
+      topic: topicFilter,
       query: searchQ
     });
     setEntries(res.items);
     setDaySummary(res.day_summary);
     setPlatformSummary(res.platform_summary);
-  }, [dateFilter, platformFilter, sentimentFilter, searchQ]);
+    setTopicSummary(res.topic_summary);
+    setDailySeries(res.daily_series);
+  }, [dateFilter, platformFilter, sentimentFilter, topicFilter, searchQ]);
+
+  const loadConfig = useCallback(async () => {
+    const cfg = await api.getMediaMonitorConfig();
+    if (cfg) {
+      setMonitorConfig(cfg);
+      setMetaPageIdDraft(cfg.meta_page_id || '');
+      setKeywordsDraft((cfg.keywords || []).join(', '));
+      setAutoScanEnabled(Boolean(cfg.auto_scan_enabled));
+      setAutoScanInterval(cfg.auto_scan_interval_min || 180);
+    }
+  }, []);
 
   const loadPressAndFacts = useCallback(async () => {
     const [n, fc] = await Promise.all([api.getNotices(), api.getFactChecks()]);
@@ -99,8 +161,12 @@ export const PublicMediaShield: React.FC = () => {
 
   useEffect(() => {
     loadMonitor();
+  }, [loadMonitor]);
+
+  useEffect(() => {
+    loadConfig();
     loadPressAndFacts();
-  }, [loadMonitor, loadPressAndFacts]);
+  }, [loadConfig, loadPressAndFacts]);
 
   const handleRunLiveScan = async () => {
     if (!scanKeyword.trim()) return;
@@ -111,8 +177,30 @@ export const PublicMediaShield: React.FC = () => {
       platform: scanPlatform
     });
     setScanning(false);
-    setScanBanner(res.message || `স্ক্যান সম্পন্ন (${res.added_count}টি নতুন পোস্ট)`);
-    await loadMonitor();
+    const sourcesNote =
+      res.sources_used && res.sources_used.length > 0
+        ? ` | সোর্স: ${res.sources_used.slice(0, 5).join(', ')}${res.sources_used.length > 5 ? '...' : ''}`
+        : '';
+    setScanBanner((res.message || `স্ক্যান সম্পন্ন (${res.added_count}টি নতুন পোস্ট)`) + sourcesNote);
+    await Promise.all([loadMonitor(), loadConfig()]);
+  };
+
+  const handleAutoFetchUrl = async () => {
+    if (!newPostUrl.trim()) return;
+    setFetchingUrl(true);
+    setFetchUrlMsg(null);
+    const res = await api.fetchUrlMetadata(newPostUrl.trim());
+    setFetchingUrl(false);
+    if (res.ok && res.data) {
+      setNewPlatform(res.data.platform);
+      setNewSourceName(res.data.source_name);
+      setNewExcerpt(res.data.title_or_excerpt);
+      setNewThumbUrl(res.data.thumbnail_url || '');
+      setNewSentiment(res.data.sentiment);
+      setFetchUrlMsg('✅ লিংক থেকে পেজ/চ্যানেলের নাম, শিরোনাম ও সেন্টিমেন্ট অটো-লোড হয়েছে!');
+    } else {
+      setFetchUrlMsg(`⚠️ ${res.error || 'অটো-ফেচ করা যায়নি, ম্যানুয়ালি বিবরণ লিখুন।'}`);
+    }
   };
 
   const handleAddLog = async (e: React.FormEvent) => {
@@ -124,6 +212,7 @@ export const PublicMediaShield: React.FC = () => {
       source_name: newSourceName.trim(),
       post_url: newPostUrl.trim(),
       title_or_excerpt: newExcerpt.trim(),
+      thumbnail_url: newThumbUrl.trim() || undefined,
       sentiment: newSentiment
     });
     if (created) {
@@ -131,6 +220,8 @@ export const PublicMediaShield: React.FC = () => {
       setNewSourceName('');
       setNewPostUrl('');
       setNewExcerpt('');
+      setNewThumbUrl('');
+      setFetchUrlMsg(null);
       loadMonitor();
     }
   };
@@ -145,6 +236,110 @@ export const PublicMediaShield: React.FC = () => {
     setRespondingId(null);
     setCounterDraft('');
     await Promise.all([loadMonitor(), loadPressAndFacts()]);
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingConfig(true);
+    setConfigMsg(null);
+    const payload: any = {
+      meta_page_id: metaPageIdDraft.trim(),
+      auto_scan_enabled: autoScanEnabled,
+      auto_scan_interval_min: Number(autoScanInterval) || 180,
+      keywords: keywordsDraft
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+    };
+    if (ytKeyDraft.trim()) payload.youtube_api_key = ytKeyDraft.trim();
+    if (metaTokenDraft.trim()) payload.meta_access_token = metaTokenDraft.trim();
+    const res = await api.saveMediaMonitorConfig(payload);
+    setSavingConfig(false);
+    setConfigMsg(res.ok ? `✅ ${res.message || 'সংরক্ষিত হয়েছে।'}` : `❌ ${res.message || 'সংরক্ষণে ব্যর্থ।'}`);
+    if (res.ok) {
+      setYtKeyDraft('');
+      setMetaTokenDraft('');
+      await loadConfig();
+    }
+  };
+
+  const handleAddWatchlistFeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFeedLabel.trim() || !newFeedUrl.trim()) return;
+    setFeedMsg(null);
+    const res = await api.addWatchlistFeed({
+      label: newFeedLabel.trim(),
+      platform: newFeedPlatform,
+      feed_url: newFeedUrl.trim()
+    });
+    if (res.ok) {
+      setNewFeedLabel('');
+      setNewFeedUrl('');
+      setFeedMsg('✅ নতুন চ্যানেল/RSS ফিড ওয়াচলিস্টে যুক্ত হয়েছে! এখন লাইভ স্ক্যান চালাতে পারেন।');
+      await loadConfig();
+    } else {
+      setFeedMsg(`❌ ${res.error || 'যুক্ত করতে ব্যর্থ।'}`);
+    }
+  };
+
+  const handleRemoveWatchlistFeed = async (id: string) => {
+    const ok = await api.removeWatchlistFeed(id);
+    if (ok) await loadConfig();
+  };
+
+  const handleExportCsv = () => {
+    const escapeCell = (v: string | number | undefined) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['তারিখ', 'প্ল্যাটফর্ম', 'সোর্স/পেজ', 'ধরন', 'টপিক', 'পোস্টের বিবরণ', 'লিংক', 'দলের জবাব'];
+    const rows = entries.map((item) => [
+      item.date_iso,
+      PLATFORM_META[item.platform]?.label || item.platform,
+      item.source_name,
+      SENTIMENT_META[item.sentiment]?.label || item.sentiment,
+      (item.top_topics || []).join(' | '),
+      item.title_or_excerpt,
+      item.post_url,
+      item.counter_response_bn || ''
+    ]);
+    const csvContent = '\uFEFF' + [headers, ...rows].map((r) => r.map(escapeCell).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `social-media-tracker-${dateFilter === 'ALL' ? new Date().toISOString().split('T')[0] : dateFilter}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopyDailyBriefing = async () => {
+    const targetDate = dateFilter !== 'ALL' ? dateFilter : availableDates[0] || new Date().toISOString().split('T')[0];
+    const dayItems = entries.filter((i) => i.date_iso === targetDate);
+    const crit = dayItems.filter((i) => i.sentiment === 'CRITICAL_OPPOSITION').length;
+    const disinfo = dayItems.filter((i) => i.sentiment === 'DISINFO_RUMOR').length;
+    const topTopicsList = Object.entries(topicSummary)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([t, c]) => `${t} (${c})`)
+      .join(', ');
+
+    const lines = [
+      `📊 দৈনিক সোশ্যাল মিডিয়া ব্রিফিং (${targetDate})`,
+      `• মোট পর্যবেক্ষিত পোস্ট: ${dayItems.length}টি | 🔴 বিরোধিতা/সমালোচনা: ${crit}টি | 🚨 গুজব/অপপ্রচার: ${disinfo}টি`,
+      topTopicsList ? `• শীর্ষ আলোচ্য ইস্যু: ${topTopicsList}` : '',
+      '',
+      '🔍 উল্লেখযোগ্য পোস্টসমূহ:',
+      ...dayItems.slice(0, 6).map(
+        (it, idx) =>
+          `${idx + 1}. [${PLATFORM_META[it.platform]?.label || it.platform}] ${it.source_name}: ${it.title_or_excerpt.slice(0, 120)}${it.post_url ? ` (${it.post_url})` : ''}`
+      ),
+      '',
+      '— কেন্দ্রীয় মিডিয়া মনিটরিং সেল, বাংলাদেশ আওয়ামী লীগ'
+    ].filter((l) => l !== '');
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setBriefingCopied(true);
+      setTimeout(() => setBriefingCopied(false), 2600);
+    } catch {}
   };
 
   const handlePublishPress = async (e: React.FormEvent) => {
@@ -191,9 +386,19 @@ export const PublicMediaShield: React.FC = () => {
 
   const availableDates = useMemo(() => Object.keys(daySummary).sort((a, b) => b.localeCompare(a)), [daySummary]);
 
+  const rankedTopics = useMemo(
+    () => Object.entries(topicSummary).sort((a, b) => b[1] - a[1]),
+    [topicSummary]
+  );
+
+  const maxDailyTotal = useMemo(
+    () => Math.max(1, ...dailySeries.map((d) => d.total)),
+    [dailySeries]
+  );
+
   return (
     <div className="space-y-5">
-      {/* Header + Sub-tabs */}
+      {/* Header + 4 Sub-tabs */}
       <div className="glass-card rounded-2xl p-5 border border-cyan-500/30 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
@@ -204,7 +409,7 @@ export const PublicMediaShield: React.FC = () => {
               সোশ্যাল মিডিয়া ডে-ওয়াইজ ট্র্যাকার ও ফ্যাক্ট-চেক কনসোল
             </h1>
             <p className="text-xs text-slate-400 mt-0.5">
-              Facebook, YouTube, Instagram, LinkedIn ও অনলাইন নিউজের তারিখভিত্তিক পাবলিক পোস্ট মনিটরিং ও সত্যতা যাচাই (১০০% লাইভ ডেটা)
+              YouTube API v3, চ্যানেল ওয়াচলিস্ট Atom/RSS, অফিসিয়াল Meta পেজ, ওপেনগ্রাফ প্রিভিউ ও তারিখভিত্তিক সেন্টিমেন্ট অ্যানালিটিক্স
             </p>
           </div>
         </div>
@@ -212,15 +417,23 @@ export const PublicMediaShield: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-obsidian-950 border border-slate-800 text-xs font-bold">
           <button
             onClick={() => setActiveSubTab('tracker')}
-            className={`px-3.5 py-2 rounded-lg flex items-center gap-1.5 ${
+            className={`px-3 py-2 rounded-lg flex items-center gap-1.5 ${
               activeSubTab === 'tracker' ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
-            <Radio className="w-3.5 h-3.5" /> ডে-ওয়াইজ সোশ্যাল ট্র্যাকার ({entries.length})
+            <Radio className="w-3.5 h-3.5" /> ডে-ওয়াইজ ট্র্যাকার ({entries.length})
+          </button>
+          <button
+            onClick={() => setActiveSubTab('sources')}
+            className={`px-3 py-2 rounded-lg flex items-center gap-1.5 ${
+              activeSubTab === 'sources' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" /> সোর্স, ওয়াচলিস্ট ও API ({monitorConfig?.watchlist_feeds?.length || 0})
           </button>
           <button
             onClick={() => setActiveSubTab('debunk')}
-            className={`px-3.5 py-2 rounded-lg flex items-center gap-1.5 ${
+            className={`px-3 py-2 rounded-lg flex items-center gap-1.5 ${
               activeSubTab === 'debunk' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -228,7 +441,7 @@ export const PublicMediaShield: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveSubTab('press')}
-            className={`px-3.5 py-2 rounded-lg flex items-center gap-1.5 ${
+            className={`px-3 py-2 rounded-lg flex items-center gap-1.5 ${
               activeSubTab === 'press' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -240,19 +453,40 @@ export const PublicMediaShield: React.FC = () => {
       {/* TAB 1: DAY-WISE PUBLIC SOCIAL MEDIA TRACKER */}
       {activeSubTab === 'tracker' && (
         <div className="space-y-4">
-          {/* Live Public RSS/YouTube/News Scanner + Manual Log Bar */}
+          {/* Live Multi-Source Scanner + Export / Briefing Bar */}
           <div className="glass-card rounded-2xl p-4 border border-emerald-500/30 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-black text-emerald-300">
-                📡 লাইভ পাবলিক কিওয়ার্ড স্ক্যানার (ইন্টারনেট থেকে তারিখ অনুযায়ী রিয়েল পাবলিক পোস্ট/সংবাদ সংগ্রহ)
-              </p>
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /> + FB / YT / IG / LinkedIn পোস্ট লগ করুন
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-black text-emerald-300">
+                  📡 মাল্টি-সোর্স লাইভ স্ক্যানার (YouTube Atom + Bangla News RSS + Google News
+                  {monitorConfig?.has_youtube_key ? ' + YouTube API v3 ✅' : ''}
+                  {monitorConfig?.has_meta_token ? ' + Meta Page ✅' : ''})
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={handleCopyDailyBriefing}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold flex items-center gap-1"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {briefingCopied ? '✅ ব্রিফিং কপি হয়েছে!' : '📋 ডেইলি ব্রিফিং কপি'}
+                </button>
+                <button
+                  onClick={handleExportCsv}
+                  disabled={entries.length === 0}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-emerald-300 text-xs font-bold flex items-center gap-1"
+                >
+                  <Download className="w-3.5 h-3.5" /> 📥 CSV এক্সপোর্ট
+                </button>
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> + পাবলিক পোস্ট লগ করুন
+                </button>
+              </div>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
               <input
                 value={scanKeyword}
@@ -265,12 +499,12 @@ export const PublicMediaShield: React.FC = () => {
                 onChange={(e) => setScanPlatform(e.target.value)}
                 className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
               >
-                <option value="ALL">🌐 সব প্ল্যাটফর্ম (FB, YT, IG, LI, নিউজ)</option>
-                <option value="FACEBOOK">📘 Facebook উল্লেখ</option>
-                <option value="YOUTUBE">▶️ YouTube ভিডিও/চ্যানেল</option>
+                <option value="ALL">🌐 সব সোর্স ও প্ল্যাটফর্ম</option>
+                <option value="YOUTUBE">▶️ YouTube চ্যানেল ও ভিডিও</option>
+                <option value="FACEBOOK">📘 Facebook (পাবলিক ও অফিসিয়াল পেজ)</option>
                 <option value="INSTAGRAM">📸 Instagram উল্লেখ</option>
                 <option value="LINKEDIN">💼 LinkedIn উল্লেখ</option>
-                <option value="NEWS_PORTAL">📰 অনলাইন নিউজ পোর্টাল</option>
+                <option value="NEWS_PORTAL">📰 বাংলা ও ইংরেজি নিউজ RSS</option>
               </select>
               <button
                 disabled={scanning}
@@ -281,14 +515,116 @@ export const PublicMediaShield: React.FC = () => {
                 {scanning ? 'লাইভ স্ক্যান চলছে...' : '🔍 লাইভ স্ক্যান চালান'}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">
-              ℹ️ নোট: Facebook/Instagram/LinkedIn প্রাইভেট প্রোফাইল স্ক্র্যাপিং অনুমোদন করে না; তাই অটো-স্ক্যানার পাবলিক নিউজ/RSS/YouTube ইন্ডেক্স স্ক্যান করে, আর মিডিয়া সেল টিম যেকোনো পাবলিক FB/IG/LinkedIn/TikTok পোস্ট লিংক "+ পোস্ট লগ করুন" দিয়ে তারিখ অনুযায়ী যুক্ত করতে পারবে।
-            </p>
+
             {scanBanner && (
               <div className="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-xs font-bold text-emerald-300">
                 ✅ {scanBanner}
               </div>
             )}
+          </div>
+
+          {/* Day-Wise Visual Trend Bar Chart (Last 14 Days) + Top Narrative Topics */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-black text-white flex items-center gap-1.5">
+                  <BarChart3 className="w-4 h-4 text-cyan-400" /> ডে-ওয়াইজ ট্রেন্ড চার্ট (সর্বশেষ ১৪ দিন — ক্লিক করে তারিখ ফিল্টার করুন)
+                </p>
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span className="text-rose-400">■ বিরোধিতা</span>
+                  <span className="text-red-500">■ গুজব</span>
+                  <span className="text-slate-400">■ নিরপেক্ষ</span>
+                  <span className="text-emerald-400">■ ইতিবাচক</span>
+                </div>
+              </div>
+
+              {dailySeries.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  চার্ট দেখার জন্য উপরে <strong>"🔍 লাইভ স্ক্যান চালান"</strong> ক্লিক করুন।
+                </p>
+              ) : (
+                <div className="flex items-end gap-2 h-36 pt-3 overflow-x-auto pb-1">
+                  {dailySeries.map((day) => {
+                    const totalH = Math.max(12, Math.round((day.total / maxDailyTotal) * 100));
+                    const critPct = day.total ? (day.critical / day.total) * 100 : 0;
+                    const disPct = day.total ? (day.disinfo / day.total) * 100 : 0;
+                    const supPct = day.total ? (day.supportive / day.total) * 100 : 0;
+                    const isSelected = dateFilter === day.date;
+                    return (
+                      <button
+                        key={day.date}
+                        onClick={() => setDateFilter(isSelected ? 'ALL' : day.date)}
+                        title={`${day.date}: মোট ${day.total}টি (বিরোধিতা ${day.critical}, গুজব ${day.disinfo}, ইতিবাচক ${day.supportive})`}
+                        className={`flex-1 min-w-[38px] flex flex-col items-center gap-1 group ${
+                          isSelected ? 'scale-105' : ''
+                        }`}
+                      >
+                        <span className="text-[10px] font-black text-slate-300">{day.total}</span>
+                        <div
+                          className={`w-full max-w-[28px] rounded-t-md overflow-hidden flex flex-col justify-end border ${
+                            isSelected ? 'border-cyan-400 ring-2 ring-cyan-500/40' : 'border-slate-700'
+                          }`}
+                          style={{ height: `${totalH}px` }}
+                        >
+                          {disPct > 0 && <div style={{ height: `${disPct}%` }} className="bg-red-600 w-full" />}
+                          {critPct > 0 && <div style={{ height: `${critPct}%` }} className="bg-rose-500 w-full" />}
+                          {supPct > 0 && <div style={{ height: `${supPct}%` }} className="bg-emerald-500 w-full" />}
+                          <div className="bg-slate-600 flex-1 w-full" />
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold ${
+                            isSelected ? 'text-cyan-300' : 'text-slate-400 group-hover:text-white'
+                          }`}
+                        >
+                          {day.date.slice(5)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Top Narrative Issues / Topics Breakdown */}
+            <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-black text-white flex items-center gap-1.5">
+                  <Tag className="w-4 h-4 text-amber-400" /> শীর্ষ আলোচ্য ইস্যু / টপিক
+                </p>
+                {topicFilter !== 'ALL' && (
+                  <button
+                    onClick={() => setTopicFilter('ALL')}
+                    className="text-[11px] font-bold text-cyan-400 hover:underline"
+                  >
+                    সব দেখুন
+                  </button>
+                )}
+              </div>
+              {rankedTopics.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4">কোনো টপিক ডেটা নেই।</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {rankedTopics.map(([topic, count]) => (
+                    <button
+                      key={topic}
+                      onClick={() => setTopicFilter(topicFilter === topic ? 'ALL' : topic)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${
+                        topicFilter === topic
+                          ? 'bg-amber-600 text-white border-amber-400'
+                          : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:border-amber-500/50'
+                      }`}
+                    >
+                      #{topic} <span className="ml-1 opacity-80">({count})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {monitorConfig?.last_auto_scan_at && (
+                <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-800">
+                  ⏱️ সর্বশেষ স্ক্যান: {new Date(monitorConfig.last_auto_scan_at).toLocaleString('bn-BD')}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Platform Counters Strip */}
@@ -350,9 +686,9 @@ export const PublicMediaShield: React.FC = () => {
           {/* Day-Wise Grouped Posts List */}
           {groupedByDay.length === 0 ? (
             <div className="glass-card rounded-2xl p-10 text-center space-y-2 border border-slate-800">
-              <p className="text-sm font-black text-white">এখনও কোনো সোশ্যাল মিডিয়া পোস্ট যুক্ত হয়নি</p>
+              <p className="text-sm font-black text-white">এই ফিল্টারে কোনো সোশ্যাল মিডিয়া পোস্ট পাওয়া যায়নি</p>
               <p className="text-xs text-slate-400">
-                উপরের <strong>"🔍 লাইভ স্ক্যান চালান"</strong> বাটনে ক্লিক করে রিয়েল পাবলিক পোস্ট আনুন অথবা <strong>"+ FB / YT / IG / LinkedIn পোস্ট লগ করুন"</strong> দিয়ে যুক্ত করুন।
+                উপরের <strong>"🔍 লাইভ স্ক্যান চালান"</strong> বাটনে ক্লিক করে রিয়েল পাবলিক পোস্ট আনুন অথবা <strong>"+ পাবলিক পোস্ট লগ করুন"</strong> দিয়ে যুক্ত করুন।
               </p>
             </div>
           ) : (
@@ -375,16 +711,28 @@ export const PublicMediaShield: React.FC = () => {
                   {dayItems.map((item) => {
                     const pm = PLATFORM_META[item.platform] || PLATFORM_META.NEWS_PORTAL;
                     const sm = SENTIMENT_META[item.sentiment] || SENTIMENT_META.NEUTRAL_NEWS;
+                    const srcBadge = SOURCE_BADGE[item.source_type] || SOURCE_BADGE.LIVE_AUTO_SCAN;
+                    const hasComments = Array.isArray(item.public_comments_preview) && item.public_comments_preview.length > 0;
                     return (
                       <div key={item.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-2.5">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="space-y-1 flex-1 min-w-[240px]">
-                            <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          {item.thumbnail_url && (
+                            <img
+                              src={item.thumbnail_url}
+                              alt={item.source_name}
+                              className="w-24 h-16 object-cover rounded-xl border border-slate-700 shrink-0"
+                            />
+                          )}
+                          <div className="space-y-1.5 flex-1 min-w-[240px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span className={`px-2 py-0.5 rounded-md border text-[11px] font-black ${pm.badge}`}>
                                 {pm.emoji} {pm.label}
                               </span>
                               <span className={`px-2 py-0.5 rounded-md border text-[11px] font-black ${sm.cls}`}>
                                 {sm.label}
+                              </span>
+                              <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${srcBadge.cls}`}>
+                                {srcBadge.label}
                               </span>
                               <span className="text-xs font-black text-white">{item.source_name}</span>
                               {item.response_status === 'FACT_CHECK_PUBLISHED' && (
@@ -393,7 +741,22 @@ export const PublicMediaShield: React.FC = () => {
                                 </span>
                               )}
                             </div>
+
                             <p className="text-sm font-bold text-slate-100 leading-relaxed">{item.title_or_excerpt}</p>
+
+                            {item.top_topics && item.top_topics.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {item.top_topics.map((t) => (
+                                  <span
+                                    key={t}
+                                    className="px-2 py-0.5 rounded-full bg-slate-800/80 border border-slate-700 text-[10px] font-bold text-amber-300"
+                                  >
+                                    #{t}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
                             {item.counter_response_bn && (
                               <p className="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 rounded-lg p-2">
                                 ✅ দলের জবাব: {item.counter_response_bn}
@@ -401,7 +764,19 @@ export const PublicMediaShield: React.FC = () => {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {hasComments && (
+                              <button
+                                onClick={() =>
+                                  setExpandedCommentsId(expandedCommentsId === item.id ? null : item.id)
+                                }
+                                className="px-3 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-200 text-xs font-bold flex items-center gap-1"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                কমেন্ট ({item.comment_sample_count || item.public_comments_preview?.length}
+                                {item.critical_comments_count ? ` | 🔴 ${item.critical_comments_count}` : ''})
+                              </button>
+                            )}
                             {item.post_url && (
                               <a
                                 href={item.post_url}
@@ -424,6 +799,37 @@ export const PublicMediaShield: React.FC = () => {
                           </div>
                         </div>
 
+                        {/* Expandable Public Comments Sentiment Preview */}
+                        {expandedCommentsId === item.id && hasComments && (
+                          <div className="pt-2.5 border-t border-slate-800 space-y-2">
+                            <p className="text-[11px] font-black text-indigo-300">
+                              💬 পাবলিক কমেন্ট সেন্টিমেন্ট স্যাম্পল (পরিচয় গোপন — শুধুমাত্র বক্তব্য বিশ্লেষণ):
+                            </p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {item.public_comments_preview!.map((c, idx) => {
+                                const cMeta = SENTIMENT_META[c.sentiment] || SENTIMENT_META.NEUTRAL_NEWS;
+                                return (
+                                  <div
+                                    key={idx}
+                                    className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${cMeta.cls}`}>
+                                        {cMeta.label}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400">
+                                        {c.published_at} {c.like_count ? `• 👍 ${c.like_count}` : ''}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-slate-200 leading-relaxed">{c.text}</p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Counter-Response Inline Drawer */}
                         {respondingId === item.id && (
                           <div className="pt-2 border-t border-slate-800 space-y-2">
                             <textarea
@@ -459,15 +865,220 @@ export const PublicMediaShield: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: LIVE FACT-CHECKS (FROM /api/fact-checks) */}
+      {/* TAB 2: SOURCES, WATCHLIST & OFFICIAL API CONNECTORS */}
+      {activeSubTab === 'sources' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Official API Keys & Scheduled Auto-Scan Settings */}
+          <form onSubmit={handleSaveConfig} className="glass-card rounded-2xl p-5 border border-indigo-500/30 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-white flex items-center gap-1.5">
+                <Settings className="w-4 h-4 text-indigo-400" /> অফিসিয়াল API কানেক্টর ও অটো-স্ক্যান সিডিউল
+              </h3>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-300 text-[10px] font-black">
+                🔒 AES-256 এনক্রিপ্টেড
+              </span>
+            </div>
+
+            {/* YouTube Data API v3 */}
+            <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-red-300">▶️ YouTube Data API v3 Key (পাবলিক ভিডিও + কমেন্ট অ্যানালাইসিস)</label>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    monitorConfig?.has_youtube_key
+                      ? 'bg-emerald-600/20 text-emerald-300'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {monitorConfig?.has_youtube_key ? '✅ সংযুক্ত' : '⚪ সেট করা নেই'}
+                </span>
+              </div>
+              <input
+                type="password"
+                value={ytKeyDraft}
+                onChange={(e) => setYtKeyDraft(e.target.value)}
+                placeholder={
+                  monitorConfig?.has_youtube_key
+                    ? `বর্তমান কী সংরক্ষিত (${monitorConfig.youtube_api_key}) — বদলাতে নতুন কী দিন`
+                    : 'AIzaSy... (ফ্রি Google Cloud YouTube Data API v3 Key)'
+                }
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <p className="text-[11px] text-slate-400">
+                কিওয়ার্ড দিয়ে নতুন YouTube ভিডিও ও তার পাবলিক কমেন্টগুলোর সেন্টিমেন্ট অটো-বিশ্লেষণ করে।
+              </p>
+            </div>
+
+            {/* Official Meta Graph API */}
+            <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-blue-300">📘 Meta Graph API (দলের অফিসিয়াল Facebook পেজের কমেন্ট ট্র্যাক)</label>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                    monitorConfig?.has_meta_token && monitorConfig?.meta_page_id
+                      ? 'bg-emerald-600/20 text-emerald-300'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {monitorConfig?.has_meta_token && monitorConfig?.meta_page_id ? '✅ সংযুক্ত' : '⚪ সেট করা নেই'}
+                </span>
+              </div>
+              <input
+                value={metaPageIdDraft}
+                onChange={(e) => setMetaPageIdDraft(e.target.value)}
+                placeholder="Official Facebook Page ID (যেমন: 1000123456789)"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <input
+                type="password"
+                value={metaTokenDraft}
+                onChange={(e) => setMetaTokenDraft(e.target.value)}
+                placeholder={
+                  monitorConfig?.has_meta_token
+                    ? `টোকেন সংরক্ষিত (${monitorConfig.meta_access_token}) — বদলাতে নতুন টোকেন দিন`
+                    : 'Page Access Token (pages_read_engagement)'
+                }
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+            </div>
+
+            {/* Monitored Keywords + Scheduled Auto-Scan */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-200">🎯 মনিটরিং কিওয়ার্ডসমূহ (কমা দিয়ে আলাদা করুন)</label>
+              <input
+                value={keywordsDraft}
+                onChange={(e) => setKeywordsDraft(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+              <label className="flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoScanEnabled}
+                  onChange={(e) => setAutoScanEnabled(e.target.checked)}
+                  className="rounded"
+                />
+                ⏰ ব্যাকগ্রাউন্ড অটো-স্ক্যান চালু রাখুন
+              </label>
+              <select
+                value={autoScanInterval}
+                onChange={(e) => setAutoScanInterval(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white font-bold"
+              >
+                <option value={60}>প্রতি ১ ঘণ্টা পর পর</option>
+                <option value={180}>প্রতি ৩ ঘণ্টা পর পর</option>
+                <option value={360}>প্রতি ৬ ঘণ্টা পর পর</option>
+                <option value={720}>প্রতি ১২ ঘণ্টা পর পর</option>
+              </select>
+            </div>
+
+            {configMsg && <p className="text-xs font-bold text-emerald-300">{configMsg}</p>}
+
+            <button
+              type="submit"
+              disabled={savingConfig}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-black"
+            >
+              {savingConfig ? 'সংরক্ষণ হচ্ছে...' : '💾 কনফিগারেশন নিরাপদে সংরক্ষণ করুন'}
+            </button>
+          </form>
+
+          {/* Public YouTube Channel Atom & News RSS Watchlist Manager (Zero API Key!) */}
+          <div className="glass-card rounded-2xl p-5 border border-cyan-500/30 space-y-4">
+            <div>
+              <h3 className="text-sm font-black text-white">
+                📺 পাবলিক YouTube চ্যানেল ও নিউজ RSS ওয়াচলিস্ট (কোনো API Key ছাড়াই!)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                যেকোনো YouTube চ্যানেলের লিংক (<code className="text-cyan-300">youtube.com/channel/UC...</code>) অথবা বাংলা নিউজ RSS লিংক দিলে অটোমেটিক ফিডে রূপান্তর হয়ে স্ক্যান হবে।
+              </p>
+            </div>
+
+            <form onSubmit={handleAddWatchlistFeed} className="space-y-2.5 p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  required
+                  value={newFeedLabel}
+                  onChange={(e) => setNewFeedLabel(e.target.value)}
+                  placeholder="চ্যানেল বা পোর্টালের নাম *"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                />
+                <select
+                  value={newFeedPlatform}
+                  onChange={(e) => setNewFeedPlatform(e.target.value as SocialPlatform)}
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-bold"
+                >
+                  <option value="YOUTUBE">▶️ YouTube চ্যানেল</option>
+                  <option value="NEWS_PORTAL">📰 নিউজ RSS ফিড</option>
+                </select>
+              </div>
+              <input
+                required
+                value={newFeedUrl}
+                onChange={(e) => setNewFeedUrl(e.target.value)}
+                placeholder="https://www.youtube.com/channel/UC... অথবা https://.../rss"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              {feedMsg && <p className="text-xs font-bold text-cyan-300">{feedMsg}</p>}
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black"
+              >
+                + ওয়াচলিস্টে চ্যানেল / RSS যোগ করুন
+              </button>
+            </form>
+
+            <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+              {(monitorConfig?.watchlist_feeds || []).map((feed) => (
+                <div
+                  key={feed.id}
+                  className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-white truncate">
+                      {PLATFORM_META[feed.platform]?.emoji || '📡'} {feed.label}
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate">{feed.feed_url}</p>
+                  </div>
+                  <button
+                    onClick={() => handleRemoveWatchlistFeed(feed.id)}
+                    title="মুছে ফেলুন"
+                    className="p-2 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: LIVE FACT-CHECKS (FROM /api/fact-checks) */}
       {activeSubTab === 'debunk' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <form onSubmit={handlePublishFactCheck} className="glass-card rounded-2xl p-4 border border-rose-500/30 space-y-3">
             <h3 className="text-sm font-black text-rose-300 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4" /> নতুন ফ্যাক্ট-চেক প্রকাশ করুন
             </h3>
-            <textarea required rows={3} value={newRumor} onChange={(e) => setNewRumor(e.target.value)} placeholder="ছড়িয়ে পড়া গুজব বা অসত্য দাবি লিখুন..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <textarea required rows={3} value={newTruth} onChange={(e) => setNewTruth(e.target.value)} placeholder="প্রকৃত সত্য ও তথ্য-প্রমাণ লিখুন..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <textarea
+              required
+              rows={3}
+              value={newRumor}
+              onChange={(e) => setNewRumor(e.target.value)}
+              placeholder="ছড়িয়ে পড়া গুজব বা অসত্য দাবি লিখুন..."
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
+            <textarea
+              required
+              rows={3}
+              value={newTruth}
+              onChange={(e) => setNewTruth(e.target.value)}
+              placeholder="প্রকৃত সত্য ও তথ্য-প্রমাণ লিখুন..."
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
             <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black">
               ✅ ফ্যাক্ট-চেক প্রকাশ করুন
             </button>
@@ -477,20 +1088,35 @@ export const PublicMediaShield: React.FC = () => {
               <div key={fc.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1.5">
                 <p className="text-xs font-black text-rose-300">🔴 গুজব: {fc.rumor_claim_bn}</p>
                 <p className="text-xs font-bold text-emerald-300">🟢 প্রকৃত সত্য: {fc.truth_explanation_bn}</p>
-                <p className="text-[11px] text-slate-400">শেয়ার হয়েছে: {fc.share_count} বার • {fc.created_at}</p>
+                <p className="text-[11px] text-slate-400">
+                  শেয়ার হয়েছে: {fc.share_count} বার • {fc.created_at}
+                </p>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* TAB 3: LIVE PRESS RELEASES (FROM /api/notices) */}
+      {/* TAB 4: LIVE PRESS RELEASES (FROM /api/notices) */}
       {activeSubTab === 'press' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <form onSubmit={handlePublishPress} className="glass-card rounded-2xl p-4 border border-emerald-500/30 space-y-3">
             <h3 className="text-sm font-black text-emerald-300">📰 নতুন প্রেস বিজ্ঞপ্তি প্রকাশ</h3>
-            <input required value={pressTitle} onChange={(e) => setPressTitle(e.target.value)} placeholder="বিজ্ঞপ্তির শিরোনাম..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <textarea required rows={5} value={pressContent} onChange={(e) => setPressContent(e.target.value)} placeholder="পূর্ণাঙ্গ প্রেস বিজ্ঞপ্তি লিখুন..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <input
+              required
+              value={pressTitle}
+              onChange={(e) => setPressTitle(e.target.value)}
+              placeholder="বিজ্ঞপ্তির শিরোনাম..."
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
+            <textarea
+              required
+              rows={5}
+              value={pressContent}
+              onChange={(e) => setPressContent(e.target.value)}
+              placeholder="পূর্ণাঙ্গ প্রেস বিজ্ঞপ্তি লিখুন..."
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
             <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
               📢 সব কর্মীর অ্যাপে প্রকাশ করুন
             </button>
@@ -500,20 +1126,47 @@ export const PublicMediaShield: React.FC = () => {
               <div key={n.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1">
                 <p className="text-sm font-black text-white">{n.title_bn}</p>
                 <p className="text-xs text-slate-300 leading-relaxed">{n.full_body_bn}</p>
-                <p className="text-[11px] text-emerald-400 font-bold">{n.issued_by_bn} • {n.published_at}</p>
+                <p className="text-[11px] text-emerald-400 font-bold">
+                  {n.issued_by_bn} • {n.published_at}
+                </p>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Add Public Social Media Post Modal */}
+      {/* Add Public Social Media Post Modal with Smart OpenGraph URL Auto-Fetch */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
           <form onSubmit={handleAddLog} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-lg space-y-3">
             <h3 className="text-sm font-black text-white">📌 পাবলিক সোশ্যাল মিডিয়া পোস্ট নথিভুক্ত করুন</h3>
+
+            {/* Paste URL + Auto-Fetch Button */}
+            <div className="flex gap-2">
+              <input
+                value={newPostUrl}
+                onChange={(e) => setNewPostUrl(e.target.value)}
+                placeholder="পাবলিক পোস্টের লিংক পেস্ট করুন (FB / YT / IG / LinkedIn / News)"
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
+              <button
+                type="button"
+                disabled={fetchingUrl || !newPostUrl.trim()}
+                onClick={handleAutoFetchUrl}
+                className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1 shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {fetchingUrl ? 'লোড হচ্ছে...' : 'অটো-ফেচ'}
+              </button>
+            </div>
+            {fetchUrlMsg && <p className="text-[11px] font-bold text-cyan-300">{fetchUrlMsg}</p>}
+
             <div className="grid grid-cols-2 gap-2">
-              <select value={newPlatform} onChange={(e) => setNewPlatform(e.target.value as SocialPlatform)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold">
+              <select
+                value={newPlatform}
+                onChange={(e) => setNewPlatform(e.target.value as SocialPlatform)}
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+              >
                 <option value="FACEBOOK">📘 Facebook</option>
                 <option value="YOUTUBE">▶️ YouTube</option>
                 <option value="INSTAGRAM">📸 Instagram</option>
@@ -522,20 +1175,61 @@ export const PublicMediaShield: React.FC = () => {
                 <option value="TIKTOK">🎵 TikTok</option>
                 <option value="NEWS_PORTAL">📰 অনলাইন নিউজ</option>
               </select>
-              <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <input
+                type="date"
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
             </div>
-            <input required value={newSourceName} onChange={(e) => setNewSourceName(e.target.value)} placeholder="পাবলিক পেজ / চ্যানেল / পোর্টালের নাম *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <input value={newPostUrl} onChange={(e) => setNewPostUrl(e.target.value)} placeholder="পাবলিক পোস্টের লিংক (https://...)" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <select value={newSentiment} onChange={(e) => setNewSentiment(e.target.value as MonitorSentiment)} className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold">
+
+            <input
+              required
+              value={newSourceName}
+              onChange={(e) => setNewSourceName(e.target.value)}
+              placeholder="পাবলিক পেজ / চ্যানেল / পোর্টালের নাম *"
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
+            <select
+              value={newSentiment}
+              onChange={(e) => setNewSentiment(e.target.value as MonitorSentiment)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+            >
               <option value="CRITICAL_OPPOSITION">🔴 বিরোধিতা / সমালোচনা</option>
               <option value="DISINFO_RUMOR">🚨 গুজব / অপপ্রচার / ডিপফেক</option>
               <option value="NEUTRAL_NEWS">📰 নিরপেক্ষ সংবাদ</option>
               <option value="SUPPORTIVE">🟢 ইতিবাচক পোস্ট</option>
             </select>
-            <textarea required rows={3} value={newExcerpt} onChange={(e) => setNewExcerpt(e.target.value)} placeholder="পোস্টের মূল বক্তব্য বা সারসংক্ষেপ *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+            <textarea
+              required
+              rows={3}
+              value={newExcerpt}
+              onChange={(e) => setNewExcerpt(e.target.value)}
+              placeholder="পোস্টের মূল বক্তব্য বা সারসংক্ষেপ *"
+              className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+            />
+
+            {newThumbUrl && (
+              <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-900/70 border border-slate-800">
+                <img src={newThumbUrl} alt="preview" className="w-16 h-11 object-cover rounded-lg" />
+                <span className="text-[11px] text-slate-300 truncate flex-1">থাম্বনেইল অটো-যুক্ত হয়েছে</span>
+              </div>
+            )}
+
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-black text-white">✅ তারিখ অনুযায়ী সংরক্ষণ করুন</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddModal(false);
+                  setFetchUrlMsg(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+              >
+                বাতিল
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-black text-white">
+                ✅ তারিখ অনুযায়ী সংরক্ষণ করুন
+              </button>
             </div>
           </form>
         </div>
