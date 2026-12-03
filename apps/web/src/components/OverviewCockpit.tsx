@@ -389,6 +389,14 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
                   <span className="truncate">কর্মী: <strong className="text-slate-300">{task.cadre_name}</strong></span>
                   <span>উপস্থিতি: <strong className="text-emerald-400">{task.attendees_count} জন</strong></span>
                 </div>
+                {task.voice_note_data_url && (
+                  <div className="pt-1.5">
+                    <p className="text-[10px] font-bold text-cyan-400 mb-1">
+                      🎙️ মাঠ কর্মীর ভয়েস রিপোর্ট {task.voice_note_duration_sec ? `(${task.voice_note_duration_sec}s)` : ''}
+                    </p>
+                    <audio controls src={task.voice_note_data_url} className="w-full h-8" />
+                  </div>
+                )}
               </div>
             </div>
           ))}

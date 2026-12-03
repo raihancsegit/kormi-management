@@ -1,0 +1,96 @@
+name: Build Free Android APK (Awami League Kormi App)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Optional Backend API Base URL (e.g. https://api.yourdomain.com/api)'
+        required: false
+        default: ''
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-android-apk:
+    name: Build Release Android APK (Free Unlimited)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: apps/mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Mobile dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Optional API URL override
+        if: ${{ github.event.inputs.api_url != '' }}
+        env:
+          CUSTOM_API_URL: ${{ github.event.inputs.api_url }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "src/config/api.ts";
+            let src = fs.readFileSync(p, "utf8");
+            const clean = process.env.CUSTOM_API_URL.trim().replace(/\/+$/, "");
+            const finalUrl = clean.endsWith("/api") ? clean : clean + "/api";
+            src = src.replace(/let activeApiBase = .+?;/, `let activeApiBase = ${JSON.stringify(finalUrl)};`);
+            fs.writeFileSync(p, src, "utf8");
+            console.log("Configured API base:", finalUrl);
+          '
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Expo Prebuild (Android)
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Ensure installable APK signing config
+        run: |
+          node -e '
+            const fs = require("fs");
+            const gradlePath = "android/app/build.gradle";
+            let g = fs.readFileSync(gradlePath, "utf8");
+            g = g.replace(/signingConfig signingConfigs\.release/g, "signingConfig signingConfigs.debug");
+            fs.writeFileSync(gradlePath, g, "utf8");
+          '
+
+      - name: Build Release APK with Gradle
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare Official APK Artifact
+        run: |
+          mkdir -p release-output
+          cp android/app/build/outputs/apk/release/app-release.apk release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          ls -lh release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+
+      - name: Upload Downloadable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AwamiLeague-Kormi-App-v1.0.0-APK
+          path: apps/mobile/release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          retention-days: 30

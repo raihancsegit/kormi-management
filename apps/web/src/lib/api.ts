@@ -31,8 +31,10 @@ import {
   YouthOpportunityItem,
   DetentionRecord,
   DetentionEpisode,
+  DetentionDocument,
   DetentionStatus,
   SecurityAuditEntry,
+  SafetyCheckInCampaign,
   SocialMediaMonitorEntry,
   MediaMonitorConfig,
   MediaWatchlistFeed,
@@ -1158,5 +1160,127 @@ export const api = {
     } catch {
       return { ok: false, error: 'লিংক অটো-ফেচ ব্যর্থ হয়েছে।' };
     }
+  },
+
+  // 16. Court Hearing Reminders, Encrypted Doc Vault & Emergency Safety Check-In
+  getUpcomingHearings: async (requesterId?: string, days = 14): Promise<(DetentionRecord & { days_left: number })[]> => {
+    try {
+      const qs = new URLSearchParams();
+      if (requesterId) qs.set('requesterId', requesterId);
+      qs.set('days', String(days));
+      const res = await fetch(`${API_BASE}/detentions/upcoming-hearings?${qs.toString()}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  triggerCourtReminders: async (): Promise<{ ok: boolean; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/trigger-reminders`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error };
+    } catch {
+      return { ok: false, message: 'রিমাইন্ডার পাঠানো যায়নি।' };
+    }
+  },
+
+  uploadDetentionDocument: async (
+    recordId: string,
+    payload: {
+      title_bn: string;
+      doc_type: DetentionDocument['doc_type'];
+      file_data_url: string;
+      mime_type: string;
+      uploaded_by_id?: string;
+      uploaded_by_name?: string;
+    }
+  ): Promise<DetentionDocument | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(recordId)}/documents`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  deleteDetentionDocument: async (recordId: string, docId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(recordId)}/documents/${encodeURIComponent(docId)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  getSafetyCheckIns: async (
+    requesterId?: string
+  ): Promise<
+    (SafetyCheckInCampaign & {
+      target_cadres_count: number;
+      safe_count: number;
+      need_help_count: number;
+      unresponded_count: number;
+      unresponded_cadres: { id: string; full_name: string; designation_bn: string; unit_name_bn: string; phone?: string }[];
+    })[]
+  > => {
+    try {
+      const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
+      const res = await fetch(`${API_BASE}/safety-checkins${qs}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createSafetyCheckIn: async (payload: {
+    title_bn: string;
+    message_bn?: string;
+    scope_division_bn?: string;
+    scope_district_bn?: string;
+    scope_upazila_bn?: string;
+    scope_union_bn?: string;
+    created_by_id?: string;
+    created_by_name?: string;
+  }): Promise<{ ok: boolean; message?: string; data?: SafetyCheckInCampaign }> => {
+    try {
+      const res = await fetch(`${API_BASE}/safety-checkins`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(6000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error, data: json.data };
+    } catch {
+      return { ok: false, message: 'সেফটি চেক-ইন চালু করা যায়নি।' };
+    }
+  },
+
+  closeSafetyCheckIn: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/safety-checkins/${encodeURIComponent(id)}/close`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
   }
 };

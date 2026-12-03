@@ -7,6 +7,7 @@ import {
   CallLogEntry,
   CitizenServiceGuideItem,
   DailyMissionItem,
+  DetentionDocument,
   DetentionEpisode,
   DetentionRecord,
   DetentionStatus,
@@ -30,6 +31,7 @@ import {
   PosterTemplate,
   ReactionType,
   RolePermissions,
+  SafetyCheckInCampaign,
   SocialPost,
   TeamMessage,
   UserRole,
@@ -49,7 +51,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-let activeApiBase = 'https://kormishakti-api-raihan.loca.lt/api';
+let activeApiBase = 'https://ver-zus-duo-munich.trycloudflare.com/api';
 let activeAuthToken: string | null = null;
 
 function getHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -981,7 +983,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/dossiers`, {
         method: 'POST',
-        headers: API_HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify(payload),
       });
       if (res.ok) return { synced: true };
@@ -1613,6 +1615,8 @@ export const mobileApi = {
     attendees_count: number;
     notes: string;
     photo_url?: string;
+    voice_note_data_url?: string;
+    voice_note_duration_sec?: number;
     latitude?: number;
     longitude?: number;
   }): Promise<{ item: FieldTaskReport | null; error?: string }> => {
@@ -1870,5 +1874,83 @@ export const mobileApi = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  uploadDetentionDocument: async (
+    recordId: string,
+    payload: {
+      doc_type: DetentionDocument['doc_type'];
+      title_bn: string;
+      mime_type: string;
+      file_data_url: string;
+      uploaded_by_id: string;
+      uploaded_by_name: string;
+    }
+  ): Promise<{ doc: DetentionDocument | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/detentions/${encodeURIComponent(recordId)}/documents`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { doc: json.data };
+      return { doc: null, error: json.error || 'ডকুমেন্ট আপলোড করা যায়নি।' };
+    } catch {
+      return { doc: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  getSafetyCheckIns: async (requesterId?: string): Promise<SafetyCheckInCampaign[]> => {
+    const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
+    return safeRequest<SafetyCheckInCampaign[]>(`/safety-checkins${qs}`, []);
+  },
+
+  createSafetyCheckIn: async (payload: {
+    title_bn: string;
+    message_bn: string;
+    target_area_bn?: string;
+    created_by_id: string;
+    created_by_name: string;
+  }): Promise<{ item: SafetyCheckInCampaign | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/safety-checkins`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'সেফটি চেক-ইন চালু করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  respondSafetyCheckIn: async (
+    campaignId: string,
+    payload: {
+      cadre_id: string;
+      cadre_name: string;
+      cadre_phone?: string;
+      unit_name_bn: string;
+      status: 'SAFE' | 'NEED_HELP';
+      note_bn?: string;
+      latitude?: number;
+      longitude?: number;
+    }
+  ): Promise<{ item: SafetyCheckInCampaign | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/safety-checkins/${encodeURIComponent(campaignId)}/respond`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'স্ট্যাটাস পাঠানো যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
   },
 };

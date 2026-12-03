@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CadreUser, GeoUnit, PointActivityEntry, UserRole } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { exportSmartIdCardPdf } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
 import { BdAddressSelect } from './BdAddressSelect';
 
@@ -275,6 +276,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   };
 
   const handlePrintCard = () => {
+    if (activeCadreForModal) {
+      exportSmartIdCardPdf(activeCadreForModal);
+      return;
+    }
     window.print();
   };
 

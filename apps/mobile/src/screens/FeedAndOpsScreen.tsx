@@ -19,12 +19,14 @@ import {
   PostComment,
   ReactionType,
   RolePermissions,
+  SafetyCheckInCampaign,
   SocialPost,
   VoterRecord,
 } from '../types';
 import { getApiBase, mobileApi } from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 import { PaginationControls } from '../components/PaginationControls';
+import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { getLiveLocationSafe } from '../utils/deviceHardware';
 
 export type HomeSubTab = 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
@@ -91,10 +93,12 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [commentDraft, setCommentDraft] = useState('');
   const [postingComment, setPostingComment] = useState(false);
 
-  // Live Field Reports, Voters & E-10 Tallies
+  // Live Field Reports, Voters, E-10 Tallies & Emergency Safety Check-Ins
   const [fieldReports, setFieldReports] = useState<FieldTaskReport[]>([]);
   const [voters, setVoters] = useState<VoterRecord[]>([]);
   const [e10Tallies, setE10Tallies] = useState<E10TallySubmission[]>([]);
+  const [safetyCheckIns, setSafetyCheckIns] = useState<SafetyCheckInCampaign[]>([]);
+  const [respondingCheckInId, setRespondingCheckInId] = useState<string | null>(null);
   const [postsPage, setPostsPage] = useState(1);
   const [reportsPage, setReportsPage] = useState(1);
   const [votersPage, setVotersPage] = useState(1);
@@ -114,14 +118,48 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
       mobileApi.getFieldTasks(),
       mobileApi.getVoters(),
       mobileApi.getE10Tallies(),
-    ]).then(([livePosts, liveTasks, liveVoters, liveE10]) => {
+      mobileApi.getSafetyCheckIns(currentUser.id),
+    ]).then(([livePosts, liveTasks, liveVoters, liveE10, liveCheckIns]) => {
       if (Array.isArray(livePosts)) setPosts(livePosts);
       if (Array.isArray(liveTasks)) setFieldReports(liveTasks);
       if (Array.isArray(liveVoters)) setVoters(liveVoters);
       if (Array.isArray(liveE10)) setE10Tallies(liveE10);
+      if (Array.isArray(liveCheckIns)) setSafetyCheckIns(liveCheckIns);
       setLoadingFeed(false);
     });
-  }, []);
+  }, [currentUser.id]);
+
+  const handleRespondSafety = async (campaignId: string, status: 'SAFE' | 'NEED_HELP') => {
+    setRespondingCheckInId(campaignId);
+    try {
+      const gps = await getLiveLocationSafe();
+      const res = await mobileApi.respondSafetyCheckIn(campaignId, {
+        cadre_id: currentUser.id,
+        cadre_name: currentUser.full_name,
+        cadre_phone: currentUser.phone,
+        unit_name_bn:
+          currentUser.unit_name_bn ||
+          `${currentUser.upazila_name_bn || ''} ${currentUser.district_name_bn || ''}`.trim() ||
+          'মাঠ ইউনিট',
+        status,
+        latitude: gps?.latitude,
+        longitude: gps?.longitude,
+      });
+      if (res.item) {
+        setSafetyCheckIns((prev) => prev.map((c) => (c.id === campaignId ? res.item! : c)));
+        Alert.alert(
+          status === 'SAFE' ? '✅ নিরাপদ স্ট্যাটাস পাঠানো হয়েছে' : '🆘 জরুরি সাহায্য বার্তা পাঠানো হয়েছে!',
+          status === 'SAFE'
+            ? 'আপনি নিরাপদে আছেন — কেন্দ্রীয় ও এলাকার নেতৃত্বের লাইভ তালিকায় আপডেট হয়ে গেছে।'
+            : 'আপনার লাইভ GPS লোকেশনসহ জরুরি SOS লাল অ্যালার্ট তাৎক্ষণিকভাবে কেন্দ্রীয় কমান্ড ও নেতাদের কাছে পৌঁছে গেছে!'
+        );
+      } else {
+        Alert.alert('ব্যর্থ', res.error || 'স্ট্যাটাস পাঠানো যায়নি।');
+      }
+    } finally {
+      setRespondingCheckInId(null);
+    }
+  };
 
   const selectedPost = selectedPostId ? posts.find((p) => p.id === selectedPostId) || null : null;
 
@@ -223,6 +261,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [programType, setProgramType] = useState('উঠান বৈঠক');
   const [attendees, setAttendees] = useState('65');
   const [reportNote, setReportNote] = useState('');
+  const [reportVoice, setReportVoice] = useState<{ dataUrl: string; durationSec: number } | null>(null);
 
   // Voter Slip state
   const [voterQuery, setVoterQuery] = useState('');
@@ -287,8 +326,8 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   };
 
   const handleSubmitFieldReport = async () => {
-    if (!reportNote.trim()) {
-      Alert.alert('তথ্য দিন', 'কর্মসূচির বিবরণ লিখুন।');
+    if (!reportNote.trim() && !reportVoice) {
+      Alert.alert('তথ্য দিন', 'কর্মসূচির বিবরণ লিখুন অথবা মুখে বলে ভয়েস নোট রেকর্ড করুন।');
       return;
     }
     setSubmittingReport(true);
@@ -300,7 +339,11 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
       unit_id: currentUser.unit_id || 'unit-field',
       unit_name_bn: currentUser.unit_name_bn || `${currentUser.upazila_name_bn || ''} • ${currentUser.district_name_bn || ''}`,
       attendees_count: Number(attendees) || 0,
-      notes: `[${programType}] ${reportNote.trim()}`,
+      notes: reportNote.trim()
+        ? `[${programType}] ${reportNote.trim()}`
+        : `[${programType}] 🎙️ ভয়েস মাঠ রিপোর্ট (${reportVoice?.durationSec || 1} সেকেন্ড)`,
+      voice_note_data_url: reportVoice?.dataUrl,
+      voice_note_duration_sec: reportVoice?.durationSec,
       latitude: gps?.latitude || 23.8103,
       longitude: gps?.longitude || 90.4125,
     });
@@ -308,6 +351,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     if (res.item) {
       setFieldReports((prev) => [res.item!, ...prev]);
       setReportNote('');
+      setReportVoice(null);
       Alert.alert(
         '✅ GPS ফিল্ড রিপোর্ট সংরক্ষিত (+২৫ পয়েন্ট)',
         `কর্মসূচি: ${programType}\nউপস্থিতি: ${attendees || '0'} জন\nGPS: ${res.item.latitude.toFixed(4)}, ${res.item.longitude.toFixed(4)}\nআপনার নেতা ও কেন্দ্রীয় ড্যাশবোর্ডে সরাসরি সিঙ্ক হয়েছে।`
@@ -469,6 +513,99 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         {/* 0. ULTRA-SIMPLE 1-TAP VISUAL HOME MENU FOR EVERY AWAMI LEAGUE CADRE */}
         {subTab === 'menu' && (
           <>
+            {/* LIVE EMERGENCY "WHO IS SAFE?" CHECK-IN BANNER */}
+            {safetyCheckIns
+              .filter((c) => c.status === 'ACTIVE')
+              .map((camp) => {
+                const myResp = (camp.responses || []).find((r) => r.cadre_id === currentUser.id);
+                const busy = respondingCheckInId === camp.id;
+                return (
+                  <View
+                    key={camp.id}
+                    style={{
+                      backgroundColor: myResp?.status === 'SAFE' ? '#052e16' : '#450a0a',
+                      borderRadius: 18,
+                      padding: 14,
+                      borderWidth: 2,
+                      borderColor: myResp?.status === 'SAFE' ? '#10b981' : '#f43f5e',
+                    }}
+                  >
+                    <Text style={{ color: myResp?.status === 'SAFE' ? '#34d399' : '#fda4af', fontSize: 11, fontWeight: '900' }}>
+                      🛡️ জরুরি সেফটি চেক-ইন • {[camp.scope_union_bn, camp.scope_upazila_bn, camp.scope_district_bn, camp.scope_division_bn].filter(Boolean).join(', ') || 'সারাদেশ'}
+                    </Text>
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 3 }}>
+                      {camp.title_bn}
+                    </Text>
+                    <Text style={{ color: '#e2e8f0', fontSize: 11.5, marginTop: 3, lineHeight: 16 }}>
+                      {camp.message_bn}
+                    </Text>
+                    {myResp ? (
+                      <View
+                        style={{
+                          marginTop: 10,
+                          backgroundColor: myResp.status === 'SAFE' ? '#064e3b' : '#7f1d1d',
+                          borderRadius: 12,
+                          padding: 10,
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>
+                          {myResp.status === 'SAFE'
+                            ? '✅ আপনি নিরাপদ হিসেবে চিহ্নিত হয়েছেন'
+                            : '🆘 আপনার জরুরি সাহায্য বার্তা পাঠানো হয়েছে'}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() =>
+                            handleRespondSafety(camp.id, myResp.status === 'SAFE' ? 'NEED_HELP' : 'SAFE')
+                          }
+                          disabled={busy}
+                          style={{ backgroundColor: '#ffffff22', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>বদলান</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
+                        <TouchableOpacity
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#059669',
+                            paddingVertical: 11,
+                            borderRadius: 12,
+                            alignItems: 'center',
+                            opacity: busy ? 0.6 : 1,
+                          }}
+                          disabled={busy}
+                          onPress={() => handleRespondSafety(camp.id, 'SAFE')}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '900' }}>
+                            ✅ আমি নিরাপদ আছি
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#dc2626',
+                            paddingVertical: 11,
+                            borderRadius: 12,
+                            alignItems: 'center',
+                            opacity: busy ? 0.6 : 1,
+                          }}
+                          disabled={busy}
+                          onPress={() => handleRespondSafety(camp.id, 'NEED_HELP')}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '900' }}>
+                            🆘 জরুরি সাহায্য লাগবে
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+
             {/* Welcome & Easy Guide Card */}
             <View
               style={{
@@ -930,7 +1067,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               value={attendees}
               onChangeText={setAttendees}
             />
-            <Text style={styles.label}>কর্মসূচির বিবরণ</Text>
+            <Text style={styles.label}>কর্মসূচির বিবরণ (অথবা নিচে ভয়েস রেকর্ড করুন)</Text>
             <TextInput
               style={[styles.input, { minHeight: 70 }]}
               multiline
@@ -939,6 +1076,13 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               placeholder="উপস্থিত নেতাকর্মী ও সাধারণ মানুষের সাড়া লিখুন..."
               placeholderTextColor="#64748b"
             />
+            <View style={{ marginTop: 8 }}>
+              <VoiceNoteRecorder
+                value={reportVoice}
+                onChange={setReportVoice}
+                labelBn="🎙️ মুখে বলে মাঠ রিপোর্ট রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
+              />
+            </View>
             <TouchableOpacity
               style={[styles.primaryBtn, submittingReport && { opacity: 0.6 }]}
               onPress={handleSubmitFieldReport}

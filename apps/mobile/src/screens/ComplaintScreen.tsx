@@ -13,6 +13,7 @@ import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
 import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface ComplaintScreenProps {
@@ -41,7 +42,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const [description, setDescription] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [attachedPhotos, setAttachedPhotos] = useState<{ name: string; url: string }[]>([]);
-  const [audioAttached, setAudioAttached] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<{ dataUrl: string; durationSec: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleAttachPhoto = async (useCamera = false) => {
@@ -58,8 +59,8 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   };
 
   const handleSubmit = async () => {
-    if (!unionName.trim() || !accusedName.trim() || !description.trim()) {
-      Alert.alert('তথ্য অসম্পূর্ণ', 'ইউনিয়ন, অভিযুক্তের নাম (কে করেছে) এবং ঘটনার বিবরণ আবশ্যক।');
+    if (!unionName.trim() || !accusedName.trim() || (!description.trim() && !voiceNote)) {
+      Alert.alert('তথ্য অসম্পূর্ণ', 'ইউনিয়ন, অভিযুক্তের নাম (কে করেছে) এবং ঘটনার বিবরণ অথবা ভয়েস নোট আবশ্যক।');
       return;
     }
 
@@ -85,11 +86,15 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
             ? 'মিথ্যা মামলা, হামলা ও অত্যাচার'
             : 'দলের বিপক্ষে কাজ ও অন্তর্ঘাত',
         incident_location: `${villageName ? villageName + ', ' : ''}${unionName}, ${upazila}`,
-        description: description.trim(),
+        description:
+          description.trim() ||
+          `🎙️ ভয়েস অভিযোগ সংযুক্ত (${voiceNote?.durationSec || 1} সেকেন্ড)`,
+        voice_note_data_url: voiceNote?.dataUrl,
+        voice_note_duration_sec: voiceNote?.durationSec,
         evidence_urls: attachedPhotos.map((p) => p.url),
         evidence_types: [
           ...(attachedPhotos.length > 0 ? ['image'] : []),
-          ...(audioAttached ? ['audio'] : []),
+          ...(voiceNote ? ['audio'] : []),
         ],
         evidence_files: attachedPhotos.map((p) => ({
           name: p.name,
@@ -108,7 +113,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       setAccusedRole('');
       setDescription('');
       setAttachedPhotos([]);
-      setAudioAttached(false);
+      setVoiceNote(null);
       if (!result.synced && onOfflineQueued) onOfflineQueued();
 
       Alert.alert(
@@ -253,25 +258,21 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
           placeholderTextColor="#64748b"
         />
 
-        {/* Photo & Audio Proof Attachment */}
-        <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ ও অডিও যুক্ত করুন</Text>
+        {/* Photo & Real Voice Proof Attachment */}
+        <Text style={styles.sectionHeader}>🎙️ সরাসরি ভয়েস অভিযোগ (লিখতে কষ্ট হলে মুখে বলুন)</Text>
+        <VoiceNoteRecorder
+          value={voiceNote}
+          onChange={setVoiceNote}
+          labelBn="🎙️ মুখে বলে ঘটনার বিবরণ রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
+        />
+
+        <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ যুক্ত করুন</Text>
         <View style={styles.twoCol}>
           <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(true)}>
-            <Text style={styles.proofBtnText}>📸 ক্যামেরা</Text>
+            <Text style={styles.proofBtnText}>📸 ক্যামেরা ছবি</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(false)}>
             <Text style={styles.proofBtnText}>🖼️ গ্যালারি ছবি</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.proofBtn, audioAttached && { borderColor: '#06b6d4', backgroundColor: '#06b6d422' }]}
-            onPress={() => {
-              setAudioAttached(true);
-              Alert.alert('অডিও যুক্ত', 'গোপন অডিও প্রমাণ সংযুক্ত হয়েছে।');
-            }}
-          >
-            <Text style={styles.proofBtnText}>
-              {audioAttached ? '✓ অডিও' : '🎙️ অডিও'}
-            </Text>
           </TouchableOpacity>
         </View>
 

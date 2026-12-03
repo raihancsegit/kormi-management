@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   CadreUser,
   DetentionRecord,
+  DetentionDocument,
   DetentionStatus,
   BailStatus,
   PartyWing
@@ -118,19 +119,67 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
   const [epRemandDays, setEpRemandDays] = useState('');
   const [epNotes, setEpNotes] = useState('');
 
+  // Upcoming 14-Day Court Hearing Calendar & Reminders + Encrypted Document Vault
+  const [upcomingHearings, setUpcomingHearings] = useState<(DetentionRecord & { days_left: number })[]>([]);
+  const [reminderMsg, setReminderMsg] = useState<string | null>(null);
+  const [vaultDocType, setVaultDocType] = useState<DetentionDocument['doc_type']>('FIR');
+  const [vaultDocTitle, setVaultDocTitle] = useState('');
+  const [uploadingVaultFor, setUploadingVaultFor] = useState<string | null>(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
-    const res = await api.getDetentions({
-      requesterId: currentUser.id,
-      status: statusFilter,
-      repeatOnly,
-      upcomingHearing: upcomingOnly,
-      query: searchQ
-    });
+    const [res, hearList] = await Promise.all([
+      api.getDetentions({
+        requesterId: currentUser.id,
+        status: statusFilter,
+        repeatOnly,
+        upcomingHearing: upcomingOnly,
+        query: searchQ
+      }),
+      api.getUpcomingHearings(currentUser.id, 14)
+    ]);
     setRecords(res.items);
     setSummary(res.summary);
+    setUpcomingHearings(hearList);
     setLoading(false);
   }, [currentUser.id, statusFilter, repeatOnly, upcomingOnly, searchQ]);
+
+  const handleTriggerReminders = async () => {
+    const res = await api.triggerCourtReminders();
+    setReminderMsg(res.message || 'রিমাইন্ডার যাচাই সম্পন্ন!');
+    setTimeout(() => setReminderMsg(null), 5000);
+  };
+
+  const handleVaultFileUpload = async (recordId: string, file: File) => {
+    if (file.size > 3.2 * 1024 * 1024) {
+      alert('ফাইল সাইজ সর্বোচ্চ ৩ MB হতে হবে।');
+      return;
+    }
+    setUploadingVaultFor(recordId);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      if (dataUrl) {
+        await api.uploadDetentionDocument(recordId, {
+          title_bn: vaultDocTitle.trim() || file.name,
+          doc_type: vaultDocType,
+          file_data_url: dataUrl,
+          mime_type: file.type || 'image/jpeg',
+          uploaded_by_id: currentUser.id,
+          uploaded_by_name: currentUser.full_name
+        });
+        setVaultDocTitle('');
+        await loadData();
+      }
+      setUploadingVaultFor(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDeleteVaultDoc = async (recordId: string, docId: string) => {
+    await api.deleteDetentionDocument(recordId, docId);
+    await loadData();
+  };
 
   useEffect(() => {
     loadData();
@@ -320,6 +369,91 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
           <p className="text-[11px] text-emerald-400 font-bold">⚖️ মোট আইনি সহায়তা</p>
           <p className="text-xl font-black text-emerald-300 mt-1">৳{summary.total_legal_fund_bdt.toLocaleString()}</p>
         </div>
+      </div>
+
+      {/* Upcoming 14-Day Court Hearing Calendar + 1-Click Auto-Reminder Trigger */}
+      <div className="glass-card rounded-2xl p-4 border border-cyan-500/30 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4" /> 📅 আগামী ১৪ দিনের কোর্ট হাজিরা ক্যালেন্ডার ({upcomingHearings.length}টি নির্ধারিত)
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              হাজিরার ৩ দিন ও ১ দিন আগে অটোমেটিক নেতা ও লিগ্যাল সেলের বেল আইকনে রিমাইন্ডার অ্যালার্ট চলে যায়।
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleTriggerReminders}
+              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black"
+            >
+              🔔 এখনই রিমাইন্ডার পাঠান
+            </button>
+            {upcomingHearings.length > 0 && (
+              <button
+                onClick={() =>
+                  exportBengaliPdfReport({
+                    titleBn: 'আগামী ১৪ দিনের কোর্ট হাজিরা ক্যালেন্ডার',
+                    subtitleBn: `মোট নির্ধারিত হাজিরা: ${upcomingHearings.length}টি`,
+                    headers: ['হাজিরার তারিখ', 'বাকি সময়', 'কর্মীর নাম', 'কারাগার / মামলা নং', 'আইনজীবী ও ফোন'],
+                    rows: upcomingHearings.map((h) => [
+                      h.next_hearing_date || '—',
+                      h.days_left === 0 ? '🔴 আজ!' : h.days_left === 1 ? '🟠 আগামীকাল' : `${h.days_left} দিন বাকি`,
+                      `${h.full_name} (${h.unit_name_bn})`,
+                      `${h.current_jail_bn || '—'} | ${h.episodes[h.episodes.length - 1]?.case_fir_no || '—'}`,
+                      h.assigned_lawyer_bn ? `${h.assigned_lawyer_bn} (${h.lawyer_phone || ''})` : '—'
+                    ])
+                  })
+                }
+                className="px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-bold"
+              >
+                🖨️ হাজিরা PDF
+              </button>
+            )}
+          </div>
+        </div>
+        {reminderMsg && (
+          <div className="p-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+            ✅ {reminderMsg}
+          </div>
+        )}
+        {upcomingHearings.length === 0 ? (
+          <p className="text-xs text-slate-400">আগামী ১৪ দিনে কোনো কোর্ট হাজিরার তারিখ পাওয়া যায়নি।</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {upcomingHearings.slice(0, 6).map((h) => (
+              <div
+                key={h.id}
+                className={`p-3 rounded-xl border text-xs space-y-1 ${
+                  h.days_left <= 1
+                    ? 'bg-rose-950/40 border-rose-500/50'
+                    : h.days_left <= 3
+                    ? 'bg-amber-950/30 border-amber-500/40'
+                    : 'bg-slate-900/80 border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <strong className="text-white truncate">{h.full_name}</strong>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                      h.days_left === 0
+                        ? 'bg-rose-600 text-white'
+                        : h.days_left === 1
+                        ? 'bg-orange-600 text-white'
+                        : 'bg-cyan-600/25 text-cyan-300'
+                    }`}
+                  >
+                    {h.days_left === 0 ? '🔴 আজ!' : h.days_left === 1 ? '🟠 আগামীকাল' : `${h.days_left} দিন বাকি`}
+                  </span>
+                </div>
+                <p className="text-cyan-300 font-bold">📅 {h.next_hearing_date} • 🏛️ {h.current_jail_bn || h.unit_name_bn}</p>
+                {h.assigned_lawyer_bn && (
+                  <p className="text-[11px] text-emerald-300">⚖️ {h.assigned_lawyer_bn} {h.lawyer_phone ? `(${h.lawyer_phone})` : ''}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Filters Bar */}
@@ -553,6 +687,84 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                           </div>
                         ))}
                       </div>
+                    </div>
+
+                    {/* AES-256 Encrypted Document Vault (FIR, Bail Order, Chargesheet) */}
+                    <div className="pt-3 border-t border-slate-800 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
+                          <Lock className="w-3.5 h-3.5" /> 📁 এনক্রিপ্টেড ডকুমেন্ট ভল্ট (FIR, জামিননামা, চার্জশিট — {rec.documents?.length || 0}টি ফাইল)
+                        </h4>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={vaultDocType}
+                          onChange={(e) => setVaultDocType(e.target.value as DetentionDocument['doc_type'])}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+                        >
+                          <option value="FIR">📄 FIR / এজাহার কপি</option>
+                          <option value="BAIL_ORDER">✅ জামিন অর্ডার</option>
+                          <option value="CHARGESHEET">📋 চার্জশিট</option>
+                          <option value="MEDICAL">🏥 মেডিকেল রিপোর্ট</option>
+                          <option value="OTHER">📎 অন্যান্য</option>
+                        </select>
+                        <input
+                          value={vaultDocTitle}
+                          onChange={(e) => setVaultDocTitle(e.target.value)}
+                          placeholder="ফাইলের শিরোনাম (যেমন: সাভার থানা FIR-৪২)"
+                          className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
+                        />
+                        <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer">
+                          {uploadingVaultFor === rec.id ? '⏳ আপলোড হচ্ছে...' : '📤 ছবি / PDF আপলোড'}
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleVaultFileUpload(rec.id, f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+
+                      {rec.documents && rec.documents.length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {rec.documents.map((doc) => (
+                            <div
+                              key={doc.id}
+                              className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-bold text-white truncate">
+                                  [{doc.doc_type}] {doc.title_bn}
+                                </p>
+                                <p className="text-[10px] text-slate-400">
+                                  আপলোড: {doc.uploaded_by_name} • {doc.uploaded_at}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <a
+                                  href={doc.file_data_url}
+                                  download={doc.title_bn}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-2.5 py-1 rounded-lg bg-cyan-600/20 text-cyan-300 font-bold"
+                                >
+                                  দেখুন / ডাউনলোড
+                                </a>
+                                <button
+                                  onClick={() => handleDeleteVaultDoc(rec.id, doc.id)}
+                                  className="px-2 py-1 rounded-lg bg-rose-600/20 text-rose-300 font-bold"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

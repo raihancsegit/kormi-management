@@ -42,11 +42,14 @@ import {
   VoterRecord,
   DetentionRecord,
   DetentionEpisode,
+  DetentionDocument,
   DetentionStatus,
   SecurityAuditEntry,
   SocialMediaMonitorEntry,
   MediaMonitorConfig,
-  MediaWatchlistFeed
+  MediaWatchlistFeed,
+  SafetyCheckInCampaign,
+  SafetyCheckInResponse
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -178,6 +181,7 @@ export class KormiDatabaseStore {
     }
   ];
   public sosAlerts: EmergencySOSAlert[] = [];
+  public safetyCheckIns: SafetyCheckInCampaign[] = [];
   public securityAuditLogs: SecurityAuditEntry[] = [];
   public revokedBeforeByUser: Record<string, number> = {};
   public detentionRecords: DetentionRecord[] = [
@@ -1886,6 +1890,85 @@ export class KormiDatabaseStore {
     const before = this.mediaMonitorConfig.watchlist_feeds.length;
     this.mediaMonitorConfig.watchlist_feeds = this.mediaMonitorConfig.watchlist_feeds.filter((f) => f.id !== id);
     return this.mediaMonitorConfig.watchlist_feeds.length < before;
+  }
+
+  // =========================================================================
+  // ENCRYPTED DETENTION DOCUMENT VAULT (FIR, BAIL ORDER, CHARGESHEET)
+  // =========================================================================
+  public addDetentionDocument(
+    recordId: string,
+    doc: Omit<DetentionDocument, 'id' | 'uploaded_at'>
+  ): DetentionDocument | null {
+    const rec = this.detentionRecords.find((r) => r.id === recordId);
+    if (!rec) return null;
+    const created: DetentionDocument = {
+      ...doc,
+      id: `doc-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+      uploaded_at: new Date().toLocaleString('bn-BD', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+    rec.documents = [created, ...(rec.documents || [])];
+    rec.updated_at = new Date().toISOString().split('T')[0];
+    return created;
+  }
+
+  public removeDetentionDocument(recordId: string, docId: string): boolean {
+    const rec = this.detentionRecords.find((r) => r.id === recordId);
+    if (!rec || !rec.documents) return false;
+    const before = rec.documents.length;
+    rec.documents = rec.documents.filter((d) => d.id !== docId);
+    return rec.documents.length < before;
+  }
+
+  // =========================================================================
+  // EMERGENCY SAFETY CHECK-IN ("কে নিরাপদ আছে?" ROLL-CALL)
+  // =========================================================================
+  public getSafetyCheckIns(): SafetyCheckInCampaign[] {
+    return this.safetyCheckIns;
+  }
+
+  public createSafetyCheckIn(
+    data: Omit<SafetyCheckInCampaign, 'id' | 'created_at' | 'status' | 'responses'>
+  ): SafetyCheckInCampaign {
+    const item: SafetyCheckInCampaign = {
+      ...data,
+      id: `chk-${Date.now()}`,
+      created_at: new Date().toLocaleString('bn-BD', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      status: 'ACTIVE',
+      responses: []
+    };
+    this.safetyCheckIns.unshift(item);
+    return item;
+  }
+
+  public respondSafetyCheckIn(
+    campaignId: string,
+    response: Omit<SafetyCheckInResponse, 'responded_at'>
+  ): SafetyCheckInCampaign | null {
+    const camp = this.safetyCheckIns.find((c) => c.id === campaignId);
+    if (!camp) return null;
+    const nowStr = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    const entry: SafetyCheckInResponse = { ...response, responded_at: nowStr };
+    camp.responses = [entry, ...camp.responses.filter((r) => r.cadre_id !== response.cadre_id)];
+    return camp;
+  }
+
+  public closeSafetyCheckIn(campaignId: string): SafetyCheckInCampaign | null {
+    const camp = this.safetyCheckIns.find((c) => c.id === campaignId);
+    if (!camp) return null;
+    camp.status = 'CLOSED';
+    return camp;
   }
 }
 

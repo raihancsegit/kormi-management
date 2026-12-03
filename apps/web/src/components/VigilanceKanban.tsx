@@ -1075,6 +1075,22 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                 </div>
               )}
 
+              {/* Direct Mobile Voice Complaint Audio Note */}
+              {activeInspectorDossier.voice_note_data_url && (
+                <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-1.5">
+                  <div className="text-xs font-black text-emerald-300 flex items-center gap-2">
+                    <Volume2 className="w-4 h-4" />
+                    <span>
+                      🎙️ কর্মীর সরাসরি ভয়েস অভিযোগ{' '}
+                      {activeInspectorDossier.voice_note_duration_sec
+                        ? `(${activeInspectorDossier.voice_note_duration_sec} সেকেন্ড)`
+                        : ''}
+                    </span>
+                  </div>
+                  <audio controls src={activeInspectorDossier.voice_note_data_url} className="w-full h-9" />
+                </div>
+              )}
+
               {/* Real Uploaded Audio Clips */}
               {activeInspectorDossier.evidence_files
                 ?.filter((f) => f.type === 'audio')

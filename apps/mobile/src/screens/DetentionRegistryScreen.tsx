@@ -11,10 +11,11 @@ import {
   Linking,
   Share,
 } from 'react-native';
-import { CadreUser, DetentionRecord, DetentionStatus } from '../types';
+import { CadreUser, DetentionDocument, DetentionRecord, DetentionStatus } from '../types';
 import { mobileApi, ROLE_RANK } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { PaginationControls } from '../components/PaginationControls';
+import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../utils/deviceHardware';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface DetentionRegistryScreenProps {
@@ -85,6 +86,41 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
   const [epJail, setEpJail] = useState('');
   const [epStatus, setEpStatus] = useState<DetentionStatus>('RE_ARRESTED_AT_GATE');
   const [epNotes, setEpNotes] = useState('');
+  const [uploadingDocFor, setUploadingDocFor] = useState<string | null>(null);
+  const [selectedDocType, setSelectedDocType] = useState<DetentionDocument['doc_type']>('FIR');
+
+  const handleUploadVaultDoc = async (rec: DetentionRecord, useCamera: boolean) => {
+    setUploadingDocFor(rec.id);
+    try {
+      const outcome = useCamera
+        ? await takePhotoWithCameraDetailed()
+        : await pickPhotoFromGalleryDetailed();
+      if (outcome.status !== 'ok') return;
+      const docLabels: Record<DetentionDocument['doc_type'], string> = {
+        FIR: 'FIR / এজাহার কপি',
+        BAIL_ORDER: 'জামিন আদেশনামা',
+        CHARGESHEET: 'চার্জশিট কপি',
+        MEDICAL: 'মেডিকেল রিপোর্ট',
+        OTHER: 'অন্যান্য আইনি নথি',
+      };
+      const res = await mobileApi.uploadDetentionDocument(rec.id, {
+        doc_type: selectedDocType,
+        title_bn: `${docLabels[selectedDocType]} (${new Date().toLocaleDateString('bn-BD')})`,
+        mime_type: 'image/jpeg',
+        file_data_url: outcome.photo.uri,
+        uploaded_by_id: currentUser.id,
+        uploaded_by_name: currentUser.full_name,
+      });
+      if (res.doc) {
+        Alert.alert('🔐 এনক্রিপ্টেড ভল্টে সংরক্ষিত', `${docLabels[selectedDocType]} সফলভাবে আপলোড হয়েছে।`);
+        loadData();
+      } else {
+        Alert.alert('আপলোড ব্যর্থ', res.error || 'নথি আপলোড করা যায়নি।');
+      }
+    } finally {
+      setUploadingDocFor(null);
+    }
+  };
 
   const loadData = useCallback(async () => {
     const res = await mobileApi.getDetentions({
@@ -386,6 +422,77 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                         )}
                       </View>
                     ))}
+
+                    {/* AES-256 Encrypted Legal Document Vault */}
+                    <View style={[styles.episodeBox, { borderColor: '#0284c766' }]}>
+                      <Text style={styles.episodeTitle}>
+                        🔐 এনক্রিপ্টেড ডকুমেন্ট ভল্ট ({(rec.documents || []).length}টি নথি)
+                      </Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5, marginVertical: 6 }}>
+                        {(
+                          [
+                            { id: 'FIR', label: 'FIR / এজাহার' },
+                            { id: 'BAIL_ORDER', label: 'জামিননামা' },
+                            { id: 'CHARGESHEET', label: 'চার্জশিট' },
+                            { id: 'MEDICAL', label: 'মেডিকেল' },
+                          ] as const
+                        ).map((dt) => (
+                          <TouchableOpacity
+                            key={dt.id}
+                            onPress={() => setSelectedDocType(dt.id)}
+                            style={[
+                              styles.chip,
+                              { paddingHorizontal: 8, paddingVertical: 4 },
+                              selectedDocType === dt.id && styles.chipActive,
+                            ]}
+                          >
+                            <Text style={[styles.chipText, { fontSize: 10 }, selectedDocType === dt.id && styles.chipTextActive]}>
+                              {dt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TouchableOpacity
+                          style={[styles.smallBtn, { flex: 1, backgroundColor: '#0284c7', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
+                          disabled={uploadingDocFor === rec.id}
+                          onPress={() => handleUploadVaultDoc(rec, true)}
+                        >
+                          <Text style={styles.smallBtnText}>
+                            {uploadingDocFor === rec.id ? '⏳ আপলোড...' : '📸 ক্যামেরা ছবি'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.smallBtn, { flex: 1, backgroundColor: '#0f766e', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
+                          disabled={uploadingDocFor === rec.id}
+                          onPress={() => handleUploadVaultDoc(rec, false)}
+                        >
+                          <Text style={styles.smallBtnText}>🖼️ গ্যালারি নথি</Text>
+                        </TouchableOpacity>
+                      </View>
+                      {(rec.documents || []).length > 0 && (
+                        <View style={{ marginTop: 8, gap: 4 }}>
+                          {(rec.documents || []).map((doc) => (
+                            <View
+                              key={doc.id}
+                              style={{
+                                flexDirection: 'row',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                paddingVertical: 4,
+                                borderTopWidth: 1,
+                                borderTopColor: isLight ? '#e2e8f0' : '#1e293b',
+                              }}
+                            >
+                              <Text style={[styles.subText, { flex: 1, fontWeight: '700' }]} numberOfLines={1}>
+                                📄 {doc.title_bn}
+                              </Text>
+                              <Text style={{ color: '#10b981', fontSize: 9.5, fontWeight: '900' }}>AES-256 ✓</Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
                   </View>
                 )}
               </View>

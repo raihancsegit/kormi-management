@@ -184,6 +184,8 @@ export interface AdverseDossier {
   evidence_urls: string[];
   evidence_types?: ('audio' | 'image' | 'video' | 'document')[];
   evidence_files?: EvidenceFile[];
+  voice_note_data_url?: string;
+  voice_note_duration_sec?: number;
   witness_info?: string;
   severity: AdverseSeverity;
   is_anonymous: boolean;
@@ -212,6 +214,8 @@ export interface FieldTaskReport {
   attendees_count: number;
   notes: string;
   photo_url: string;
+  voice_note_data_url?: string;
+  voice_note_duration_sec?: number;
   latitude: number;
   longitude: number;
   timestamp: string;
@@ -730,6 +734,16 @@ export interface DetentionEpisode {
   notes_bn?: string;
 }
 
+export interface DetentionDocument {
+  id: string;
+  title_bn: string;
+  doc_type: 'FIR' | 'BAIL_ORDER' | 'CHARGESHEET' | 'MEDICAL' | 'OTHER';
+  file_data_url: string;
+  mime_type: string;
+  uploaded_by_name: string;
+  uploaded_at: string;
+}
+
 export interface DetentionRecord {
   id: string;
   cadre_id?: string;
@@ -756,6 +770,7 @@ export interface DetentionRecord {
   reported_by_id: string;
   reported_by_name: string;
   episodes: DetentionEpisode[];
+  documents?: DetentionDocument[];
   created_at: string;
   updated_at: string;
 }
@@ -821,4 +836,33 @@ export interface MediaMonitorConfig {
   keywords: string[];
   watchlist_feeds: MediaWatchlistFeed[];
   last_auto_scan_at?: string;
+}
+
+// 33. Emergency Safety Check-In ("কে নিরাপদ আছে?" Roll-Call System)
+export interface SafetyCheckInResponse {
+  cadre_id: string;
+  cadre_name: string;
+  designation_bn: string;
+  unit_name_bn: string;
+  phone?: string;
+  status: 'SAFE' | 'NEED_HELP';
+  note_bn?: string;
+  latitude?: number;
+  longitude?: number;
+  responded_at: string;
+}
+
+export interface SafetyCheckInCampaign {
+  id: string;
+  title_bn: string;
+  message_bn: string;
+  scope_division_bn?: string;
+  scope_district_bn?: string;
+  scope_upazila_bn?: string;
+  scope_union_bn?: string;
+  created_by_id: string;
+  created_by_name: string;
+  created_at: string;
+  status: 'ACTIVE' | 'CLOSED';
+  responses: SafetyCheckInResponse[];
 }
