@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CadreUser, SecurityAuditEntry } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import {
   ShieldCheck,
   Smartphone,
@@ -28,6 +29,13 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
   const [wipeReason, setWipeReason] = useState('কর্মী গ্রেপ্তার / ফোন জব্দ হওয়ার আশঙ্কা — জরুরি রিমোট লক');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const pagedLogs = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return auditLogs.slice(start, start + pageSize);
+  }, [auditLogs, page, pageSize]);
 
   const loadLogs = useCallback(async () => {
     const logs = await api.getSecurityAuditLogs(currentUser.id);
@@ -160,36 +168,49 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
             এখনও কোনো ক্রিটিক্যাল সিকিউরিটি ইভেন্ট রেকর্ড হয়নি। রিমোট ওয়াইপ, ডিকয় পিন বা কারাবন্দি রেকর্ড আপডেট করলে এখানে লাইভ দেখা যাবে।
           </p>
         ) : (
-          <div className="space-y-2 max-h-[420px] overflow-y-auto">
-            {auditLogs.map((log) => (
-              <div
-                key={log.id}
-                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
-                  log.severity === 'CRITICAL'
-                    ? 'bg-rose-950/30 border-rose-500/40'
-                    : log.severity === 'WARNING'
-                    ? 'bg-amber-950/30 border-amber-500/30'
-                    : 'bg-slate-900/70 border-slate-800'
-                }`}
-              >
-                <div>
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-black mr-2 ${
-                      log.severity === 'CRITICAL'
-                        ? 'bg-rose-600 text-white'
-                        : log.severity === 'WARNING'
-                        ? 'bg-amber-600 text-white'
-                        : 'bg-slate-700 text-slate-200'
-                    }`}
-                  >
-                    {log.action}
-                  </span>
-                  <strong className="text-white">{log.actor_name}</strong>
-                  <span className="text-slate-300 ml-2">{log.target_label_bn}</span>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              {pagedLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    log.severity === 'CRITICAL'
+                      ? 'bg-rose-950/30 border-rose-500/40'
+                      : log.severity === 'WARNING'
+                      ? 'bg-amber-950/30 border-amber-500/30'
+                      : 'bg-slate-900/70 border-slate-800'
+                  }`}
+                >
+                  <div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-black mr-2 ${
+                        log.severity === 'CRITICAL'
+                          ? 'bg-rose-600 text-white'
+                          : log.severity === 'WARNING'
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-slate-700 text-slate-200'
+                      }`}
+                    >
+                      {log.action}
+                    </span>
+                    <strong className="text-white">{log.actor_name}</strong>
+                    <span className="text-slate-300 ml-2">{log.target_label_bn}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">{log.created_at}</span>
                 </div>
-                <span className="text-[11px] text-slate-400">{log.created_at}</span>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div className="rounded-xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={page}
+                totalItems={auditLogs.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                pageSizeOptions={[10, 20, 50]}
+                itemLabelBn="টি অডিট লগ"
+              />
+            </div>
           </div>
         )}
       </div>

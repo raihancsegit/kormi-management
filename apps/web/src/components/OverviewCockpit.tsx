@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   Activity,
@@ -15,6 +15,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { DashboardKPIs, GeoUnit, AdverseDossier, FieldTaskReport } from '@kormi/shared-types';
+import { PaginationBar } from './PaginationBar';
 
 interface OverviewCockpitProps {
   kpis: DashboardKPIs;
@@ -33,6 +34,11 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
   onNavigateToDossier,
   onNavigateToCadres,
 }) => {
+  const [dossierPage, setDossierPage] = useState(1);
+  const [taskPage, setTaskPage] = useState(1);
+  const DOSSIER_PAGE_SIZE = 4;
+  const TASK_PAGE_SIZE = 4;
+
   const openCriticalDossiers = recentDossiers.filter(
     (d) =>
       (d.severity === 'CRITICAL_EMERGENCY' || d.severity === 'HIGH') &&
@@ -248,7 +254,9 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
           </div>
 
           <div className="space-y-3">
-            {recentDossiers.map((dos) => {
+            {recentDossiers
+              .slice((dossierPage - 1) * DOSSIER_PAGE_SIZE, dossierPage * DOSSIER_PAGE_SIZE)
+              .map((dos) => {
               const isCrit = dos.severity === 'CRITICAL_EMERGENCY';
               return (
                 <div
@@ -291,6 +299,17 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
               );
             })}
           </div>
+          {recentDossiers.length > DOSSIER_PAGE_SIZE && (
+            <div className="rounded-xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={dossierPage}
+                totalItems={recentDossiers.length}
+                pageSize={DOSSIER_PAGE_SIZE}
+                onPageChange={setDossierPage}
+                itemLabelBn="টি ডসিয়ার"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -312,7 +331,9 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {fieldTasks.map((task) => (
+          {fieldTasks
+            .slice((taskPage - 1) * TASK_PAGE_SIZE, taskPage * TASK_PAGE_SIZE)
+            .map((task) => (
             <div
               key={task.id}
               className="flex items-center gap-4 p-3.5 rounded-xl bg-obsidian-950/80 border border-slate-800/80"
@@ -342,6 +363,17 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </div>
           ))}
         </div>
+        {fieldTasks.length > 0 && (
+          <div className="rounded-xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={taskPage}
+              totalItems={fieldTasks.length}
+              pageSize={TASK_PAGE_SIZE}
+              onPageChange={setTaskPage}
+              itemLabelBn="টি কর্মসূচি"
+            />
+          </div>
+        )}
       </div>
     </div>
   );

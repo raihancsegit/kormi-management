@@ -27,6 +27,7 @@ export const PublicServicesAdmin: React.FC<PublicServicesAdminProps> = ({ curren
   const [jobs, setJobs] = useState<YouthOpportunityItem[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [page, setPage] = useState(1);
+  const [jobsPage, setJobsPage] = useState(1);
 
   // Forms
   const [pollQ, setPollQ] = useState('');
@@ -474,7 +475,7 @@ export const PublicServicesAdmin: React.FC<PublicServicesAdminProps> = ({ curren
               তথ্য প্রকাশ করুন
             </button>
             <div className="space-y-2 pt-2">
-              {jobs.slice(0, 5).map((j) => (
+              {jobs.slice((jobsPage - 1) * 5, jobsPage * 5).map((j) => (
                 <div key={j.id} className="bg-obsidian-950 border border-slate-800 rounded-xl p-2.5">
                   <div className="text-xs font-bold text-white">{j.title_bn}</div>
                   <div className="text-[10px] text-emerald-400 mt-0.5">
@@ -483,6 +484,17 @@ export const PublicServicesAdmin: React.FC<PublicServicesAdminProps> = ({ curren
                 </div>
               ))}
             </div>
+            {jobs.length > 0 && (
+              <div className="rounded-xl overflow-hidden border border-slate-800">
+                <PaginationBar
+                  currentPage={jobsPage}
+                  totalItems={jobs.length}
+                  pageSize={5}
+                  onPageChange={setJobsPage}
+                  itemLabelBn="টি বিজ্ঞপ্তি"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

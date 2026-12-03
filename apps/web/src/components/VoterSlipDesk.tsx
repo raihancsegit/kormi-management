@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CadreUser, VoterRecord } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import { FileText, Search, Plus, RefreshCw, Phone } from 'lucide-react';
 
 interface VoterSlipDeskProps {
@@ -18,6 +19,17 @@ export const VoterSlipDesk: React.FC<VoterSlipDeskProps> = ({ currentUser }) => 
   const [booth, setBooth] = useState('');
   const [ward, setWard] = useState(currentUser.union_name_bn || '');
   const [phone, setPhone] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query]);
+
+  const pagedVoters = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return voters.slice(start, start + pageSize);
+  }, [voters, page, pageSize]);
 
   const loadVoters = useCallback(async () => {
     const list = await api.getVoters(query);
@@ -84,7 +96,7 @@ export const VoterSlipDesk: React.FC<VoterSlipDeskProps> = ({ currentUser }) => 
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {voters.map((v) => (
+        {pagedVoters.map((v) => (
           <div key={v.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-white">{v.name_bn}</h3>
@@ -101,6 +113,18 @@ export const VoterSlipDesk: React.FC<VoterSlipDeskProps> = ({ currentUser }) => 
             )}
           </div>
         ))}
+      </div>
+
+      <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+        <PaginationBar
+          currentPage={page}
+          totalItems={voters.length}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          pageSizeOptions={[10, 20, 50]}
+          itemLabelBn="জন ভোটার"
+        />
       </div>
 
       {showAdd && (

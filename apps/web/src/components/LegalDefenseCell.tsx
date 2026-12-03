@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { CadreUser, DetentionRecord, WelfareCaseItem } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import { Scale, Phone, RefreshCw, Calendar } from 'lucide-react';
 
 interface LegalDefenseCellProps {
@@ -12,6 +13,9 @@ interface LegalDefenseCellProps {
 export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser }) => {
   const [detentions, setDetentions] = useState<DetentionRecord[]>([]);
   const [welfare, setWelfare] = useState<WelfareCaseItem[]>([]);
+  const [detPage, setDetPage] = useState(1);
+  const [welPage, setWelPage] = useState(1);
+  const PAGE_SIZE = 5;
 
   const loadAll = useCallback(async () => {
     const [detRes, welList] = await Promise.all([
@@ -46,7 +50,7 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
           <h3 className="text-sm font-black text-rose-300">⚖️ চলমান কারাবন্দি ও কোর্ট হাজিরা ({detentions.length})</h3>
-          {detentions.map((d) => (
+          {detentions.slice((detPage - 1) * PAGE_SIZE, detPage * PAGE_SIZE).map((d) => (
             <div key={d.id} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
               <div className="flex items-center justify-between">
                 <strong className="text-white">{d.full_name}</strong>
@@ -67,11 +71,20 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
               )}
             </div>
           ))}
+          <div className="rounded-xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={detPage}
+              totalItems={detentions.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setDetPage}
+              itemLabelBn="টি মামলা"
+            />
+          </div>
         </div>
 
         <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
           <h3 className="text-sm font-black text-emerald-300">🤝 কারাবন্দি ও আহত পরিবার কল্যাণ সেল ({welfare.length})</h3>
-          {welfare.map((w) => (
+          {welfare.slice((welPage - 1) * PAGE_SIZE, welPage * PAGE_SIZE).map((w) => (
             <div key={w.id} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
               <div className="flex items-center justify-between">
                 <strong className="text-white">{w.cadre_name}</strong>
@@ -81,6 +94,15 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
               {w.notes_bn && <p className="text-slate-300">{w.notes_bn}</p>}
             </div>
           ))}
+          <div className="rounded-xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={welPage}
+              totalItems={welfare.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setWelPage}
+              itemLabelBn="টি পরিবার"
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   CadreUser,
   DetentionRecord,
@@ -10,6 +10,7 @@ import {
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { BdAddressSelect } from './BdAddressSelect';
+import { PaginationBar } from './PaginationBar';
 import {
   Scale,
   Plus,
@@ -67,6 +68,17 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
   const [searchQ, setSearchQ] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, repeatOnly, upcomingOnly, searchQ]);
+
+  const pagedRecords = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return records.slice(start, start + pageSize);
+  }, [records, page, pageSize]);
 
   // Create New Detainee Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -335,7 +347,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         </div>
       ) : (
         <div className="space-y-3">
-          {records.map((rec) => {
+          {pagedRecords.map((rec) => {
             const st = STATUS_META[rec.current_status] || STATUS_META.IN_JAIL;
             const isOpen = expandedId === rec.id;
             const latestEp = rec.episodes[rec.episodes.length - 1];
@@ -515,6 +527,17 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
               </div>
             );
           })}
+          <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={page}
+              totalItems={records.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[6, 12, 24]}
+              itemLabelBn="জন কারাবন্দি"
+            />
+          </div>
         </div>
       )}
 

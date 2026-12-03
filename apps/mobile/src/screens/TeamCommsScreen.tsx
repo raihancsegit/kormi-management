@@ -13,6 +13,7 @@ import {
 import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
 import { areaMatches, canCommunicateLocal, mobileApi, ROLE_RANK } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { PaginationControls } from '../components/PaginationControls';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface TeamCommsScreenProps {
@@ -43,6 +44,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const [commsView, setCommsView] = useState<'chat' | 'calls'>(initialView);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
+  const [teamPage, setTeamPage] = useState(1);
+  const [callsPage, setCallsPage] = useState(1);
+  const [pendingPage, setPendingPage] = useState(1);
+  const COMMS_PAGE_SIZE = 6;
   const [selectedTarget, setSelectedTarget] = useState<'GROUP_ALL' | CadreUser>('GROUP_ALL');
   const [draftText, setDraftText] = useState('');
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -553,7 +558,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               </Text>
             </View>
           ) : (
-          teamMembers.map((member) => (
+            <>
+            {teamMembers
+              .slice((teamPage - 1) * COMMS_PAGE_SIZE, teamPage * COMMS_PAGE_SIZE)
+              .map((member) => (
             <View
               key={member.id}
               style={{
@@ -596,7 +604,15 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
-          ))
+          ))}
+            <PaginationControls
+              currentPage={teamPage}
+              totalItems={teamMembers.length}
+              pageSize={COMMS_PAGE_SIZE}
+              onPageChange={setTeamPage}
+              itemLabelBn="জন সদস্য"
+            />
+            </>
           )}
 
           <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13, fontWeight: '900', marginTop: 8 }}>
@@ -607,7 +623,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               <Text style={styles.emptyChatText}>এখনও কোনো কল রেকর্ড নেই।</Text>
             </View>
           ) : (
-            callLogs.slice(0, 20).map((log) => {
+            <>
+            {callLogs
+              .slice((callsPage - 1) * COMMS_PAGE_SIZE, callsPage * COMMS_PAGE_SIZE)
+              .map((log) => {
               const targetObj = teamMembers.find((c) => log.target_ids?.includes(c.id));
               return (
                 <View
@@ -646,7 +665,15 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                   )}
                 </View>
               );
-            })
+            })}
+            <PaginationControls
+              currentPage={callsPage}
+              totalItems={callLogs.length}
+              pageSize={COMMS_PAGE_SIZE}
+              onPageChange={setCallsPage}
+              itemLabelBn="টি কল"
+            />
+            </>
           )}
         </ScrollView>
       ) : (
@@ -877,7 +904,10 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                   কোনো পেন্ডিং আবেদন বাকি নেই ✓
                 </Text>
               ) : (
-                pendingApplicants.map((app) => (
+                <>
+                {pendingApplicants
+                  .slice((pendingPage - 1) * COMMS_PAGE_SIZE, pendingPage * COMMS_PAGE_SIZE)
+                  .map((app) => (
                   <View
                     key={app.id}
                     style={{
@@ -920,7 +950,15 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                       </TouchableOpacity>
                     </View>
                   </View>
-                ))
+                ))}
+                <PaginationControls
+                  currentPage={pendingPage}
+                  totalItems={pendingApplicants.length}
+                  pageSize={COMMS_PAGE_SIZE}
+                  onPageChange={setPendingPage}
+                  itemLabelBn="টি আবেদন"
+                />
+                </>
               )}
             </ScrollView>
             <TouchableOpacity

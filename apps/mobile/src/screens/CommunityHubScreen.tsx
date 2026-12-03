@@ -23,6 +23,7 @@ import {
 } from '../types';
 import { canCommunicateLocal, mobileApi, ROLE_LABELS_BN } from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
+import { PaginationControls } from '../components/PaginationControls';
 
 export type CommunitySubTab =
   | 'directory'
@@ -67,6 +68,16 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
   const [expandedGuideId, setExpandedGuideId] = useState<string | null>(null);
   const [openDoc, setOpenDoc] = useState<PartyNoticeDocItem | null>(null);
   const [showCertModal, setShowCertModal] = useState(false);
+
+  // Pagination across all Community Hub tabs
+  const [committeePage, setCommitteePage] = useState(1);
+  const [pollsPage, setPollsPage] = useState(1);
+  const [noticesPage, setNoticesPage] = useState(1);
+  const [calPage, setCalPage] = useState(1);
+  const [aidPage, setAidPage] = useState(1);
+  const [jobsPage, setJobsPage] = useState(1);
+  const [lbPage, setLbPage] = useState(1);
+  const PAGE_SIZE = 6;
 
   // Aid Form
   const [aidType, setAidType] = useState<HumanitarianAidRequest['aid_type']>('MEDICAL_EMERGENCY');
@@ -283,7 +294,9 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             <Text style={[styles.sectionHead, { fontSize: fs(13.5), marginTop: 8 }]}>
               🏛️ আমাদের এলাকার পূর্ণ কমিটি তালিকা ({approvedCommittee.length} জন)
             </Text>
-            {approvedCommittee.slice(0, 15).map((member) => (
+            {approvedCommittee
+              .slice((committeePage - 1) * PAGE_SIZE, committeePage * PAGE_SIZE)
+              .map((member) => (
               <View key={member.id} style={styles.card}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <View style={{ flex: 1 }}>
@@ -314,6 +327,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </View>
               </View>
             ))}
+            <PaginationControls
+              currentPage={committeePage}
+              totalItems={approvedCommittee.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setCommitteePage}
+              itemLabelBn="জন সদস্য"
+            />
           </>
         )}
 
@@ -395,7 +415,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             <Text style={[styles.sectionHead, { fontSize: fs(13.5) }]}>
               🗳️ ১-ক্লিক দলীয় মতামত ও জরিপ পোল (+১০ পয়েন্ট)
             </Text>
-            {polls.map((poll) => {
+            {polls.slice((pollsPage - 1) * PAGE_SIZE, pollsPage * PAGE_SIZE).map((poll) => {
               const total = poll.votes_by_option.reduce((a, b) => a + b, 0) || 1;
               const voted = poll.voted_user_ids.includes(currentUser.id);
               return (
@@ -438,11 +458,18 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </View>
               );
             })}
+            <PaginationControls
+              currentPage={pollsPage}
+              totalItems={polls.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPollsPage}
+              itemLabelBn="টি পোল"
+            />
 
             <Text style={[styles.sectionHead, { fontSize: fs(13.5), marginTop: 8 }]}>
               📚 অফিসিয়াল প্রেস বিজ্ঞপ্তি, গঠনতন্ত্র ও দলীয় লাইব্রেরি
             </Text>
-            {notices.map((doc) => (
+            {notices.slice((noticesPage - 1) * PAGE_SIZE, noticesPage * PAGE_SIZE).map((doc) => (
               <TouchableOpacity
                 key={doc.id}
                 style={styles.card}
@@ -461,6 +488,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </Text>
               </TouchableOpacity>
             ))}
+            <PaginationControls
+              currentPage={noticesPage}
+              totalItems={notices.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setNoticesPage}
+              itemLabelBn="টি নোটিশ"
+            />
           </>
         )}
 
@@ -470,7 +504,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             <Text style={[styles.sectionHead, { fontSize: fs(13.5) }]}>
               📅 দলীয় কর্মসূচি ও জাতীয় দিবস ক্যালেন্ডার
             </Text>
-            {calendar.map((ev) => {
+            {calendar.slice((calPage - 1) * PAGE_SIZE, calPage * PAGE_SIZE).map((ev) => {
               const going = ev.rsvp_user_ids.includes(currentUser.id);
               return (
                 <View key={ev.id} style={styles.card}>
@@ -499,6 +533,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </View>
               );
             })}
+            <PaginationControls
+              currentPage={calPage}
+              totalItems={calendar.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setCalPage}
+              itemLabelBn="টি কর্মসূচি"
+            />
           </>
         )}
 
@@ -558,7 +599,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 <Text style={[styles.sectionHead, { fontSize: fs(13) }]}>
                   সাম্প্রতিক মানবিক আবেদনসমূহ ({aidList.length})
                 </Text>
-                {aidList.slice(0, 6).map((a) => (
+                {aidList.slice((aidPage - 1) * PAGE_SIZE, aidPage * PAGE_SIZE).map((a) => (
                   <View key={a.id} style={styles.card}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <Text style={[styles.title, { fontSize: fs(12) }]}>
@@ -571,13 +612,20 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                     <Text style={[styles.body, { fontSize: fs(11), marginTop: 3 }]}>{a.description_bn}</Text>
                   </View>
                 ))}
+                <PaginationControls
+                  currentPage={aidPage}
+                  totalItems={aidList.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setAidPage}
+                  itemLabelBn="টি আবেদন"
+                />
               </View>
             )}
 
             <Text style={[styles.sectionHead, { fontSize: fs(13.5), marginTop: 8 }]}>
               💼 তরুণ কর্মসংস্থান, আইটি স্কিল ও প্রবাসী হেল্প ডেস্ক
             </Text>
-            {jobs.map((j) => (
+            {jobs.slice((jobsPage - 1) * PAGE_SIZE, jobsPage * PAGE_SIZE).map((j) => (
               <View key={j.id} style={styles.card}>
                 <Text style={[styles.title, { fontSize: fs(12.5) }]}>{j.title_bn}</Text>
                 <Text style={{ color: '#34d399', fontSize: fs(10.5), fontWeight: '800', marginTop: 2 }}>
@@ -602,6 +650,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </TouchableOpacity>
               </View>
             ))}
+            <PaginationControls
+              currentPage={jobsPage}
+              totalItems={jobs.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setJobsPage}
+              itemLabelBn="টি বিজ্ঞপ্তি"
+            />
           </>
         )}
 
@@ -640,9 +695,9 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             </View>
 
             <Text style={[styles.sectionHead, { fontSize: fs(13.5) }]}>
-              🏆 মাসিক সেরা সক্রিয় কর্মী লিডারবোর্ড (টপ ১০)
+              🏆 মাসিক সেরা সক্রিয় কর্মী লিডারবোর্ড ({leaderboard.length} জন)
             </Text>
-            {leaderboard.slice(0, 10).map((row) => (
+            {leaderboard.slice((lbPage - 1) * PAGE_SIZE, lbPage * PAGE_SIZE).map((row) => (
               <View key={row.id} style={styles.cardRow}>
                 <View style={styles.rankBadge}>
                   <Text style={{ color: '#fbbf24', fontWeight: '900', fontSize: 12 }}>#{row.rank}</Text>
@@ -660,6 +715,13 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                 </Text>
               </View>
             ))}
+            <PaginationControls
+              currentPage={lbPage}
+              totalItems={leaderboard.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setLbPage}
+              itemLabelBn="জন কর্মী"
+            />
 
             {/* 1-Tap Birthday & Memorial Wishes */}
             <Text style={[styles.sectionHead, { fontSize: fs(13.5), marginTop: 8 }]}>

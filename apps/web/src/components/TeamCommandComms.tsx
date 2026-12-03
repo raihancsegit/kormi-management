@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { CadreUser, CallLogEntry, TeamMessage, UserRole } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 
 interface TeamCommandCommsProps {
   currentUser: CadreUser;
@@ -91,6 +92,13 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
   // Messages & Call Logs state
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
+  const [teamPage, setTeamPage] = useState(1);
+  const [callPage, setCallPage] = useState(1);
+  const SIDEBAR_PAGE_SIZE = 8;
+
+  useEffect(() => {
+    setTeamPage(1);
+  }, [searchQuery, sidebarMode]);
 
   // Composer state
   const [draftText, setDraftText] = useState('');
@@ -551,7 +559,10 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
               callLogs.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-500">কোনো কল রেকর্ড নেই</div>
               ) : (
-                callLogs.map((log) => (
+                <>
+                {callLogs
+                  .slice((callPage - 1) * SIDEBAR_PAGE_SIZE, callPage * SIDEBAR_PAGE_SIZE)
+                  .map((log) => (
                   <div
                     key={log.id}
                     className="p-3 rounded-2xl bg-obsidian-950 border border-slate-800/80 space-y-1"
@@ -579,7 +590,19 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
                       <span className="text-cyan-400 font-bold">{log.status === 'COMPLETED' ? 'সম্পন্ন' : 'মিসড'}</span>
                     </div>
                   </div>
-                ))
+                ))}
+                {callLogs.length > SIDEBAR_PAGE_SIZE && (
+                  <div className="rounded-xl overflow-hidden border border-slate-800 mt-2">
+                    <PaginationBar
+                      currentPage={callPage}
+                      totalItems={callLogs.length}
+                      pageSize={SIDEBAR_PAGE_SIZE}
+                      onPageChange={setCallPage}
+                      itemLabelBn="টি কল"
+                    />
+                  </div>
+                )}
+                </>
               )
             ) : (
               <>
@@ -614,7 +637,9 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
                   অধীনস্থ নেতাকর্মী তালিকা ({displayedTeam.length})
                 </div>
 
-                {displayedTeam.map((member) => {
+                {displayedTeam
+                  .slice((teamPage - 1) * SIDEBAR_PAGE_SIZE, teamPage * SIDEBAR_PAGE_SIZE)
+                  .map((member) => {
                   const isSelected = selectedTargetId === member.id;
                   const isDirect = member.supervisor_id === currentUser.id;
                   return (
@@ -673,6 +698,17 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
                     </div>
                   );
                 })}
+                {displayedTeam.length > SIDEBAR_PAGE_SIZE && (
+                  <div className="rounded-xl overflow-hidden border border-slate-800 mt-2">
+                    <PaginationBar
+                      currentPage={teamPage}
+                      totalItems={displayedTeam.length}
+                      pageSize={SIDEBAR_PAGE_SIZE}
+                      onPageChange={setTeamPage}
+                      itemLabelBn="জন কর্মী"
+                    />
+                  </div>
+                )}
               </>
             )}
           </div>

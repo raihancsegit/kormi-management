@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { CadreUser, EmergencySOSAlert } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import { Radio, AlertTriangle, Send, RefreshCw, MapPin, Phone } from 'lucide-react';
 
 interface WalkieTalkieBroadcastProps {
@@ -15,6 +16,8 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
   onlineCount
 }) => {
   const [sosAlerts, setSosAlerts] = useState<EmergencySOSAlert[]>([]);
+  const [sosPage, setSosPage] = useState(1);
+  const SOS_PAGE_SIZE = 5;
   const [alertTitle, setAlertTitle] = useState('');
   const [alertMessage, setAlertMessage] = useState('');
   const [sentOk, setSentOk] = useState(false);
@@ -76,27 +79,38 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
               এই মুহূর্তে কোনো জরুরি SOS অ্যালার্ট নেই। কোনো কর্মী মোবাইল থেকে SOS বা ডিকয় পিন চাপলে সাথে সাথে GPS লোকেশনসহ এখানে দেখা যাবে।
             </p>
           ) : (
-            <div className="space-y-2.5 max-h-[380px] overflow-y-auto">
-              {sosAlerts.map((s) => (
-                <div key={s.id} className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1 text-xs">
-                  <div className="flex items-center justify-between">
-                    <strong className="text-white">🆘 {s.cadre_name}</strong>
-                    <span className="text-[10px] text-rose-300 font-bold">{s.created_at}</span>
-                  </div>
-                  <p className="text-slate-300">{s.message_bn}</p>
-                  <p className="text-slate-400 flex flex-wrap items-center gap-3">
-                    <span>📍 {s.unit_name_bn}</span>
-                    <span className="text-cyan-300 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> {s.latitude.toFixed(4)}, {s.longitude.toFixed(4)}
-                    </span>
-                    {s.cadre_phone && (
-                      <span className="text-emerald-300 flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {s.cadre_phone}
+            <div className="space-y-3">
+              <div className="space-y-2.5">
+                {sosAlerts.slice((sosPage - 1) * SOS_PAGE_SIZE, sosPage * SOS_PAGE_SIZE).map((s) => (
+                  <div key={s.id} className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <strong className="text-white">🆘 {s.cadre_name}</strong>
+                      <span className="text-[10px] text-rose-300 font-bold">{s.created_at}</span>
+                    </div>
+                    <p className="text-slate-300">{s.message_bn}</p>
+                    <p className="text-slate-400 flex flex-wrap items-center gap-3">
+                      <span>📍 {s.unit_name_bn}</span>
+                      <span className="text-cyan-300 flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> {s.latitude.toFixed(4)}, {s.longitude.toFixed(4)}
                       </span>
-                    )}
-                  </p>
-                </div>
-              ))}
+                      {s.cadre_phone && (
+                        <span className="text-emerald-300 flex items-center gap-1">
+                          <Phone className="w-3 h-3" /> {s.cadre_phone}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl overflow-hidden border border-slate-800">
+                <PaginationBar
+                  currentPage={sosPage}
+                  totalItems={sosAlerts.length}
+                  pageSize={SOS_PAGE_SIZE}
+                  onPageChange={setSosPage}
+                  itemLabelBn="টি SOS"
+                />
+              </div>
             </div>
           )}
         </div>

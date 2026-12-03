@@ -23,6 +23,7 @@ import {
   Shield
 } from 'lucide-react';
 import { GeoUnit } from '@kormi/shared-types';
+import { PaginationBar } from './PaginationBar';
 
 interface GisWarRoomProps {
   districts: GeoUnit[];
@@ -187,6 +188,8 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
       status: 'SAFE_ACTIVE'
     }
   ]);
+  const [centersPage, setCentersPage] = useState(1);
+  const CENTERS_PAGE_SIZE = 5;
 
   const divisionDistricts = districts.filter(
     (d) => !d.parent_id || d.parent_id === selectedDivisionId
@@ -537,7 +540,9 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
 
             {/* Polling Centers Cards List */}
             <div className="space-y-3 overflow-y-auto pr-1 no-scrollbar flex-1">
-              {centersList.map((center) => {
+              {centersList
+                .slice((centersPage - 1) * CENTERS_PAGE_SIZE, centersPage * CENTERS_PAGE_SIZE)
+                .map((center) => {
                 const turnoutPct = Math.round((center.votedCount / center.totalVoters) * 100);
                 const isRisk = center.status === 'HIGH_RISK';
 
@@ -635,6 +640,16 @@ export const GisWarRoom: React.FC<GisWarRoomProps> = ({ districts, divisions }) 
                   </div>
                 );
               })}
+            </div>
+
+            <div className="mt-2 rounded-xl overflow-hidden border border-slate-800 shrink-0">
+              <PaginationBar
+                currentPage={centersPage}
+                totalItems={centersList.length}
+                pageSize={CENTERS_PAGE_SIZE}
+                onPageChange={setCentersPage}
+                itemLabelBn="টি কেন্দ্র"
+              />
             </div>
 
             <div className="pt-3 border-t border-slate-800 flex justify-between items-center text-xs shrink-0 mt-3">

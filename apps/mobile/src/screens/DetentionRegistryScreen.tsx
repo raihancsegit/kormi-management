@@ -14,6 +14,7 @@ import {
 import { CadreUser, DetentionRecord, DetentionStatus } from '../types';
 import { mobileApi, ROLE_RANK } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
+import { PaginationControls } from '../components/PaginationControls';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 
 interface DetentionRegistryScreenProps {
@@ -49,6 +50,12 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
   const [filterMode, setFilterMode] = useState<'ALL' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
   const [searchQ, setSearchQ] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 6;
+
+  useEffect(() => {
+    setPage(1);
+  }, [filterMode, searchQ]);
 
   // Report New Arrest Modal
   const [showCreate, setShowCreate] = useState(false);
@@ -263,7 +270,8 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
             </Text>
           </View>
         ) : (
-          records.map((rec) => {
+          <>
+          {records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((rec) => {
             const st = STATUS_LABEL[rec.current_status] || STATUS_LABEL.IN_JAIL;
             const isOpen = expandedId === rec.id;
             const latest = rec.episodes[rec.episodes.length - 1];
@@ -382,7 +390,15 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                 )}
               </View>
             );
-          })
+          })}
+          <PaginationControls
+            currentPage={page}
+            totalItems={records.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabelBn="জন কারাবন্দি"
+          />
+          </>
         )}
       </ScrollView>
 

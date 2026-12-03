@@ -24,6 +24,7 @@ import {
 } from '../types';
 import { getApiBase, mobileApi } from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
+import { PaginationControls } from '../components/PaginationControls';
 import { getLiveLocationSafe } from '../utils/deviceHardware';
 
 export type HomeSubTab = 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
@@ -93,6 +94,11 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [fieldReports, setFieldReports] = useState<FieldTaskReport[]>([]);
   const [voters, setVoters] = useState<VoterRecord[]>([]);
   const [e10Tallies, setE10Tallies] = useState<E10TallySubmission[]>([]);
+  const [postsPage, setPostsPage] = useState(1);
+  const [reportsPage, setReportsPage] = useState(1);
+  const [votersPage, setVotersPage] = useState(1);
+  const [e10Page, setE10Page] = useState(1);
+  const LIST_PAGE_SIZE = 6;
   const [submittingReport, setSubmittingReport] = useState(false);
   const [submittingE10, setSubmittingE10] = useState(false);
   const [showAddVoter, setShowAddVoter] = useState(false);
@@ -851,7 +857,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               </View>
             )}
 
-            {posts.map((p) => {
+            {posts.slice((postsPage - 1) * LIST_PAGE_SIZE, postsPage * LIST_PAGE_SIZE).map((p) => {
               const coverImg = p.media_urls?.[0];
               const isSaluted = p.user_reaction === 'SALUTE';
               return (
@@ -922,6 +928,13 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 </View>
               );
             })}
+            <PaginationControls
+              currentPage={postsPage}
+              totalItems={posts.length}
+              pageSize={LIST_PAGE_SIZE}
+              onPageChange={setPostsPage}
+              itemLabelBn="টি পোস্ট"
+            />
           </>
         )}
 
@@ -971,13 +984,22 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 <Text style={[styles.label, { marginTop: 0 }]}>
                   📋 সাম্প্রতিক জমা দেওয়া মাঠ রিপোর্ট ({fieldReports.length}টি)
                 </Text>
-                {fieldReports.slice(0, 5).map((r) => (
+                {fieldReports
+                  .slice((reportsPage - 1) * LIST_PAGE_SIZE, reportsPage * LIST_PAGE_SIZE)
+                  .map((r) => (
                   <View key={r.id} style={styles.voterBox}>
                     <Text style={styles.voterName}>{r.cadre_name} • উপস্থিতি: {r.attendees_count} জন</Text>
                     <Text style={styles.voterMeta}>{r.notes}</Text>
                     <Text style={styles.voterCenter}>📍 {r.unit_name_bn} • {r.timestamp}</Text>
                   </View>
                 ))}
+                <PaginationControls
+                  currentPage={reportsPage}
+                  totalItems={fieldReports.length}
+                  pageSize={LIST_PAGE_SIZE}
+                  onPageChange={setReportsPage}
+                  itemLabelBn="টি রিপোর্ট"
+                />
               </View>
             )}
           </View>
@@ -1046,7 +1068,10 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             {filteredVoters.length === 0 ? (
               <Text style={styles.voterMeta}>কোনো ভোটার পাওয়া যায়নি। নতুন ভোটার যোগ করুন।</Text>
             ) : (
-              filteredVoters.map((v) => (
+              <>
+              {filteredVoters
+                .slice((votersPage - 1) * LIST_PAGE_SIZE, votersPage * LIST_PAGE_SIZE)
+                .map((v) => (
                 <View key={v.id} style={styles.voterBox}>
                   <Text style={styles.voterName}>
                     {v.voter_no} — {v.name_bn}
@@ -1056,7 +1081,15 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   </Text>
                   <Text style={styles.voterCenter}>🏫 {v.booth_bn}</Text>
                 </View>
-              ))
+              ))}
+              <PaginationControls
+                currentPage={votersPage}
+                totalItems={filteredVoters.length}
+                pageSize={LIST_PAGE_SIZE}
+                onPageChange={setVotersPage}
+                itemLabelBn="জন ভোটার"
+              />
+              </>
             )}
           </View>
         )}
@@ -1112,7 +1145,9 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 <Text style={[styles.label, { marginTop: 0 }]}>
                   📊 জমাকৃত কেন্দ্র ফলাফল ({e10Tallies.length}টি)
                 </Text>
-                {e10Tallies.slice(0, 6).map((t) => (
+                {e10Tallies
+                  .slice((e10Page - 1) * LIST_PAGE_SIZE, e10Page * LIST_PAGE_SIZE)
+                  .map((t) => (
                   <View key={t.id} style={styles.voterBox}>
                     <Text style={styles.voterName}>🏫 {t.center_name_bn}</Text>
                     <Text style={styles.voterCenter}>
@@ -1121,6 +1156,13 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                     <Text style={styles.voterMeta}>প্রেরক: {t.cadre_name} • {t.submitted_at}</Text>
                   </View>
                 ))}
+                <PaginationControls
+                  currentPage={e10Page}
+                  totalItems={e10Tallies.length}
+                  pageSize={LIST_PAGE_SIZE}
+                  onPageChange={setE10Page}
+                  itemLabelBn="টি কেন্দ্র"
+                />
               </View>
             )}
           </View>

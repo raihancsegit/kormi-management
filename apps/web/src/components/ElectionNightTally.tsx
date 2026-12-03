@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CadreUser, E10TallySubmission } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import { Vote, Plus, RefreshCw, Search, Trophy, CheckCircle2 } from 'lucide-react';
 
 interface ElectionNightTallyProps {
@@ -14,6 +15,12 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
   const [loading, setLoading] = useState(true);
   const [searchQ, setSearchQ] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQ]);
 
   const [centerName, setCenterName] = useState('');
   const [centerCode, setCenterCode] = useState('');
@@ -136,31 +143,44 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
           এখনও কোনো কেন্দ্রের E-10 ফলাফল জমা হয়নি। মোবাইল অ্যাপ অথবা উপরের বাটন থেকে প্রথম কেন্দ্রের ফলাফল যোগ করুন।
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((t) => (
-            <div key={t.id} className="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-black text-white flex items-center gap-2">
-                  🏫 {t.center_name_bn}
-                  {t.center_code && <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">#{t.center_code}</span>}
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  প্রেরক: {t.cadre_name} ({t.unit_name_bn}) • {t.submitted_at}
-                </p>
+        <div className="space-y-3">
+          <div className="space-y-2.5">
+            {filtered.slice((page - 1) * pageSize, page * pageSize).map((t) => (
+              <div key={t.id} className="glass-card rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-black text-white flex items-center gap-2">
+                    🏫 {t.center_name_bn}
+                    {t.center_code && <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">#{t.center_code}</span>}
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    প্রেরক: {t.cadre_name} ({t.unit_name_bn}) • {t.submitted_at}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs font-black">
+                  <span className="px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30">
+                    ⛵ নৌকা: {t.boat_votes.toLocaleString()}
+                  </span>
+                  <span className="px-3 py-1.5 rounded-lg bg-rose-600/20 text-rose-300 border border-rose-500/30">
+                    প্রতিদ্বন্দ্বী: {t.opponent_votes.toLocaleString()}
+                  </span>
+                  <span className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" /> মোট: {t.total_votes.toLocaleString()}
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs font-black">
-                <span className="px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30">
-                  ⛵ নৌকা: {t.boat_votes.toLocaleString()}
-                </span>
-                <span className="px-3 py-1.5 rounded-lg bg-rose-600/20 text-rose-300 border border-rose-500/30">
-                  প্রতিদ্বন্দ্বী: {t.opponent_votes.toLocaleString()}
-                </span>
-                <span className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" /> মোট: {t.total_votes.toLocaleString()}
-                </span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={page}
+              totalItems={filtered.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[8, 15, 30]}
+              itemLabelBn="টি কেন্দ্র"
+            />
+          </div>
         </div>
       )}
 

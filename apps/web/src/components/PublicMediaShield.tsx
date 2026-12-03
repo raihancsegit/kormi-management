@@ -10,6 +10,7 @@ import {
   SocialPlatform
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
+import { PaginationBar } from './PaginationBar';
 import {
   Megaphone,
   Search,
@@ -76,6 +77,17 @@ export const PublicMediaShield: React.FC = () => {
   const [sentimentFilter, setSentimentFilter] = useState('ALL');
   const [topicFilter, setTopicFilter] = useState('ALL');
   const [searchQ, setSearchQ] = useState('');
+
+  // Pagination states across all 4 tabs
+  const [trackerPage, setTrackerPage] = useState(1);
+  const [trackerPageSize, setTrackerPageSize] = useState(10);
+  const [feedPage, setFeedPage] = useState(1);
+  const [factPage, setFactPage] = useState(1);
+  const [pressPage, setPressPage] = useState(1);
+
+  useEffect(() => {
+    setTrackerPage(1);
+  }, [dateFilter, platformFilter, sentimentFilter, topicFilter, searchQ]);
 
   // Live Public Scanner State
   const [scanKeyword, setScanKeyword] = useState('আওয়ামী লীগ');
@@ -373,16 +385,26 @@ export const PublicMediaShield: React.FC = () => {
     loadPressAndFacts();
   };
 
-  // Group entries day-by-day (YYYY-MM-DD descending)
+  // Sort entries by date descending, paginate, then group current page day-by-day
+  const sortedEntries = useMemo(
+    () => [...entries].sort((a, b) => (b.date_iso || '').localeCompare(a.date_iso || '')),
+    [entries]
+  );
+
+  const pagedEntries = useMemo(() => {
+    const start = (trackerPage - 1) * trackerPageSize;
+    return sortedEntries.slice(start, start + trackerPageSize);
+  }, [sortedEntries, trackerPage, trackerPageSize]);
+
   const groupedByDay = useMemo(() => {
     const map = new Map<string, SocialMediaMonitorEntry[]>();
-    for (const item of entries) {
+    for (const item of pagedEntries) {
       const d = item.date_iso || 'অজানা তারিখ';
       if (!map.has(d)) map.set(d, []);
       map.get(d)!.push(item);
     }
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [entries]);
+  }, [pagedEntries]);
 
   const availableDates = useMemo(() => Object.keys(daySummary).sort((a, b) => b.localeCompare(a)), [daySummary]);
 
@@ -862,6 +884,20 @@ export const PublicMediaShield: React.FC = () => {
               );
             })
           )}
+
+          {sortedEntries.length > 0 && (
+            <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={trackerPage}
+                totalItems={sortedEntries.length}
+                pageSize={trackerPageSize}
+                onPageChange={setTrackerPage}
+                onPageSizeChange={setTrackerPageSize}
+                pageSizeOptions={[10, 20, 50]}
+                itemLabelBn="টি পোস্ট"
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -1030,8 +1066,10 @@ export const PublicMediaShield: React.FC = () => {
               </button>
             </form>
 
-            <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-              {(monitorConfig?.watchlist_feeds || []).map((feed) => (
+            <div className="space-y-2">
+              {(monitorConfig?.watchlist_feeds || [])
+                .slice((feedPage - 1) * 6, feedPage * 6)
+                .map((feed) => (
                 <div
                   key={feed.id}
                   className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"
@@ -1052,6 +1090,17 @@ export const PublicMediaShield: React.FC = () => {
                 </div>
               ))}
             </div>
+            {(monitorConfig?.watchlist_feeds || []).length > 0 && (
+              <div className="rounded-xl overflow-hidden border border-slate-800">
+                <PaginationBar
+                  currentPage={feedPage}
+                  totalItems={(monitorConfig?.watchlist_feeds || []).length}
+                  pageSize={6}
+                  onPageChange={setFeedPage}
+                  itemLabelBn="টি ফিড"
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1084,7 +1133,7 @@ export const PublicMediaShield: React.FC = () => {
             </button>
           </form>
           <div className="lg:col-span-2 space-y-3">
-            {factChecks.map((fc) => (
+            {factChecks.slice((factPage - 1) * 6, factPage * 6).map((fc) => (
               <div key={fc.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1.5">
                 <p className="text-xs font-black text-rose-300">🔴 গুজব: {fc.rumor_claim_bn}</p>
                 <p className="text-xs font-bold text-emerald-300">🟢 প্রকৃত সত্য: {fc.truth_explanation_bn}</p>
@@ -1093,6 +1142,15 @@ export const PublicMediaShield: React.FC = () => {
                 </p>
               </div>
             ))}
+            <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={factPage}
+                totalItems={factChecks.length}
+                pageSize={6}
+                onPageChange={setFactPage}
+                itemLabelBn="টি ফ্যাক্ট-চেক"
+              />
+            </div>
           </div>
         </div>
       )}
@@ -1122,7 +1180,7 @@ export const PublicMediaShield: React.FC = () => {
             </button>
           </form>
           <div className="lg:col-span-2 space-y-3">
-            {notices.map((n) => (
+            {notices.slice((pressPage - 1) * 6, pressPage * 6).map((n) => (
               <div key={n.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1">
                 <p className="text-sm font-black text-white">{n.title_bn}</p>
                 <p className="text-xs text-slate-300 leading-relaxed">{n.full_body_bn}</p>
@@ -1131,6 +1189,15 @@ export const PublicMediaShield: React.FC = () => {
                 </p>
               </div>
             ))}
+            <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={pressPage}
+                totalItems={notices.length}
+                pageSize={6}
+                onPageChange={setPressPage}
+                itemLabelBn="টি প্রেস বিজ্ঞপ্তি"
+              />
+            </div>
           </div>
         </div>
       )}
