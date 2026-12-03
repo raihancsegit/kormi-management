@@ -448,6 +448,10 @@ function DashboardInner() {
     (d) => d.status === 'NEW' || d.status === 'UNDER_INVESTIGATION'
   ).length;
 
+  const pendingApprovalCount = cadres.filter(
+    (c) => c.approval_status === 'PENDING'
+  ).length;
+
   return (
     <div className="min-h-screen flex flex-col bg-obsidian-950 text-slate-100 relative overflow-hidden">
       {/* Subtle Steganographic Anti-Leak Watermark bound to current user */}
@@ -493,6 +497,7 @@ function DashboardInner() {
             if (tab !== 'dossiers') setSelectedDossierId(null);
           }}
           pendingDossierCount={pendingDossierCount}
+          pendingApprovalCount={pendingApprovalCount}
           currentUser={user}
         />
 
@@ -502,8 +507,9 @@ function DashboardInner() {
             <OverviewCockpit
               kpis={kpis}
               divisions={divisions}
-              recentDossiers={dossiers.slice(0, 3)}
+              recentDossiers={dossiers}
               fieldTasks={fieldTasks}
+              pendingApprovalCount={pendingApprovalCount}
               onNavigateToDossier={handleNavigateToDossier}
               onNavigateToCadres={() => setActiveTab('cadres')}
             />

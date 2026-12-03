@@ -130,7 +130,7 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/cadres/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildHeaders(),
         body: JSON.stringify(updates),
         signal: AbortSignal.timeout(3000)
       });
@@ -160,9 +160,9 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/cadres/${id}/approval`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildHeaders(),
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(3000)
+        signal: AbortSignal.timeout(4000)
       });
       if (res.ok) {
         const json = await res.json();
@@ -291,17 +291,36 @@ export const api = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cadreData),
-        signal: AbortSignal.timeout(3000)
+        signal: AbortSignal.timeout(5000)
       });
       if (res.ok) {
         const json = await res.json();
-        if (json.data?.token) setStoredAuthToken(json.data.token);
         return json.data?.user || null;
       }
     } catch (e) {
       // fallback
     }
     return null;
+  },
+
+  registerWithResult: async (
+    cadreData: any
+  ): Promise<{ ok: boolean; user?: CadreUser; error?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cadreData),
+        signal: AbortSignal.timeout(6000)
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data?.user) {
+        return { ok: true, user: json.data.user };
+      }
+      return { ok: false, error: json.error || 'নিবন্ধন সম্পন্ন করা যায়নি।' };
+    } catch {
+      return { ok: false, error: 'ব্যাকএন্ড সার্ভারে সংযোগ পাওয়া যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।' };
+    }
   },
 
   // 8. Leader-Subordinate Team Messages & Voice Calls

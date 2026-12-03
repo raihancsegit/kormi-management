@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { CadreUser, MobileAppConfig } from '@kormi/shared-types';
 import { dbStore, DEFAULT_MOBILE_APP_CONFIG } from '@kormi/database';
-import { api } from '@/lib/api';
+import { api, setStoredAuthToken } from '@/lib/api';
 import {
   getSupabaseClient,
   getSupabaseCredentials,
@@ -267,14 +267,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   };
 
-  const quickLoginAs = (userId: string) => {
+  const quickLoginAs = async (userId: string) => {
     setIsLoading(true);
-    const found = dbStore.getUserById(userId);
+    const found = dbStore.getUserById(userId) || dbStore.getUsers()[0];
     if (found) {
-      saveSession(found);
-    } else {
-      const first = dbStore.getUsers()[0];
-      if (first) saveSession(first);
+      const apiUser = await api.login(found.phone || found.id);
+      saveSession(apiUser || found);
     }
     setIsLoading(false);
   };
@@ -297,16 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     try {
       const cleanPhone = cadreData.phone.trim();
-      const existing = dbStore.getUsers().find((u) => u.phone === cleanPhone);
-      if (existing) {
-        setAuthError('এই মোবাইল নম্বরটি দিয়ে ইতিমধ্যে একটি কর্মী আইডি নিবন্ধিত আছে। সরাসরি লগইন করুন।');
-        setIsLoading(false);
-        return false;
-      }
-
-      const randomDigits = Math.floor(10000 + Math.random() * 90000);
-      const newCadre: CadreUser = {
-        id: `user-${Date.now()}`,
+      const res = await api.registerWithResult({
         full_name: cadreData.full_name.trim(),
         phone: cleanPhone,
         email: cadreData.email?.trim() || undefined,
@@ -314,27 +303,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         blood_group: cadreData.blood_group || 'O+',
         role: cadreData.role || 'CADRE_VILLAGE',
         designation_bn: cadreData.designation_bn || 'তৃণমূল মাঠ কর্মী',
-        unit_id: `unit-${Date.now()}`,
-        unit_name_bn: `${cadreData.district_name_bn} সাংগঠনিক কমিটি`,
         division_name_bn: cadreData.division_name_bn,
         district_name_bn: cadreData.district_name_bn,
-        upazila_name_bn: cadreData.upazila_name_bn,
-        avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
-        is_verified: true,
-        is_active: true,
-        loyalty_points: 200,
-        qr_code_token: `QR-KS-${randomDigits}-REG`,
-        joined_at: new Date().toISOString().split('T')[0]
-      };
+        upazila_name_bn: cadreData.upazila_name_bn || '',
+        unit_name_bn: [cadreData.upazila_name_bn, cadreData.district_name_bn].filter(Boolean).join(' • ') || `${cadreData.district_name_bn} সাংগঠনিক কমিটি`,
+        auth_provider: 'phone'
+      });
 
-      // Add to local database store
-      dbStore.users.unshift(newCadre);
+      if (!res.ok || !res.user) {
+        setAuthError(res.error || 'রেজিস্ট্রেশন সম্পন্ন করা যায়নি।');
+        setIsLoading(false);
+        return false;
+      }
 
-      // Attempt Supabase insert if connected
-      await supabaseInsertCadre(newCadre);
+      // Sync to Supabase if connected
+      await supabaseInsertCadre(res.user);
 
-      // Save session immediately so user is automatically logged in
-      saveSession(newCadre);
+      // Respect Admin Approval gate: NEVER bypass PENDING approval!
+      if (res.user.approval_status === 'PENDING') {
+        setIsLoading(false);
+        return true;
+      }
+
+      const allowed = await isRoleAllowedOnWebAdmin(res.user.role);
+      if (allowed) {
+        saveSession(res.user);
+      }
       setIsLoading(false);
       return true;
     } catch (err: any) {
@@ -347,6 +341,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     setUser(null);
     setAuthError(null);
+    setStoredAuthToken(null);
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {

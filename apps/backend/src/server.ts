@@ -60,7 +60,7 @@ function sendExpoPush(targetUserId: string, title: string, body: string) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(messages)
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 const ROLE_RANK: Record<UserRole, number> = {
@@ -384,10 +384,10 @@ try {
 }
 
 function saveMediaMonitorToDisk() {
-  try { fs.writeFileSync(MEDIA_MONITOR_PERSIST_FILE, JSON.stringify(dbStore.socialMonitorEntries.slice(0, 600), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(MEDIA_MONITOR_PERSIST_FILE, JSON.stringify(dbStore.socialMonitorEntries.slice(0, 600), null, 2), 'utf8'); } catch { }
 }
 function saveMediaConfigToDisk() {
-  try { fs.writeFileSync(MEDIA_CONFIG_PERSIST_FILE, encryptJsonAtRest(dbStore.getMediaMonitorConfig()), 'utf8'); } catch {}
+  try { fs.writeFileSync(MEDIA_CONFIG_PERSIST_FILE, encryptJsonAtRest(dbStore.getMediaMonitorConfig()), 'utf8'); } catch { }
 }
 
 // Shared Bangla/English Public Narrative Classifiers & Topic Extractor
@@ -579,7 +579,7 @@ async function runFullSocialListeningScan(keywordOverride?: string, platformScop
                 };
               }).filter((c: any) => Boolean(c.text));
             }
-          } catch {}
+          } catch { }
 
           const fullText = `${sn.title} ${sn.description || ''}`;
           const prevLen = dbStore.socialMonitorEntries.length;
@@ -603,7 +603,7 @@ async function runFullSocialListeningScan(keywordOverride?: string, platformScop
           if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // SOURCE 3: Official Meta Graph API (Party's Own Facebook Page Posts & Public Comments!)
@@ -657,7 +657,7 @@ async function runFullSocialListeningScan(keywordOverride?: string, platformScop
           if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // SOURCE 4: Live Google News Public RSS Index
@@ -699,8 +699,8 @@ async function runFullSocialListeningScan(keywordOverride?: string, platformScop
           detected !== 'NEWS_PORTAL'
             ? detected
             : rq.forced && (title.toLowerCase().includes(rq.forced.toLowerCase()) || sourceName.toLowerCase().includes(rq.forced.toLowerCase()))
-            ? rq.forced
-            : detected;
+              ? rq.forced
+              : detected;
         const prevLen = dbStore.socialMonitorEntries.length;
         const entry = dbStore.addSocialMonitorEntry({
           date_iso: dateIso,
@@ -717,7 +717,7 @@ async function runFullSocialListeningScan(keywordOverride?: string, platformScop
         });
         if (dbStore.socialMonitorEntries.length > prevLen) addedItems.push(entry);
       }
-    } catch {}
+    } catch { }
   }
 
   dbStore.updateMediaMonitorConfig({ last_auto_scan_at: new Date().toLocaleString('bn-BD') });
@@ -734,34 +734,34 @@ setInterval(() => {
   const intervalMs = Math.max(30, Number(cfg.auto_scan_interval_min) || 180) * 60 * 1000;
   if (Date.now() - lastAutoRunMs >= intervalMs) {
     lastAutoRunMs = Date.now();
-    runFullSocialListeningScan(cfg.keywords?.[0] || 'আওয়ামী লীগ', 'ALL').catch(() => {});
+    runFullSocialListeningScan(cfg.keywords?.[0] || 'আওয়ামী লীগ', 'ALL').catch(() => { });
   }
 }, 5 * 60 * 1000).unref();
 
 function saveDetentionsToDisk() {
-  try { fs.writeFileSync(DETENTIONS_PERSIST_FILE, encryptJsonAtRest(dbStore.detentionRecords), 'utf8'); } catch {}
+  try { fs.writeFileSync(DETENTIONS_PERSIST_FILE, encryptJsonAtRest(dbStore.detentionRecords), 'utf8'); } catch { }
 }
 function saveAuditLogsToDisk() {
-  try { fs.writeFileSync(AUDIT_PERSIST_FILE, encryptJsonAtRest(dbStore.securityAuditLogs.slice(0, 500)), 'utf8'); } catch {}
+  try { fs.writeFileSync(AUDIT_PERSIST_FILE, encryptJsonAtRest(dbStore.securityAuditLogs.slice(0, 500)), 'utf8'); } catch { }
 }
 function saveRevokedToDisk() {
-  try { fs.writeFileSync(REVOKED_PERSIST_FILE, JSON.stringify(dbStore.revokedBeforeByUser, null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(REVOKED_PERSIST_FILE, JSON.stringify(dbStore.revokedBeforeByUser, null, 2), 'utf8'); } catch { }
 }
 
 function savePostsToDisk() {
-  try { fs.writeFileSync(POSTS_PERSIST_FILE, JSON.stringify(dbStore.posts.slice(0, 200), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(POSTS_PERSIST_FILE, JSON.stringify(dbStore.posts.slice(0, 200), null, 2), 'utf8'); } catch { }
 }
 function saveFieldTasksToDisk() {
-  try { fs.writeFileSync(FIELDTASKS_PERSIST_FILE, JSON.stringify(dbStore.fieldTasks.slice(0, 300), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(FIELDTASKS_PERSIST_FILE, JSON.stringify(dbStore.fieldTasks.slice(0, 300), null, 2), 'utf8'); } catch { }
 }
 function saveE10ToDisk() {
-  try { fs.writeFileSync(E10_PERSIST_FILE, JSON.stringify(dbStore.e10Tallies.slice(0, 300), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(E10_PERSIST_FILE, JSON.stringify(dbStore.e10Tallies.slice(0, 300), null, 2), 'utf8'); } catch { }
 }
 function saveVotersToDisk() {
-  try { fs.writeFileSync(VOTERS_PERSIST_FILE, JSON.stringify(dbStore.voters.slice(0, 1000), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(VOTERS_PERSIST_FILE, JSON.stringify(dbStore.voters.slice(0, 1000), null, 2), 'utf8'); } catch { }
 }
 function saveSosToDisk() {
-  try { fs.writeFileSync(SOS_PERSIST_FILE, JSON.stringify(dbStore.sosAlerts.slice(0, 200), null, 2), 'utf8'); } catch {}
+  try { fs.writeFileSync(SOS_PERSIST_FILE, JSON.stringify(dbStore.sosAlerts.slice(0, 200), null, 2), 'utf8'); } catch { }
 }
 function saveCommunityToDisk() {
   try {
@@ -781,7 +781,7 @@ function saveCommunityToDisk() {
       ),
       'utf8'
     );
-  } catch {}
+  } catch { }
 }
 
 function saveNotificationsToDisk() {
@@ -1077,10 +1077,25 @@ const server = http.createServer(async (req, res) => {
       if (requesterId) {
         const viewer = dbStore.getUserById(requesterId);
         if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+          const viewerRank = ROLE_RANK[viewer.role] ?? 0;
           cadres = cadres
             .filter((c) => {
               if (c.id === viewer.id) return true;
-              if ((c.approval_status || 'APPROVED') === 'PENDING' && c.requested_leader_id === viewer.id) return true;
+              if ((c.approval_status || 'APPROVED') === 'PENDING') {
+                if (c.requested_leader_id === viewer.id) return true;
+                if (viewerRank === 6 && areaMatches(viewer.division_name_bn, c.division_name_bn)) return true;
+                if (viewerRank === 5 && areaMatches(viewer.district_name_bn, c.district_name_bn)) return true;
+                if (
+                  viewerRank === 4 &&
+                  areaMatches(viewer.district_name_bn, c.district_name_bn) &&
+                  areaMatches(viewer.upazila_name_bn, c.upazila_name_bn)
+                ) return true;
+                if (
+                  viewerRank === 3 &&
+                  areaMatches(viewer.upazila_name_bn, c.upazila_name_bn) &&
+                  areaMatches(viewer.union_name_bn, c.union_name_bn)
+                ) return true;
+              }
               return canCommunicate(viewer, c).allowed;
             })
             .map((c) => maskCadreForViewer(viewer, c));
@@ -1911,8 +1926,8 @@ const server = http.createServer(async (req, res) => {
       const msgPreview = created.text
         ? created.text.slice(0, 95)
         : created.audio_data_url
-        ? '🎙️ একটি ভয়েস মেসেজ পাঠিয়েছেন'
-        : '📷 একটি ছবি পাঠিয়েছেন';
+          ? '🎙️ একটি ভয়েস মেসেজ পাঠিয়েছেন'
+          : '📷 একটি ছবি পাঠিয়েছেন';
       const notiTitle = isBroadcast
         ? `📢 টিম ব্রডকাস্ট — ${created.sender_name}`
         : `💬 ${created.sender_name} আপনাকে মেসেজ পাঠিয়েছেন`;
@@ -3481,7 +3496,7 @@ const server = http.createServer(async (req, res) => {
                 });
               }
             }
-          } catch {}
+          } catch { }
         }
 
         const ctrl = new AbortController();

@@ -45,6 +45,7 @@ interface SidebarProps {
   activeTab: WebTabType;
   onTabChange: (tab: WebTabType) => void;
   pendingDossierCount: number;
+  pendingApprovalCount?: number;
   currentUser: CadreUser;
 }
 
@@ -52,6 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onTabChange,
   pendingDossierCount,
+  pendingApprovalCount = 0,
   currentUser
 }) => {
   const navItems: {
@@ -62,7 +64,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     color?: string;
   }[] = [
     { id: 'overview', label: '১. সারসংক্ষেপ ককপিট', icon: LayoutDashboard },
-    { id: 'cadres', label: '২. কর্মী ও স্মার্ট আইডি', icon: Users },
+    {
+      id: 'cadres',
+      label: '২. কর্মী ও স্মার্ট আইডি',
+      icon: Users,
+      badge: pendingApprovalCount > 0 ? `${pendingApprovalCount} পেন্ডিং` : undefined,
+      color: pendingApprovalCount > 0 ? 'text-amber-400' : undefined
+    },
     {
       id: 'dossiers',
       label: '৩. অভিযোগ ও মামলা',

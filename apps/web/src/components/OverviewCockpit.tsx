@@ -22,6 +22,7 @@ interface OverviewCockpitProps {
   divisions: GeoUnit[];
   recentDossiers: AdverseDossier[];
   fieldTasks: FieldTaskReport[];
+  pendingApprovalCount?: number;
   onNavigateToDossier: (dossierId: string) => void;
   onNavigateToCadres: () => void;
 }
@@ -31,6 +32,7 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
   divisions,
   recentDossiers,
   fieldTasks,
+  pendingApprovalCount = 0,
   onNavigateToDossier,
   onNavigateToCadres,
 }) => {
@@ -50,6 +52,34 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Live Pending Cadre Signup Requests Banner */}
+      {pendingApprovalCount > 0 && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/50 flex flex-wrap items-center justify-between gap-3 shadow-xl shadow-amber-950/20">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+              <Users className="w-5 h-5 animate-pulse" />
+            </div>
+            <div>
+              <div className="text-sm font-extrabold text-white flex items-center gap-2">
+                <span>⏳ নতুন কর্মী সাইনআপ আবেদন: {pendingApprovalCount} জন অনুমোদনের অপেক্ষায়!</span>
+                <span className="text-[10px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-black">
+                  নতুন রিকোয়েস্ট
+                </span>
+              </div>
+              <p className="text-xs text-amber-200/80 mt-0.5">
+                মোবাইল অ্যাপ বা ওয়েব থেকে নতুন কর্মী নিবন্ধন রিকোয়েস্ট এসেছে — যাচাই করে অ্যাপ্রুভ বা বাতিল করুন।
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onNavigateToCadres}
+            className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-all shadow-md shrink-0"
+          >
+            এখনই অ্যাপ্রুভ করুন →
+          </button>
+        </div>
+      )}
+
       {/* Red Alert Banner if real live critical cases exist */}
       {kpis.critical_red_alerts > 0 && topCritical && (
         <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/80 via-slate-900 to-slate-900 border border-rose-500/40 flex items-center justify-between shadow-xl shadow-rose-950/20">

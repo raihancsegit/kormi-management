@@ -66,6 +66,7 @@ export const AuthScreen: React.FC = () => {
   const [regDesignation, setRegDesignation] = useState('তৃণমূল মাঠ কর্মী');
   const [regDivision, setRegDivision] = useState('ঢাকা');
   const [regDistrict, setRegDistrict] = useState('ঢাকা');
+  const [regSuccessMsg, setRegSuccessMsg] = useState<string | null>(null);
 
   // Supabase Modal state
   const [showSupabaseModal, setShowSupabaseModal] = useState(false);
@@ -124,7 +125,8 @@ export const AuthScreen: React.FC = () => {
       return;
     }
 
-    await register({
+    setRegSuccessMsg(null);
+    const ok = await register({
       full_name: regFullName,
       phone: regPhone,
       email: regEmail || undefined,
@@ -136,6 +138,16 @@ export const AuthScreen: React.FC = () => {
       division_name_bn: regDivision,
       district_name_bn: regDistrict
     });
+    if (ok) {
+      setRegSuccessMsg(
+        `✅ ${regFullName} — আপনার নিবন্ধন আবেদন কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন ও এলাকার নেতার কাছে সফলভাবে পাঠানো হয়েছে! অ্যাডমিন অ্যাপ্রুভ করলেই আপনি লগইন করতে পারবেন।`
+      );
+      setRegFullName('');
+      setRegPhone('');
+      setRegNid('');
+      setRegEmail('');
+      setMode('login');
+    }
   };
 
   const handleTestAndSaveSupabase = async () => {
@@ -251,6 +263,14 @@ export const AuthScreen: React.FC = () => {
             <span>নতুন কর্মী রেজিস্ট্রেশন</span>
           </button>
         </div>
+
+        {/* Success Banner after Registration Submitted for Approval */}
+        {regSuccessMsg && (
+          <div className="mb-4 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+            <span>{regSuccessMsg}</span>
+          </div>
+        )}
 
         {/* ================================================================= */}
         {/* MODE 1: LOGIN */}
@@ -396,12 +416,12 @@ export const AuthScreen: React.FC = () => {
                   className="p-2.5 bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 rounded-xl text-left transition-all group"
                 >
                   <div className="text-[11px] font-bold text-white group-hover:text-emerald-400 transition-colors flex items-center justify-between">
-                    <span>মির্জা ফখরুল ইসলাম</span>
+                    <span>মাহবুবউল আলম হানিফ</span>
                     <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded font-mono">
-                      জাতীয়
+                      কেন্দ্রীয়
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-400">মহাসচিব ও কেন্দ্রীয় কোঅর্ডিনেটর</div>
+                  <div className="text-[10px] text-slate-400">কেন্দ্রীয় যুগ্ম সাধারণ সম্পাদক</div>
                 </button>
 
                 <button
@@ -410,12 +430,12 @@ export const AuthScreen: React.FC = () => {
                   className="p-2.5 bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/40 rounded-xl text-left transition-all group"
                 >
                   <div className="text-[11px] font-bold text-white group-hover:text-cyan-400 transition-colors flex items-center justify-between">
-                    <span>সালাহউদ্দিন আহমেদ</span>
+                    <span>মো. আখতারুজ্জামান</span>
                     <span className="text-[9px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 rounded font-mono">
                       বিভাগ
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-400">চট্টগ্রাম বিভাগীয় কার্যালয়</div>
+                  <div className="text-[10px] text-slate-400">চট্টগ্রাম বিভাগীয় সাংগঠনিক সম্পাদক</div>
                 </button>
 
                 <button
