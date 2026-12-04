@@ -1,12 +1,32 @@
 services:
   - type: web
-    name: kormishakti-api
-    env: node
-    plan: free
-    buildCommand: npm install --legacy-peer-deps && npm run build --workspace=@kormi/shared-types && npm run build --workspace=@kormi/database && npm run build --workspace=@kormi/backend
-    startCommand: node apps/backend/dist/server.js
+    name: awami-league-kormi-api
+    runtime: docker
+    dockerfilePath: ./apps/backend/Dockerfile
+    plan: starter
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 4000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_MASTER_KEY
+        generateValue: true
+
+  - type: web
+    name: awami-league-kormi-admin
+    runtime: docker
+    dockerfilePath: ./apps/web/Dockerfile
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: awami-league-kormi-api
+          envVarKey: RENDER_EXTERNAL_URL

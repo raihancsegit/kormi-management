@@ -960,7 +960,7 @@ export class KormiDatabaseStore {
 
   public checkInEvent(
     eventCodeOrId: string,
-    attendee: { cadre_id: string; cadre_name: string; unit_name_bn: string; gps_verified: boolean }
+    attendee: { cadre_id: string; cadre_name: string; unit_name_bn: string; gps_verified: boolean; distance_meters?: number }
   ): PartyEventItem | null {
     const clean = eventCodeOrId.trim().toUpperCase();
     const evt = this.partyEvents.find(

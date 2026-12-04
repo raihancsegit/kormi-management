@@ -12,7 +12,10 @@ import {
   Lock,
   EyeOff,
   FileWarning,
-  AlertOctagon
+  AlertOctagon,
+  Download,
+  Upload,
+  DatabaseBackup
 } from 'lucide-react';
 
 interface SecurityAuditCenterProps {
@@ -31,6 +34,9 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [backups, setBackups] = useState<{ filename: string; size_kb: number; created_at: string; encrypted: boolean }[]>([]);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
 
   const pagedLogs = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -38,8 +44,12 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
   }, [auditLogs, page, pageSize]);
 
   const loadLogs = useCallback(async () => {
-    const logs = await api.getSecurityAuditLogs(currentUser.id);
+    const [logs, bkList] = await Promise.all([
+      api.getSecurityAuditLogs(currentUser.id),
+      api.getEncryptedBackups()
+    ]);
     setAuditLogs(logs);
+    setBackups(bkList);
   }, [currentUser.id]);
 
   useEffect(() => {
@@ -155,6 +165,105 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
             {statusMsg}
           </div>
         )}
+      </div>
+
+      {/* Automated Daily AES-256-GCM Encrypted Backup & Restore */}
+      <div className="glass-card rounded-2xl p-5 border border-emerald-500/35 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black text-emerald-300 flex items-center gap-2">
+              <DatabaseBackup className="w-4 h-4" /> 🔐 অটোমেটিক দৈনিক AES-256 এনক্রিপ্টেড ব্যাকআপ ও রিস্টোর
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              সার্ভার প্রতিদিন স্বয়ংক্রিয়ভাবে সব কর্মী, কারাবন্দি, ডসিয়ার ও নির্দেশনার AES-256-GCM এনক্রিপ্টেড স্ন্যাপশট সংরক্ষণ করে (সর্বশেষ ১৪ দিন)।
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5 text-cyan-400" />
+              <span>ফাইল থেকে রিস্টোর (.enc)</span>
+              <input
+                type="file"
+                accept=".json,.enc"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const txt = await f.text();
+                  setBackupBusy(true);
+                  const res = await api.restoreEncryptedBackup({ encrypted_payload: txt });
+                  setBackupBusy(false);
+                  setBackupMsg(res.message || 'সম্পন্ন');
+                  loadLogs();
+                }}
+              />
+            </label>
+            <button
+              disabled={backupBusy}
+              onClick={async () => {
+                setBackupBusy(true);
+                setBackupMsg(null);
+                const res = await api.createEncryptedBackup();
+                setBackupBusy(false);
+                setBackupMsg(res.message || 'ব্যাকআপ তৈরি হয়েছে');
+                loadLogs();
+              }}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{backupBusy ? '⏳ ব্যাকআপ হচ্ছে...' : '💾 এখনই এনক্রিপ্টেড ব্যাকআপ নিন'}</span>
+            </button>
+          </div>
+        </div>
+        {backupMsg && (
+          <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+            {backupMsg}
+          </div>
+        )}
+        <div className="space-y-2">
+          {backups.slice(0, 6).map((b) => (
+            <div key={b.filename} className="p-3 rounded-xl bg-obsidian-950 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="font-mono font-bold text-white">{b.filename}</span>
+                <span className="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
+                  AES-256-GCM • {b.size_kb} KB
+                </span>
+                <div className="text-[10px] text-slate-400 mt-0.5">তৈরির সময়: {b.created_at}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={async () => {
+                    const dl = await api.downloadEncryptedBackup(b.filename);
+                    if (!dl) return;
+                    const blob = new Blob([dl.encrypted_payload], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = dl.filename;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold"
+                >
+                  ⬇️ ডাউনলোড
+                </button>
+                <button
+                  disabled={backupBusy}
+                  onClick={async () => {
+                    setBackupBusy(true);
+                    const res = await api.restoreEncryptedBackup({ filename: b.filename });
+                    setBackupBusy(false);
+                    setBackupMsg(res.message || 'রিস্টোর সম্পন্ন');
+                    loadLogs();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 font-bold"
+                >
+                  ♻️ রিস্টোর
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Live Immutable Security Audit Log */}

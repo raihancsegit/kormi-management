@@ -492,6 +492,7 @@ export interface PartyEventItem {
   scheduled_at: string;
   latitude?: number;
   longitude?: number;
+  geofence_radius_m?: number;
   points_reward: number;
   attendees: {
     cadre_id: string;
@@ -499,6 +500,7 @@ export interface PartyEventItem {
     unit_name_bn: string;
     checked_in_at: string;
     gps_verified: boolean;
+    distance_meters?: number;
   }[];
   status: 'ACTIVE' | 'CLOSED';
 }

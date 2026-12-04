@@ -42,6 +42,8 @@ const MEDIA_MONITOR_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-monit
 const MEDIA_CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-config.enc.json');
 const SAFETY_CHECKINS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-safety-checkins.enc.json');
 const DIRECTIVES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-directives-store.json');
+const EVENTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-events-store.json');
+const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -399,6 +401,12 @@ try {
       dbStore.partyDirectives = savedDir;
     }
   }
+  if (fs.existsSync(EVENTS_PERSIST_FILE)) {
+    const savedEvt = JSON.parse(fs.readFileSync(EVENTS_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedEvt) && savedEvt.length > 0) {
+      dbStore.partyEvents = savedEvt;
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
 }
@@ -415,6 +423,84 @@ function saveSafetyCheckInsToDisk() {
 function saveDirectivesToDisk() {
   try { fs.writeFileSync(DIRECTIVES_PERSIST_FILE, JSON.stringify(dbStore.partyDirectives.slice(0, 300), null, 2), 'utf8'); } catch { }
 }
+function saveEventsToDisk() {
+  try { fs.writeFileSync(EVENTS_PERSIST_FILE, JSON.stringify(dbStore.partyEvents.slice(0, 300), null, 2), 'utf8'); } catch { }
+}
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function createEncryptedBackup(label = 'auto'): { filename: string; size_kb: number; created_at: string } {
+  if (!fs.existsSync(BACKUPS_DIR)) fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `kormi-backup-${label}-${stamp}.kormi.enc.json`;
+  const fullPath = path.join(BACKUPS_DIR, filename);
+  const snapshot = {
+    version: '1.0.0',
+    exported_at: now.toISOString(),
+    trigger: label,
+    data: {
+      users: dbStore.users,
+      detentionRecords: dbStore.detentionRecords,
+      dossiers: dbStore.dossiers,
+      partyDirectives: dbStore.partyDirectives,
+      safetyCheckIns: dbStore.safetyCheckIns,
+      fieldTasks: dbStore.fieldTasks,
+      e10Tallies: dbStore.e10Tallies,
+      voters: dbStore.voters,
+      partyEvents: dbStore.partyEvents,
+      fundTransactions: dbStore.fundTransactions,
+      bloodRequests: dbStore.bloodRequests,
+      teamMessages: dbStore.teamMessages,
+      notifications: dbStore.notifications,
+      pointActivities: dbStore.pointActivities,
+      securityAuditLogs: dbStore.securityAuditLogs,
+      socialMonitorEntries: dbStore.socialMonitorEntries,
+      appConfig: dbStore.getAppConfig()
+    }
+  };
+  const encrypted = encryptJsonAtRest(snapshot);
+  fs.writeFileSync(fullPath, encrypted, 'utf8');
+
+  // Keep latest 14 backups to prevent disk bloat
+  try {
+    const files = fs
+      .readdirSync(BACKUPS_DIR)
+      .filter((f) => f.endsWith('.kormi.enc.json'))
+      .sort()
+      .reverse();
+    for (const old of files.slice(14)) {
+      fs.unlinkSync(path.join(BACKUPS_DIR, old));
+    }
+  } catch {}
+
+  const sizeKb = Math.max(1, Math.round(Buffer.byteLength(encrypted, 'utf8') / 1024));
+  return { filename, size_kb: sizeKb, created_at: now.toLocaleString('bn-BD') };
+}
+
+function runDailyBackupCheck() {
+  try {
+    if (!fs.existsSync(BACKUPS_DIR)) fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    const todayPrefix = `kormi-backup-daily-${new Date().toISOString().slice(0, 10)}`;
+    const existsToday = fs.readdirSync(BACKUPS_DIR).some((f) => f.startsWith(todayPrefix));
+    if (!existsToday) {
+      createEncryptedBackup('daily');
+    }
+  } catch (e) {
+    console.warn('[Backup] Daily backup check warning:', e);
+  }
+}
+setTimeout(runDailyBackupCheck, 8000);
+setInterval(runDailyBackupCheck, 24 * 60 * 60 * 1000);
 
 function doesCadreMatchDirective(user: CadreUser, d: PartyDirectiveItem): boolean {
   if (d.target_wing && d.target_wing !== 'ALL' && (user.wing || 'AWAMI_LEAGUE') !== d.target_wing) {
@@ -2468,33 +2554,70 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, data: updated });
     }
 
-    // 25. QR Event Attendance & Merit Leaderboard (Paginated)
+    // 25. QR Event Attendance & Merit Leaderboard (with Optional GPS Geofencing!)
     if (pathname === '/api/events' && method === 'GET') {
       return sendList(res, dbStore.getPartyEvents(), urlObj);
     }
     if (pathname === '/api/events' && method === 'POST') {
       const body = await parseJsonBody(req);
+      const radiusM = body.geofence_radius_m ? Number(body.geofence_radius_m) : 0;
       const created = dbStore.createPartyEvent({
         title_bn: body.title_bn || 'সাংগঠনিক প্রস্তুতি সভা',
         event_type: body.event_type || 'MEETING',
         unit_name_bn: body.unit_name_bn || 'কেন্দ্রীয় ইউনিট',
         organizer_name: body.organizer_name || 'নেতা',
         scheduled_at: body.scheduled_at || 'আজ বিকাল ৪:০০',
-        latitude: body.latitude,
-        longitude: body.longitude,
+        latitude: body.latitude !== undefined ? Number(body.latitude) : undefined,
+        longitude: body.longitude !== undefined ? Number(body.longitude) : undefined,
+        geofence_radius_m: radiusM > 0 ? radiusM : undefined,
         points_reward: Number(body.points_reward) || 50
       });
+      saveEventsToDisk();
       return sendJson(res, 201, { success: true, data: created });
     }
     if (pathname === '/api/events/checkin' && method === 'POST') {
       const body = await parseJsonBody(req);
-      const updated = dbStore.checkInEvent(body.event_code || body.event_id || '', {
+      const codeOrId = String(body.event_code || body.event_id || '').trim();
+      const targetEvt = dbStore
+        .getPartyEvents()
+        .find((e) => e.id === codeOrId || e.event_code.toUpperCase() === codeOrId.toUpperCase());
+      if (!targetEvt) {
+        return sendJson(res, 404, { success: false, error: 'সঠিক ইভেন্ট QR কোড পাওয়া যায়নি।' });
+      }
+
+      let distMeters: number | undefined;
+      if (
+        targetEvt.geofence_radius_m &&
+        targetEvt.geofence_radius_m > 0 &&
+        typeof targetEvt.latitude === 'number' &&
+        typeof targetEvt.longitude === 'number'
+      ) {
+        const lat = Number(body.latitude);
+        const lng = Number(body.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || body.gps_verified === false) {
+          return sendJson(res, 403, {
+            success: false,
+            error: `📍 জিওফেন্সিং সক্রিয় (${targetEvt.geofence_radius_m} মিটার): এই কর্মসূচিতে হাজিরা দিতে আপনার ফোনের লাইভ GPS লোকেশন চালু থাকতে হবে।`
+          });
+        }
+        distMeters = Math.round(haversineMeters(targetEvt.latitude, targetEvt.longitude, lat, lng));
+        if (distMeters > targetEvt.geofence_radius_m) {
+          return sendJson(res, 403, {
+            success: false,
+            error: `🚫 আপনি কর্মসূচির নির্ধারিত স্থান থেকে ${distMeters} মিটার দূরে আছেন (অনুমোদিত সীমা: ${targetEvt.geofence_radius_m} মিটার)। অনুগ্রহ করে সরাসরি মিটিং/সমাবেশের স্থানে গিয়ে হাজিরা দিন।`
+          });
+        }
+      }
+
+      const updated = dbStore.checkInEvent(codeOrId, {
         cadre_id: body.cadre_id || 'user-007',
         cadre_name: body.cadre_name || 'কর্মী',
         unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
-        gps_verified: body.gps_verified ?? true
+        gps_verified: body.gps_verified ?? true,
+        distance_meters: distMeters
       });
       if (!updated) return sendJson(res, 404, { success: false, error: 'সঠিক ইভেন্ট QR কোড পাওয়া যায়নি।' });
+      saveEventsToDisk();
       saveCadresToDisk();
       savePointsToDisk();
       return sendJson(res, 200, { success: true, data: updated });
@@ -4180,6 +4303,134 @@ const server = http.createServer(async (req, res) => {
           acknowledged_by_me: updated.acknowledged_by_ids.includes(cadreId)
         }
       });
+    }
+
+    // =========================================================================
+    // 42. AUTOMATED DAILY AES-256-GCM ENCRYPTED BACKUP & RESTORE
+    // =========================================================================
+    if (pathname === '/api/security/backups' && method === 'GET') {
+      if (!fs.existsSync(BACKUPS_DIR)) fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+      const items = fs
+        .readdirSync(BACKUPS_DIR)
+        .filter((f) => f.endsWith('.kormi.enc.json'))
+        .sort()
+        .reverse()
+        .map((f) => {
+          const st = fs.statSync(path.join(BACKUPS_DIR, f));
+          return {
+            filename: f,
+            size_kb: Math.max(1, Math.round(st.size / 1024)),
+            created_at: new Date(st.mtimeMs).toLocaleString('bn-BD'),
+            encrypted: true
+          };
+        });
+      return sendJson(res, 200, { success: true, data: items });
+    }
+
+    if (pathname === '/api/security/backups/create' && method === 'POST') {
+      const meta = createEncryptedBackup('manual');
+      const actorId = authToken?.sub || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      dbStore.addAuditLog({
+        actor_id: actorId,
+        actor_name: actor?.full_name || 'কেন্দ্রীয় অ্যাডমিন',
+        actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+        action: 'PRIVACY_UPDATED',
+        target_id: meta.filename,
+        target_label_bn: `💾 এনক্রিপ্টেড ব্যাকআপ তৈরি: ${meta.filename} (${meta.size_kb} KB)`,
+        ip_address: ip,
+        severity: 'INFO'
+      });
+      saveAuditLogsToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: `AES-256-GCM এনক্রিপ্টেড ব্যাকআপ তৈরি হয়েছে: ${meta.filename}`,
+        data: meta
+      });
+    }
+
+    if (pathname === '/api/security/backups/download' && method === 'GET') {
+      const rawName = path.basename(urlObj.searchParams.get('file') || '');
+      if (!rawName || !/^kormi-backup-[a-zA-Z0-9_-]+\.kormi\.enc\.json$/.test(rawName)) {
+        return sendJson(res, 400, { success: false, error: 'অবৈধ ব্যাকআপ ফাইল নাম।' });
+      }
+      const fullPath = path.join(BACKUPS_DIR, rawName);
+      if (!fs.existsSync(fullPath)) {
+        return sendJson(res, 404, { success: false, error: 'ব্যাকআপ ফাইল পাওয়া যায়নি।' });
+      }
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      return sendJson(res, 200, { success: true, data: { filename: rawName, encrypted_payload: raw } });
+    }
+
+    if (pathname === '/api/security/backups/restore' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      let rawPayload = typeof body.encrypted_payload === 'string' ? body.encrypted_payload : '';
+      if (!rawPayload && body.filename) {
+        const cleanName = path.basename(String(body.filename));
+        if (/^kormi-backup-[a-zA-Z0-9_-]+\.kormi\.enc\.json$/.test(cleanName)) {
+          const p = path.join(BACKUPS_DIR, cleanName);
+          if (fs.existsSync(p)) rawPayload = fs.readFileSync(p, 'utf8');
+        }
+      }
+      if (!rawPayload) {
+        return sendJson(res, 400, { success: false, error: 'বৈধ এনক্রিপ্টেড ব্যাকআপ ফাইল বা পেলোড দিন।' });
+      }
+      try {
+        const parsed = decryptJsonAtRest<any>(rawPayload);
+        const d = parsed?.data;
+        if (!d || !Array.isArray(d.users)) {
+          return sendJson(res, 400, { success: false, error: 'ব্যাকআপ ডিক্রিপ্ট করা যায়নি অথবা ফরম্যাট সঠিক নয়।' });
+        }
+        if (Array.isArray(d.users)) dbStore.users = d.users;
+        if (Array.isArray(d.detentionRecords)) dbStore.detentionRecords = d.detentionRecords;
+        if (Array.isArray(d.dossiers)) dbStore.dossiers = d.dossiers;
+        if (Array.isArray(d.partyDirectives)) dbStore.partyDirectives = d.partyDirectives;
+        if (Array.isArray(d.safetyCheckIns)) dbStore.safetyCheckIns = d.safetyCheckIns;
+        if (Array.isArray(d.fieldTasks)) dbStore.fieldTasks = d.fieldTasks;
+        if (Array.isArray(d.e10Tallies)) dbStore.e10Tallies = d.e10Tallies;
+        if (Array.isArray(d.voters)) dbStore.voters = d.voters;
+        if (Array.isArray(d.partyEvents)) dbStore.partyEvents = d.partyEvents;
+        if (Array.isArray(d.teamMessages)) dbStore.teamMessages = d.teamMessages;
+        if (Array.isArray(d.notifications)) dbStore.notifications = d.notifications;
+        if (Array.isArray(d.pointActivities)) dbStore.pointActivities = d.pointActivities;
+        if (Array.isArray(d.socialMonitorEntries)) dbStore.socialMonitorEntries = d.socialMonitorEntries;
+        if (d.appConfig) dbStore.updateAppConfig(d.appConfig);
+
+        saveCadresToDisk();
+        saveDetentionsToDisk();
+        saveDossiersToDisk();
+        saveDirectivesToDisk();
+        saveSafetyCheckInsToDisk();
+        saveFieldTasksToDisk();
+        saveE10ToDisk();
+        saveVotersToDisk();
+        saveEventsToDisk();
+        saveMessagesToDisk();
+        saveNotificationsToDisk();
+        savePointsToDisk();
+        saveConfigToDisk();
+
+        const actorId = authToken?.sub || 'user-001';
+        const actor = dbStore.getUserById(actorId);
+        dbStore.addAuditLog({
+          actor_id: actorId,
+          actor_name: actor?.full_name || 'কেন্দ্রীয় অ্যাডমিন',
+          actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+          action: 'PRIVACY_UPDATED',
+          target_id: body.filename || 'uploaded-backup',
+          target_label_bn: `♻️ এনক্রিপ্টেড ব্যাকআপ রিস্টোর সম্পন্ন (${d.users.length} জন কর্মী)`,
+          ip_address: ip,
+          severity: 'WARNING'
+        });
+        saveAuditLogsToDisk();
+
+        return sendJson(res, 200, {
+          success: true,
+          message: `✅ ব্যাকআপ সফলভাবে রিস্টোর সম্পন্ন হয়েছে (${d.users.length} জন কর্মী, ${d.detentionRecords?.length || 0}টি কারাবন্দি রেকর্ড)!`
+        });
+      } catch {
+        return sendJson(res, 400, { success: false, error: 'ব্যাকআপ ডিক্রিপশন ব্যর্থ হয়েছে — সঠিক এনক্রিপ্টেড ফাইল দিন।' });
+      }
     }
 
     // Fallthrough 404

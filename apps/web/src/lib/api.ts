@@ -1329,5 +1329,70 @@ export const api = {
     } catch {
       return { ok: false, message: 'নির্দেশনা পাঠানো যায়নি।' };
     }
+  },
+
+  getEncryptedBackups: async (): Promise<
+    { filename: string; size_kb: number; created_at: string; encrypted: boolean }[]
+  > => {
+    try {
+      const res = await fetch(`${API_BASE}/security/backups`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createEncryptedBackup: async (): Promise<{
+    ok: boolean;
+    message?: string;
+    data?: { filename: string; size_kb: number; created_at: string };
+  }> => {
+    try {
+      const res = await fetch(`${API_BASE}/security/backups/create`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error, data: json.data };
+    } catch {
+      return { ok: false, message: 'ব্যাকআপ তৈরি করা যায়নি।' };
+    }
+  },
+
+  downloadEncryptedBackup: async (
+    filename: string
+  ): Promise<{ filename: string; encrypted_payload: string } | null> => {
+    try {
+      const res = await fetch(
+        `${API_BASE}/security/backups/download?file=${encodeURIComponent(filename)}`,
+        {
+          headers: buildHeaders(),
+          signal: AbortSignal.timeout(8000)
+        }
+      );
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  restoreEncryptedBackup: async (payload: {
+    filename?: string;
+    encrypted_payload?: string;
+  }): Promise<{ ok: boolean; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/security/backups/restore`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error };
+    } catch {
+      return { ok: false, message: 'ব্যাকআপ রিস্টোর করা যায়নি।' };
+    }
   }
 };

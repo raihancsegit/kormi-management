@@ -72,6 +72,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   const [events, setEvents] = useState<PartyEventItem[]>([]);
   const [checkInCode, setCheckInCode] = useState('KS-SAVAR-2026');
   const [newEventTitle, setNewEventTitle] = useState('');
+  const [newEventRadius, setNewEventRadius] = useState<number>(500);
 
   // 4. Poster Studio State
   const [templates, setTemplates] = useState<PosterTemplate[]>([]);
@@ -230,12 +231,14 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
   const handleQrCheckIn = async () => {
     if (!checkInCode.trim()) return;
     const gps = await getRealGpsLocation();
-    const { event, synced } = await mobileApi.checkInEvent({
+    const { event, synced, error } = await mobileApi.checkInEvent({
       event_code: checkInCode.trim(),
       cadre_id: currentUser.id,
       cadre_name: currentUser.full_name,
       unit_name_bn: currentUser.unit_name_bn || 'মাঠ ইউনিট',
       gps_verified: gps.isRealGps,
+      latitude: gps.latitude,
+      longitude: gps.longitude,
     });
     if (!synced) {
       onOfflineQueued();
@@ -243,7 +246,10 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
       return;
     }
     if (!event) {
-      Alert.alert('ভুল ইভেন্ট কোড', 'সঠিক ইভেন্ট QR কোড লিখুন (টেস্ট কোড: KS-SAVAR-2026)।');
+      Alert.alert(
+        error?.includes('দূরে') || error?.includes('জিওফেন্সিং') ? '📍 নির্ধারিত স্থানের বাইরে' : 'ভুল ইভেন্ট কোড',
+        error || 'সঠিক ইভেন্ট QR কোড লিখুন (টেস্ট কোড: KS-SAVAR-2026)।'
+      );
       return;
     }
     setEvents((prev) => prev.map((e) => (e.id === event.id ? event : e)));
@@ -264,6 +270,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
       scheduled_at: 'আজকের কর্মসূচি',
       latitude: gps.latitude,
       longitude: gps.longitude,
+      geofence_radius_m: newEventRadius > 0 ? newEventRadius : undefined,
       points_reward: 50,
     });
     setEvents((prev) => [created, ...prev]);
@@ -597,6 +604,27 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
                   placeholder="কর্মসূচির নাম (যেমন: তেঁতুলঝোড়া উঠান বৈঠক)"
                   placeholderTextColor="#64748b"
                 />
+                <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '700', marginTop: 8, marginBottom: 4 }}>
+                  📍 জিপিএস জিওফেন্সিং সীমা (ভুয়া হাজিরা রোধে):
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 4 }}>
+                  {[
+                    { r: 0, lbl: 'যেকোনো স্থান' },
+                    { r: 200, lbl: '২০০ মি.' },
+                    { r: 500, lbl: '৫০০ মি.' },
+                    { r: 1000, lbl: '১ কি.মি.' },
+                  ].map((opt) => (
+                    <TouchableOpacity
+                      key={opt.r}
+                      onPress={() => setNewEventRadius(opt.r)}
+                      style={[styles.miniChip, { flex: 1, alignItems: 'center' }, newEventRadius === opt.r && styles.miniChipActive]}
+                    >
+                      <Text style={[styles.miniChipText, newEventRadius === opt.r && styles.miniChipTextActive]}>
+                        {opt.lbl}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
                 <TouchableOpacity
                   style={[styles.primaryBtn, { backgroundColor: '#0e7490' }]}
                   onPress={handleCreateQrEvent}

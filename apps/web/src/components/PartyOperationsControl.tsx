@@ -59,6 +59,9 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
 
   const [newEvtTitle, setNewEvtTitle] = useState('');
   const [newEvtUnit, setNewEvtUnit] = useState('কেন্দ্রীয় / জেলা ইউনিট');
+  const [newEvtRadius, setNewEvtRadius] = useState('500');
+  const [newEvtLat, setNewEvtLat] = useState('23.8103');
+  const [newEvtLng, setNewEvtLng] = useState('90.4125');
 
   const [newTplTitle, setNewTplTitle] = useState('');
   const [newTplSlogan, setNewTplSlogan] = useState('');
@@ -140,12 +143,16 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEvtTitle.trim()) return;
+    const rad = Number(newEvtRadius) || 0;
     const created = await api.createPartyEvent({
       title_bn: newEvtTitle.trim(),
       event_type: 'MEETING',
       unit_name_bn: newEvtUnit.trim(),
       organizer_name: currentUser.full_name,
       scheduled_at: 'আজকের কর্মসূচি',
+      latitude: rad > 0 ? Number(newEvtLat) || 23.8103 : undefined,
+      longitude: rad > 0 ? Number(newEvtLng) || 90.4125 : undefined,
+      geofence_radius_m: rad > 0 ? rad : undefined,
       points_reward: 50,
     });
     setEvents((prev) => [created, ...prev]);
@@ -486,35 +493,88 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
           <div className="lg:col-span-7 space-y-4">
             <form
               onSubmit={handleCreateEvent}
-              className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 flex flex-col sm:flex-row gap-2.5 text-xs"
+              className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2.5 text-xs"
             >
-              <input
-                type="text"
-                required
-                value={newEvtTitle}
-                onChange={(e) => setNewEvtTitle(e.target.value)}
-                placeholder="নতুন কেন্দ্রীয়/জেলা মিটিং বা মিছিলের নাম..."
-                className="flex-1 px-3.5 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
-              />
-              <input
-                type="text"
-                value={newEvtUnit}
-                onChange={(e) => setNewEvtUnit(e.target.value)}
-                className="sm:w-44 px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0"
-              >
-                + QR ইভেন্ট তৈরি
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={newEvtTitle}
+                  onChange={(e) => setNewEvtTitle(e.target.value)}
+                  placeholder="নতুন কেন্দ্রীয়/জেলা মিটিং বা মিছিলের নাম..."
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                />
+                <input
+                  type="text"
+                  value={newEvtUnit}
+                  onChange={(e) => setNewEvtUnit(e.target.value)}
+                  className="sm:w-44 px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={newEvtRadius}
+                  onChange={(e) => setNewEvtRadius(e.target.value)}
+                  className="px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                >
+                  <option value="0">📍 জিওফেন্সিং: যেকোনো স্থান</option>
+                  <option value="200">📍 জিওফেন্সিং: ২০০ মিটার</option>
+                  <option value="500">📍 জিওফেন্সিং: ৫০০ মিটার</option>
+                  <option value="1000">📍 জিওফেন্সিং: ১ কি.মি.</option>
+                </select>
+                {Number(newEvtRadius) > 0 && (
+                  <>
+                    <input
+                      type="text"
+                      value={newEvtLat}
+                      onChange={(e) => setNewEvtLat(e.target.value)}
+                      placeholder="Lat"
+                      className="w-24 px-2.5 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={newEvtLng}
+                      onChange={(e) => setNewEvtLng(e.target.value)}
+                      placeholder="Lng"
+                      className="w-24 px-2.5 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                          navigator.geolocation.getCurrentPosition((pos) => {
+                            setNewEvtLat(pos.coords.latitude.toFixed(5));
+                            setNewEvtLng(pos.coords.longitude.toFixed(5));
+                          });
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold"
+                    >
+                      📡 আমার GPS
+                    </button>
+                  </>
+                )}
+                <button
+                  type="submit"
+                  className="ml-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0"
+                >
+                  + QR ইভেন্ট তৈরি
+                </button>
+              </div>
             </form>
 
             {pagedEvents.map((ev) => (
               <div key={ev.id} className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-black text-white">{ev.title_bn}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-black text-white">{ev.title_bn}</h3>
+                      {ev.geofence_radius_m && ev.geofence_radius_m > 0 && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
+                          📍 জিওফেন্সিং: {ev.geofence_radius_m} মিটার
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-400">
                       {ev.unit_name_bn} • আয়োজক: {ev.organizer_name} • {ev.scheduled_at}
                     </p>

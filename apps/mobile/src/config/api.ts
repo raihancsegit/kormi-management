@@ -1107,18 +1107,20 @@ export const mobileApi = {
     cadre_name: string;
     unit_name_bn: string;
     gps_verified: boolean;
-  }): Promise<{ event: PartyEventItem | null; synced: boolean }> => {
+    latitude?: number;
+    longitude?: number;
+  }): Promise<{ event: PartyEventItem | null; synced: boolean; error?: string }> => {
     try {
       const res = await fetch(`${activeApiBase}/events/checkin`, {
         method: 'POST',
         headers: API_HEADERS,
         body: JSON.stringify(payload),
       });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
-        const json = await res.json();
         return { event: json.data, synced: true };
       }
-      return { event: null, synced: true };
+      return { event: null, synced: true, error: json.error };
     } catch {
       await enqueueOfflineRequest({
         endpoint: '/events/checkin',
