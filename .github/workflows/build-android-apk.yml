@@ -43,8 +43,8 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
           yes | ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
-      - name: Install Mobile dependencies
-        run: npm install --legacy-peer-deps
+      - name: Install Mobile dependencies (isolated from root Windows lockfile)
+        run: npm install --workspaces=false --no-package-lock --legacy-peer-deps
 
       - name: Optional API URL override
         if: ${{ github.event.inputs.api_url != '' }}
