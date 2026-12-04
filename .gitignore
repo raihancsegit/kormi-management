@@ -34,3 +34,7 @@ lerna-debug.log*
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Runtime local backend backups & state
+apps/backend/backups/
+apps/backend/kormi-*.json

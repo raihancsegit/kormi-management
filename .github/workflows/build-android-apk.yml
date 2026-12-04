@@ -9,9 +9,9 @@ on:
         default: ''
   push:
     branches: [ main, master ]
-    paths:
-      - 'apps/mobile/**'
-      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
@@ -88,9 +88,20 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           ls -lh release-output/AwamiLeague-Kormi-App-v1.0.0.apk
 
-      - name: Upload Downloadable APK
+      - name: Upload Downloadable APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AwamiLeague-Kormi-App-v1.0.0-APK
           path: apps/mobile/release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           retention-days: 30
+
+      - name: Publish Direct Public Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-latest
+          name: "বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ v1.0.0"
+          body: "অফিশিয়াল লোগো, কালার থিম, ১৩টি উইং, স্তরভিত্তিক নির্দেশনা ও জিওফেন্সিং হাজিরাসহ সর্বশেষ Android APK।"
+          files: apps/mobile/release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
