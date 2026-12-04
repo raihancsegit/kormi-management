@@ -22,7 +22,17 @@ import {
   Share2,
   Sparkles
 } from 'lucide-react';
-import { CadreUser, GeoUnit, PointActivityEntry, UserRole } from '@kormi/shared-types';
+import {
+  CadreUser,
+  GeoUnit,
+  PARTY_WING_COLORS,
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
+  PartyWing,
+  PointActivityEntry,
+  UserRole,
+} from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { exportSmartIdCardPdf } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
@@ -55,6 +65,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
+  const [selectedWing, setSelectedWing] = useState<PartyWing | 'ALL'>('ALL');
   const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [approvalNoteDraft, setApprovalNoteDraft] = useState('কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন কর্তৃক পরিচয় যাচাই ও অনুমোদিত।');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
@@ -129,6 +140,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newPhone, setNewPhone] = useState('');
   const [newNid, setNewNid] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('CADRE_VILLAGE');
+  const [newWing, setNewWing] = useState<PartyWing>('AWAMI_LEAGUE');
   const [newDesignation, setNewDesignation] = useState('তৃণমূল মাঠ কর্মী');
   const [newDivision, setNewDivision] = useState('ঢাকা');
   const [newDistrict, setNewDistrict] = useState('ঢাকা');
@@ -156,6 +168,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) return false;
         if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
         if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
+        if (selectedWing !== 'ALL' && (c.wing || 'AWAMI_LEAGUE') !== selectedWing) return false;
         if (searchQuery) {
           const q = searchQuery.toLowerCase();
           const matchName = c.full_name.toLowerCase().includes(q);
@@ -164,16 +177,17 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           const matchNid = c.nid_number ? c.nid_number.includes(q) : false;
           const matchUnit = c.unit_name_bn ? c.unit_name_bn.toLowerCase().includes(q) : false;
           const matchApprover = c.approved_by_name ? c.approved_by_name.toLowerCase().includes(q) : false;
-          return matchName || matchPhone || matchEmail || matchNid || matchUnit || matchApprover;
+          const matchWing = PARTY_WING_LABELS_BN[c.wing || 'AWAMI_LEAGUE'].toLowerCase().includes(q);
+          return matchName || matchPhone || matchEmail || matchNid || matchUnit || matchApprover || matchWing;
         }
         return true;
       }),
-    [cadres, approvalFilter, selectedDivision, selectedRole, searchQuery]
+    [cadres, approvalFilter, selectedDivision, selectedRole, selectedWing, searchQuery]
   );
 
   useEffect(() => {
     setTablePage(1);
-  }, [searchQuery, selectedDivision, selectedRole, approvalFilter]);
+  }, [searchQuery, selectedDivision, selectedRole, selectedWing, approvalFilter]);
 
   const pagedCadres = useMemo(() => {
     const start = (tablePage - 1) * tablePageSize;
@@ -200,6 +214,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       'NID নম্বর',
       'রক্তের গ্রুপ',
       'পদবী',
+      'সংগঠন / উইং',
       'সাংগঠনিক স্তর',
       'ইউনিট / এলাকা',
       'বিভাগ',
@@ -219,6 +234,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       safeCsvCell(c.nid_number || ''),
       safeCsvCell(c.blood_group || ''),
       safeCsvCell(c.designation_bn || ''),
+      safeCsvCell(PARTY_WING_LABELS_BN[c.wing || 'AWAMI_LEAGUE']),
       safeCsvCell(c.role),
       safeCsvCell(c.unit_name_bn || ''),
       safeCsvCell(c.division_name_bn || ''),
@@ -293,6 +309,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         phone: newPhone,
         nid_number: newNid || '19952692500000',
         role: newRole,
+        wing: newWing,
         designation_bn: newDesignation,
         division_name_bn: newDivision,
         district_name_bn: newDistrict,
@@ -368,6 +385,12 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
                       {p.designation_bn || p.role}
+                    </span>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded-full font-bold text-white"
+                      style={{ backgroundColor: PARTY_WING_COLORS[p.wing || 'AWAMI_LEAGUE'] }}
+                    >
+                      {PARTY_WING_SHORT_BN[p.wing || 'AWAMI_LEAGUE']}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono">
@@ -474,6 +497,20 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
           </select>
 
+          {/* Wing / League Filter */}
+          <select
+            value={selectedWing}
+            onChange={(e) => setSelectedWing(e.target.value as PartyWing | 'ALL')}
+            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
+          >
+            <option value="ALL">সকল সংগঠন / উইং ({PARTY_WING_LIST.length}টি)</option>
+            {PARTY_WING_LIST.map((w) => (
+              <option key={w} value={w}>
+                {PARTY_WING_LABELS_BN[w]}
+              </option>
+            ))}
+          </select>
+
           {/* Action: Export CSV */}
           <button
             onClick={handleExportCsv}
@@ -555,13 +592,21 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                     </div>
                   </td>
 
-                  {/* Role */}
+                  {/* Role & Wing */}
                   <td className="py-3.5 px-4">
                     <div className="font-semibold text-slate-200">
                       {cadre.designation_bn || 'সক্রিয় কর্মী'}
                     </div>
-                    <div className="text-[10px] text-emerald-400 font-mono font-medium mt-0.5">
-                      {cadre.role}
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span
+                        className="text-[10px] px-2 py-0.5 rounded-full font-bold text-white whitespace-nowrap"
+                        style={{ backgroundColor: PARTY_WING_COLORS[cadre.wing || 'AWAMI_LEAGUE'] }}
+                      >
+                        {PARTY_WING_SHORT_BN[cadre.wing || 'AWAMI_LEAGUE']}
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-mono font-medium">
+                        {cadre.role}
+                      </span>
                     </div>
                   </td>
 
@@ -703,16 +748,19 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
               {/* Card Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#006A4E] border border-rose-500/60 flex items-center justify-center font-black text-sm">
-                    ⛵
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/al-logo.png"
+                    alt="আওয়ামী লীগ লোগো"
+                    className="w-8 h-8 rounded-full bg-white p-0.5 border border-rose-500 object-contain shrink-0"
+                  />
                   <div>
                     <div className="text-xs font-black tracking-wider uppercase">
                       বাংলাদেশ আওয়ামী লীগ
                     </div>
                     <div className="text-[9px] text-emerald-400">
-                      জয় বাংলা • জয় বঙ্গবন্ধু
+                      {PARTY_WING_LABELS_BN[activeCadreForModal.wing || 'AWAMI_LEAGUE']}
                     </div>
                   </div>
                 </div>
@@ -758,6 +806,30 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   <QrCode className="w-10 h-10 text-slate-950" />
                 </div>
               </div>
+            </div>
+
+            {/* Quick Wing / Associate Organization Reassignment */}
+            <div className="p-3 rounded-2xl bg-obsidian-950 border border-slate-800 flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 font-bold whitespace-nowrap">সংগঠন / উইং:</span>
+              <select
+                value={activeCadreForModal.wing || 'AWAMI_LEAGUE'}
+                onChange={(e) => {
+                  const nextWing = e.target.value as PartyWing;
+                  onUpdateStatus(activeCadreForModal.id, { wing: nextWing });
+                  setActiveCadreForModal({ ...activeCadreForModal, wing: nextWing });
+                  setActionSuccessMsg(
+                    `${activeCadreForModal.full_name}-এর সংগঠন "${PARTY_WING_LABELS_BN[nextWing]}" হিসেবে সংরক্ষণ করা হয়েছে।`
+                  );
+                  setTimeout(() => setActionSuccessMsg(null), 3500);
+                }}
+                className="flex-1 bg-obsidian-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+              >
+                {PARTY_WING_LIST.map((w) => (
+                  <option key={w} value={w}>
+                    {PARTY_WING_LABELS_BN[w]}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Approval Audit Trail Detail Box inside Modal */}
@@ -1035,6 +1107,21 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                     className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-bold block mb-1">সংগঠন / সহযোগী উইং:</label>
+                <select
+                  value={newWing}
+                  onChange={(e) => setNewWing(e.target.value as PartyWing)}
+                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                >
+                  {PARTY_WING_LIST.map((w) => (
+                    <option key={w} value={w}>
+                      {PARTY_WING_LABELS_BN[w]}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

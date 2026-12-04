@@ -9,6 +9,7 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, PartyWing, UserRole } from '../types';
 import {
@@ -16,7 +17,10 @@ import {
   FALLBACK_CADRES,
   getApiBase,
   mobileApi,
+  PARTY_WING_COLORS,
   PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
   ROLE_LABELS_BN,
   ROLE_RANK,
   setApiBase,
@@ -368,24 +372,29 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   // Reusable 6-Tier Area, Awami League Wing & Role Selector Block
   const renderAreaAndRoleFields = () => (
     <View style={{ marginTop: 6 }}>
-      <Text style={styles.inputLabel}>০. আপনার সংগঠন / সহযোগী উইং নির্বাচন করুন *</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
-      >
-        {(Object.entries(PARTY_WING_LABELS_BN) as [PartyWing, string][]).map(([wKey, wLabel]) => (
-          <TouchableOpacity
-            key={wKey}
-            style={[styles.geoChip, selectedWing === wKey && styles.geoChipActive]}
-            onPress={() => setSelectedWing(wKey)}
-          >
-            <Text style={[styles.geoChipText, selectedWing === wKey && styles.geoChipTextActive]}>
-              ⛵ {wLabel}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      <Text style={styles.inputLabel}>০. আপনি কোন সংগঠন / লীগের কর্মী বা নেতা? *</Text>
+      <View style={styles.rolePillRow}>
+        {PARTY_WING_LIST.map((wKey) => {
+          const active = selectedWing === wKey;
+          return (
+            <TouchableOpacity
+              key={wKey}
+              style={[
+                styles.geoChip,
+                active && {
+                  backgroundColor: PARTY_WING_COLORS[wKey],
+                  borderColor: '#FFFFFF',
+                },
+              ]}
+              onPress={() => setSelectedWing(wKey)}
+            >
+              <Text style={[styles.geoChipText, active && { color: '#FFFFFF', fontWeight: '900' }]}>
+                {PARTY_WING_SHORT_BN[wKey]}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
       <Text style={styles.inputLabel}>১. আপনি কোন পর্যায়ের কর্মী বা নেতা? *</Text>
       <View style={styles.rolePillRow}>
@@ -443,12 +452,29 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Top Brand Hero — Bangladesh Awami League */}
+      {/* Top Brand Hero — Official Bangladesh Awami League Emblem */}
       <View style={styles.hero}>
-        <View style={[styles.logoBox, { backgroundColor: '#006A4E', borderWidth: 2, borderColor: '#DC143C' }]}>
-          <Text style={[styles.logoText, { fontSize: 28 }]}>⛵</Text>
+        <View
+          style={{
+            width: 78,
+            height: 78,
+            borderRadius: 39,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 2.5,
+            borderColor: '#F42A41',
+            padding: 3,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 10,
+          }}
+        >
+          <Image
+            source={require('../../assets/al-logo.png')}
+            style={{ width: 68, height: 68, borderRadius: 34 }}
+            resizeMode="contain"
+          />
         </View>
-        <Text style={{ color: '#f87171', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 2 }}>
+        <Text style={{ color: '#F42A41', fontSize: 11.5, fontWeight: '900', letterSpacing: 1, marginBottom: 2 }}>
           জয় বাংলা • জয় বঙ্গবন্ধু
         </Text>
         <Text style={styles.brandTitle}>বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ</Text>
@@ -932,9 +958,9 @@ const baseStyles = StyleSheet.create({
     marginBottom: 14,
   },
   modeTab: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
-  modeTabActive: { backgroundColor: '#10b981' },
+  modeTabActive: { backgroundColor: '#006A4E' },
   modeTabText: { color: '#94a3b8', fontSize: 12, fontWeight: '700' },
-  modeTabTextActive: { color: '#04120c', fontWeight: '900' },
+  modeTabTextActive: { color: '#FFFFFF', fontWeight: '900' },
   card: {
     backgroundColor: '#0f172a',
     borderRadius: 22,
@@ -1006,13 +1032,13 @@ const baseStyles = StyleSheet.create({
   },
   otpSendBtnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   primaryBtn: {
-    backgroundColor: '#10b981',
+    backgroundColor: '#006A4E',
     paddingVertical: 13,
     borderRadius: 14,
     alignItems: 'center',
     marginTop: 14,
   },
-  primaryBtnText: { color: '#03150e', fontWeight: '900', fontSize: 13 },
+  primaryBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13 },
   demoSection: { marginTop: 18, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#1e293b' },
   demoTitle: { color: '#fbbf24', fontSize: 11, fontWeight: '800', marginBottom: 8 },
   demoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

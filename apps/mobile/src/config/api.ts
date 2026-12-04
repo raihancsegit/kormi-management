@@ -51,7 +51,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-let activeApiBase = 'https://ver-zus-duo-munich.trycloudflare.com/api';
+let activeApiBase = 'https://conflict-codes-shall-details.trycloudflare.com/api';
 let activeAuthToken: string | null = null;
 
 function getHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -175,19 +175,13 @@ export function canCommunicateLocal(
   };
 }
 
-export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
-  AWAMI_LEAGUE: 'মূল আওয়ামী লীগ',
-  JUBO_LEAGUE: 'যুবলীগ',
-  CHHATRA_LEAGUE: 'ছাত্রলীগ',
-  SWECHCHHASEBAK_LEAGUE: 'স্বেচ্ছাসেবক লীগ',
-  MOHILA_AWAMI_LEAGUE: 'মহিলা আওয়ামী লীগ',
-  JUBO_MOHILA_LEAGUE: 'যুব মহিলা লীগ',
-  KRISHAK_LEAGUE: 'কৃষক লীগ',
-  SRAMIK_LEAGUE: 'শ্রমিক লীগ',
-  MATSYAJIBI_LEAGUE: 'মৎস্যজীবী লীগ',
-  TANTI_LEAGUE: 'তাঁতী লীগ',
-  PROBASHI_LEAGUE: 'প্রবাসী আওয়ামী লীগ',
-};
+export {
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_SHORT_BN,
+  PARTY_WING_COLORS,
+  PARTY_WING_LIST,
+  AL_BRAND,
+} from '../types';
 
 export const ROLE_LABELS_BN: Record<UserRole, string> = {
   PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
@@ -1170,6 +1164,7 @@ export const mobileApi = {
       email?: string;
       nid_number?: string;
       blood_group?: string;
+      wing?: PartyWing;
       designation_bn?: string;
       bio_bn?: string;
       avatar_url?: string;

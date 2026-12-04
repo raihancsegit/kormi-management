@@ -17,7 +17,7 @@ import {
   Sun,
   Moon
 } from 'lucide-react';
-import { AppNotificationItem, CadreUser, MessageConversationSummary } from '@kormi/shared-types';
+import { AppNotificationItem, CadreUser, MessageConversationSummary, PARTY_WING_SHORT_BN } from '@kormi/shared-types';
 
 interface HeaderProps {
   currentUser: CadreUser;
@@ -128,12 +128,16 @@ export const Header: React.FC<HeaderProps> = ({
     .slice(0, 6);
 
   return (
-    <header className="sticky top-0 z-40 bg-obsidian-900/95 border-b border-slate-800/80 px-4 py-2.5 flex items-center justify-between gap-3 backdrop-blur-xl overflow-visible">
-      {/* Brand & Command Identity — Strictly Single-Line Crisp Awami League Header */}
+    <header className="sticky top-0 z-40 bg-obsidian-900/95 border-b border-emerald-900/60 px-4 py-2.5 flex items-center justify-between gap-3 backdrop-blur-xl overflow-visible">
+      <div className="absolute left-0 right-0 bottom-0 h-[2px] al-flag-stripe opacity-80 pointer-events-none" />
+      {/* Brand & Command Identity — Official Awami League Emblem */}
       <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#006A4E] via-emerald-600 to-[#DC143C] border border-rose-500/40 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-emerald-600/30 shrink-0">
-          ⛵
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/al-logo.png"
+          alt="বাংলাদেশ আওয়ামী লীগ লোগো"
+          className="w-10 h-10 rounded-full bg-white p-0.5 ring-2 ring-emerald-600/70 shadow-lg shadow-emerald-900/40 shrink-0 object-contain"
+        />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-sm font-extrabold text-white tracking-tight whitespace-nowrap">
@@ -144,8 +148,8 @@ export const Header: React.FC<HeaderProps> = ({
               জয় বাংলা
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 whitespace-nowrap truncate max-w-[220px]">
-            কেন্দ্রীয় অ্যাডমিন ও কর্মী কমান্ড
+          <p className="text-[10px] text-slate-400 whitespace-nowrap truncate max-w-[260px]">
+            কেন্দ্রীয় অ্যাডমিন • {PARTY_WING_SHORT_BN[currentUser.wing || 'AWAMI_LEAGUE']}
           </p>
         </div>
       </div>

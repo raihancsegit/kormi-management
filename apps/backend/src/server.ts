@@ -2,7 +2,10 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { dbStore, paginateArray } from '@kormi/database';
-import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment } from '@kormi/shared-types';
+import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment,
+  PARTY_WING_LIST,
+  PartyWing
+} from '@kormi/shared-types';
 import {
   SECURITY_HEADERS,
   MAX_BODY_BYTES,
@@ -908,6 +911,15 @@ function saveDossiersToDisk() {
   }
 }
 
+// Strict allowlist for Awami League wings / associate organisations (ছাত্রলীগ, যুবলীগ ইত্যাদি)
+const VALID_PARTY_WINGS = new Set<string>(PARTY_WING_LIST);
+function sanitizeWing(value: unknown): PartyWing {
+  return typeof value === 'string' && VALID_PARTY_WINGS.has(value) ? (value as PartyWing) : 'AWAMI_LEAGUE';
+}
+function sanitizeOptionalWing(value: unknown): PartyWing | undefined {
+  return typeof value === 'string' && VALID_PARTY_WINGS.has(value) ? (value as PartyWing) : undefined;
+}
+
 // Find the closest matching superior leader for a new cadre's area & role
 function findAreaSuperiorLeader(applicant: {
   role: UserRole;
@@ -1235,7 +1247,7 @@ const server = http.createServer(async (req, res) => {
         designation_bn: body.designation_bn,
         bio_bn: body.bio_bn,
         avatar_url: body.avatar_url,
-        wing: body.wing,
+        wing: sanitizeOptionalWing(body.wing),
         division_name_bn: body.division_name_bn,
         district_name_bn: body.district_name_bn,
         upazila_name_bn: body.upazila_name_bn,
@@ -1828,7 +1840,7 @@ const server = http.createServer(async (req, res) => {
         nid_number: body.nid_number.trim(),
         blood_group: body.blood_group || 'O+',
         role: applicantRole,
-        wing: body.wing || 'AWAMI_LEAGUE',
+        wing: sanitizeWing(body.wing),
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
         unit_id: body.unit_id || `unit-${Date.now()}`,
         unit_name_bn: fullAddressUnit || body.unit_name_bn || `${body.district_name_bn || 'ঢাকা'} ইউনিট`,
@@ -2219,7 +2231,7 @@ const server = http.createServer(async (req, res) => {
         nid_number: body.nid_number?.trim() || `1996${randomDigits}0001`,
         blood_group: body.blood_group || 'O+',
         role: applicantRole,
-        wing: body.wing || 'AWAMI_LEAGUE',
+        wing: sanitizeWing(body.wing),
         designation_bn: body.designation_bn || 'তৃণমূল মাঠ কর্মী',
         unit_id: `unit-${Date.now()}`,
         unit_name_bn: fullAddressUnit || `${body.district_name_bn} ইউনিট`,
@@ -2605,7 +2617,7 @@ const server = http.createServer(async (req, res) => {
       if (!body.cadre_name) return sendJson(res, 400, { success: false, error: 'কর্মীর নাম আবশ্যক।' });
       const created = dbStore.addWelfareCase({
         cadre_name: body.cadre_name,
-        wing: body.wing || 'AWAMI_LEAGUE',
+        wing: sanitizeWing(body.wing),
         unit_name_bn: body.unit_name_bn || 'মাঠ ইউনিট',
         case_type: body.case_type || 'JAILED_POLITICAL',
         fir_case_no: body.fir_case_no,
@@ -3178,7 +3190,7 @@ const server = http.createServer(async (req, res) => {
         cadre_id: body.cadre_id,
         full_name: String(body.full_name).trim(),
         designation_bn: body.designation_bn || 'দলীয় কর্মী',
-        wing: body.wing || 'AWAMI_LEAGUE',
+        wing: sanitizeWing(body.wing),
         division_name_bn: body.division_name_bn || 'ঢাকা',
         district_name_bn: body.district_name_bn,
         upazila_name_bn: body.upazila_name_bn || '',

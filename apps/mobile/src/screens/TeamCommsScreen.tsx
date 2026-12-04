@@ -11,7 +11,14 @@ import {
   Linking,
 } from 'react-native';
 import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
-import { areaMatches, canCommunicateLocal, mobileApi, ROLE_RANK } from '../config/api';
+import {
+  areaMatches,
+  canCommunicateLocal,
+  mobileApi,
+  PARTY_WING_COLORS,
+  PARTY_WING_SHORT_BN,
+  ROLE_RANK,
+} from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { PaginationControls } from '../components/PaginationControls';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
@@ -576,9 +583,23 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               }}
             >
               <View style={{ flex: 1 }}>
-                <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900' }} numberOfLines={1}>
-                  🟢 {member.full_name}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900', flexShrink: 1 }} numberOfLines={1}>
+                    🟢 {member.full_name}
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: PARTY_WING_COLORS[member.wing || 'AWAMI_LEAGUE'],
+                      paddingHorizontal: 6,
+                      paddingVertical: 1.5,
+                      borderRadius: 99,
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: '900' }}>
+                      {PARTY_WING_SHORT_BN[member.wing || 'AWAMI_LEAGUE']}
+                    </Text>
+                  </View>
+                </View>
                 <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10.5, marginTop: 1 }} numberOfLines={1}>
                   {member.designation_bn} • {member.phone}
                 </Text>

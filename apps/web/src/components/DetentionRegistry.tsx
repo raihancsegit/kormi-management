@@ -7,6 +7,10 @@ import {
   DetentionDocument,
   DetentionStatus,
   BailStatus,
+  PARTY_WING_COLORS,
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
   PartyWing
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
@@ -544,8 +548,14 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                         মোট {rec.arrest_count} বার গ্রেপ্তার
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 font-semibold">
-                      {rec.designation_bn} • 📍 {rec.unit_name_bn}
+                    <p className="text-xs text-slate-300 font-semibold flex flex-wrap items-center gap-2">
+                      <span
+                        className="text-[10px] px-2 py-0.5 rounded-full font-bold text-white"
+                        style={{ backgroundColor: PARTY_WING_COLORS[rec.wing || 'AWAMI_LEAGUE'] }}
+                      >
+                        {PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE']}
+                      </span>
+                      <span>{rec.designation_bn} • 📍 {rec.unit_name_bn}</span>
                     </p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400 pt-1">
                       {rec.current_jail_bn && <span>🏛️ {rec.current_jail_bn}</span>}
@@ -802,13 +812,11 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
               <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="কর্মীর পূর্ণ নাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
               <input value={newDesignation} onChange={(e) => setNewDesignation(e.target.value)} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
               <select value={newWing} onChange={(e) => setNewWing(e.target.value as PartyWing)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
-                <option value="AWAMI_LEAGUE">মূল আওয়ামী লীগ</option>
-                <option value="JUBO_LEAGUE">যুবলীগ</option>
-                <option value="CHHATRA_LEAGUE">ছাত্রলীগ</option>
-                <option value="SWECHCHHASEBAK_LEAGUE">স্বেচ্ছাসেবক লীগ</option>
-                <option value="MOHILA_AWAMI_LEAGUE">মহিলা আওয়ামী লীগ</option>
-                <option value="KRISHAK_LEAGUE">কৃষক লীগ</option>
-                <option value="SRAMIK_LEAGUE">শ্রমিক লীগ</option>
+                {PARTY_WING_LIST.map((w) => (
+                  <option key={w} value={w}>
+                    {PARTY_WING_LABELS_BN[w]}
+                  </option>
+                ))}
               </select>
               <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as DetentionStatus)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
                 <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>

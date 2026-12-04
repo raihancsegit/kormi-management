@@ -11,6 +11,7 @@ import {
   Modal,
   TextInput,
   ScrollView,
+  Image,
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { hashPasskey, PasskeyConfig, savePasskeyConfig } from '../utils/offlineQueue';
@@ -148,10 +149,26 @@ export const PasskeyLockScreen: React.FC<PasskeyLockScreenProps> = ({
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="light-content" backgroundColor="#051a14" />
       <View style={styles.container}>
-        <View style={styles.shieldCircle}>
-          <Text style={{ fontSize: 34 }}>🔐</Text>
+        <View
+          style={{
+            width: 78,
+            height: 78,
+            borderRadius: 39,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 2.5,
+            borderColor: '#F42A41',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 10,
+          }}
+        >
+          <Image
+            source={require('../../assets/al-logo.png')}
+            style={{ width: 68, height: 68, borderRadius: 34 }}
+            resizeMode="contain"
+          />
         </View>
-        <Text style={styles.brand}>⛵ বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ</Text>
+        <Text style={styles.brand}>বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ</Text>
         <Text style={styles.heading}>অ্যাপ পাসকি দিয়ে সুরক্ষিত</Text>
         <Text style={styles.subUser} numberOfLines={1}>
           {userName} • আনলক করতে {targetLen}-সংখ্যার পাসকি দিন

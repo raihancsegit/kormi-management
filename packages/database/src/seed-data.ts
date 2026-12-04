@@ -30,19 +30,7 @@ import {
   CitizenServiceGuideItem
 } from '@kormi/shared-types';
 
-export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
-  AWAMI_LEAGUE: 'বাংলাদেশ আওয়ামী লীগ (মূল দল)',
-  JUBO_LEAGUE: 'বাংলাদেশ আওয়ামী যুবলীগ',
-  CHHATRA_LEAGUE: 'বাংলাদেশ ছাত্রলীগ',
-  SWECHCHHASEBAK_LEAGUE: 'বাংলাদেশ আওয়ামী স্বেচ্ছাসেবক লীগ',
-  MOHILA_AWAMI_LEAGUE: 'বাংলাদেশ মহিলা আওয়ামী লীগ',
-  JUBO_MOHILA_LEAGUE: 'বাংলাদেশ যুব মহিলা লীগ',
-  KRISHAK_LEAGUE: 'বাংলাদেশ কৃষক লীগ',
-  SRAMIK_LEAGUE: 'জাতীয় শ্রমিক লীগ',
-  MATSYAJIBI_LEAGUE: 'বাংলাদেশ আওয়ামী মৎস্যজীবী লীগ',
-  TANTI_LEAGUE: 'বাংলাদেশ তাঁতী লীগ',
-  PROBASHI_LEAGUE: 'প্রবাসী আওয়ামী লীগ'
-};
+export { PARTY_WING_LABELS_BN, PARTY_WING_SHORT_BN, PARTY_WING_COLORS, PARTY_WING_LIST, AL_BRAND } from '@kormi/shared-types';
 
 export const INITIAL_KPIS: DashboardKPIs = {
   total_cadres: 384250,

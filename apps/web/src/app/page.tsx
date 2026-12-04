@@ -224,9 +224,12 @@ function DashboardInner() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-obsidian-950 flex flex-col items-center justify-center text-slate-200">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 flex items-center justify-center font-black text-white text-2xl shadow-xl shadow-emerald-600/30 animate-pulse mb-4">
-          ক
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/al-logo.png"
+          alt="বাংলাদেশ আওয়ামী লীগ"
+          className="w-16 h-16 rounded-full bg-white p-1 ring-4 ring-emerald-600/60 shadow-xl shadow-emerald-600/30 animate-pulse mb-4 object-contain"
+        />
         <p className="text-sm font-bold text-white flex items-center gap-2">
           <Shield className="w-4 h-4 text-emerald-400 animate-spin" />
           <span>কর্মীশক্তি ওএস এনক্রিপশন ও সেশন যাচাই হচ্ছে...</span>

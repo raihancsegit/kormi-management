@@ -19,7 +19,7 @@ import {
   Sliders,
   Sparkles
 } from 'lucide-react';
-import { CadreUser } from '@kormi/shared-types';
+import { CadreUser, PARTY_WING_SHORT_BN } from '@kormi/shared-types';
 
 export type WebTabType =
   | 'overview'
@@ -169,18 +169,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="w-64 bg-obsidian-900/90 border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0 backdrop-blur-md">
       <div className="space-y-4">
         {/* Tier Identity Badge */}
-        <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-slate-800/80 shadow-inner">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-            অ্যাডমিন কমান্ড লেভেল
-          </span>
-          <div className="flex items-center gap-2 mt-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="text-xs font-bold text-slate-100 truncate">
-              {currentUser.unit_name_bn || clearance.title}
-            </span>
+        <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-emerald-900/60 shadow-inner relative overflow-hidden">
+          <div className="absolute left-0 right-0 top-0 h-1 al-flag-stripe" />
+          <div className="flex items-center gap-2.5 mt-0.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/al-logo.png"
+              alt="আওয়ামী লীগ"
+              className="w-8 h-8 rounded-full bg-white p-0.5 ring-1 ring-rose-500/70 object-contain shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                অ্যাডমিন কমান্ড লেভেল
+              </span>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                <span className="text-xs font-bold text-slate-100 truncate">
+                  {currentUser.unit_name_bn || clearance.title}
+                </span>
+              </div>
+            </div>
           </div>
           <div className="mt-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px] text-slate-400">
-            <span>ক্লিয়ারেন্স লেভেল:</span>
+            <span>{PARTY_WING_SHORT_BN[currentUser.wing || 'AWAMI_LEAGUE']}</span>
             <span className={`font-mono font-bold ${clearance.color}`}>{clearance.label}</span>
           </div>
         </div>

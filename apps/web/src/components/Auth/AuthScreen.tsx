@@ -30,7 +30,7 @@ import {
   testSupabaseConnection,
   getSupabaseCredentials
 } from '@/lib/supabase';
-import { UserRole } from '@kormi/shared-types';
+import { PARTY_WING_LABELS_BN, PARTY_WING_LIST, PartyWing, UserRole } from '@kormi/shared-types';
 
 export const AuthScreen: React.FC = () => {
   const {
@@ -62,6 +62,7 @@ export const AuthScreen: React.FC = () => {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regBloodGroup, setRegBloodGroup] = useState('B+');
+  const [regWing, setRegWing] = useState<PartyWing>('AWAMI_LEAGUE');
   const [regRole, setRegRole] = useState<UserRole>('CADRE_VILLAGE');
   const [regDesignation, setRegDesignation] = useState('তৃণমূল মাঠ কর্মী');
   const [regDivision, setRegDivision] = useState('ঢাকা');
@@ -133,6 +134,7 @@ export const AuthScreen: React.FC = () => {
       password: regPassword || 'kormi123',
       nid_number: regNid,
       blood_group: regBloodGroup,
+      wing: regWing,
       role: regRole,
       designation_bn: regDesignation,
       division_name_bn: regDivision,
@@ -187,9 +189,12 @@ export const AuthScreen: React.FC = () => {
         {/* Top Header & Brand */}
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-5 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#006A4E] via-emerald-600 to-[#DC143C] border border-rose-500/40 flex items-center justify-center font-black text-white text-2xl shadow-lg shadow-emerald-600/30">
-              ⛵
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/al-logo.png"
+              alt="বাংলাদেশ আওয়ামী লীগ লোগো"
+              className="w-14 h-14 rounded-full bg-white p-0.5 ring-2 ring-emerald-600/70 shadow-lg shadow-emerald-900/40 object-contain"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-black text-white tracking-tight">
@@ -549,6 +554,24 @@ export const AuthScreen: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Party Wing / Associate Organization */}
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+                  সংগঠন / সহযোগী উইং (আওয়ামী লীগ, ছাত্রলীগ, যুবলীগ ইত্যাদি) *
+                </label>
+                <select
+                  value={regWing}
+                  onChange={(e) => setRegWing(e.target.value as PartyWing)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                >
+                  {PARTY_WING_LIST.map((w) => (
+                    <option key={w} value={w}>
+                      {PARTY_WING_LABELS_BN[w]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Role / Tier */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1">

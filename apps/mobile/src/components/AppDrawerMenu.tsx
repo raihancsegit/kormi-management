@@ -176,19 +176,19 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
     },
   ];
 
-  // Clean Dark & Light palette
-  const panelBg = isLight ? '#f8fafc' : '#080d1a';
-  const cardBg = isLight ? '#ffffff' : '#0f172a';
-  const borderClr = isLight ? '#e2e8f0' : '#1e293b';
+  // Clean Dark & Light Awami League emblem palette
+  const panelBg = isLight ? '#f2f7f4' : '#03140f';
+  const cardBg = isLight ? '#ffffff' : '#0a271e';
+  const borderClr = isLight ? '#c6dfd2' : '#12392c';
   const titleClr = isLight ? '#0f172a' : '#f8fafc';
-  const subClr = isLight ? '#64748b' : '#94a3b8';
+  const subClr = isLight ? '#475569' : '#94a3b8';
 
   return (
     <View style={styles.rootOverlay} pointerEvents="box-none">
       <Pressable style={styles.backdrop} onPress={onClose} />
 
       <View style={[styles.drawerPanel, { backgroundColor: panelBg }]}>
-        {/* 1. Spacious Profile Header */}
+        {/* 1. Spacious Profile Header with Official Awami League Emblem */}
         <View style={styles.profileHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <TouchableOpacity onPress={() => trigger({ type: 'TAB', tab: 'profile' })}>
@@ -196,7 +196,11 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
                 <Image source={{ uri: currentUser.avatar_url }} style={styles.avatar} />
               ) : (
                 <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarFallbackText}>⛵</Text>
+                  <Image
+                    source={require('../../assets/al-logo.png')}
+                    style={{ width: 42, height: 42, borderRadius: 21 }}
+                    resizeMode="contain"
+                  />
                 </View>
               )}
             </TouchableOpacity>
@@ -401,25 +405,25 @@ const styles = StyleSheet.create({
     paddingTop: 42,
     paddingHorizontal: 16,
     paddingBottom: 14,
-    borderBottomWidth: 2,
-    borderBottomColor: '#059669',
+    borderBottomWidth: 3,
+    borderBottomColor: '#F42A41',
   },
   avatar: {
     width: 48,
     height: 48,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: '#34d399',
+    borderColor: '#FFFFFF',
   },
   avatarFallback: {
     width: 48,
     height: 48,
-    borderRadius: 16,
-    backgroundColor: '#044c38',
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#34d399',
+    borderWidth: 2,
+    borderColor: '#F42A41',
   },
   avatarFallbackText: {
     fontSize: 22,

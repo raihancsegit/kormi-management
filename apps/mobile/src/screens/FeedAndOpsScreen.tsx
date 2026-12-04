@@ -23,7 +23,7 @@ import {
   SocialPost,
   VoterRecord,
 } from '../types';
-import { getApiBase, mobileApi } from '../config/api';
+import { getApiBase, mobileApi, PARTY_WING_LABELS_BN } from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 import { PaginationControls } from '../components/PaginationControls';
 import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
@@ -606,25 +606,37 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 );
               })}
 
-            {/* Welcome & Easy Guide Card */}
+            {/* Welcome & Easy Guide Card (Official Awami League Logo Theme) */}
             <View
               style={{
-                backgroundColor: isLight ? '#006A4E' : '#052e16',
+                backgroundColor: isLight ? '#006A4E' : '#004D38',
                 borderRadius: 20,
                 padding: 16,
-                borderWidth: 1.5,
-                borderColor: '#10b98188',
+                borderWidth: 2,
+                borderColor: '#F42A41',
               }}
             >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <Image
+                  source={require('../../assets/al-logo.png')}
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 24,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 2,
+                    borderColor: '#F42A41',
+                  }}
+                  resizeMode="contain"
+                />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#f87171', fontSize: 11, fontWeight: '900' }}>
-                    ⛵ বাংলাদেশ আওয়ামী লীগ • জয় বাংলা
+                  <Text style={{ color: '#fecdd3', fontSize: 10.5, fontWeight: '900' }} numberOfLines={1}>
+                    {PARTY_WING_LABELS_BN[currentUser.wing || 'AWAMI_LEAGUE']}
                   </Text>
-                  <Text style={{ color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 2 }}>
+                  <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900', marginTop: 2 }} numberOfLines={1}>
                     স্বাগতম, {currentUser.full_name}
                   </Text>
-                  <Text style={{ color: '#a7f3d0', fontSize: 11, marginTop: 2 }}>
+                  <Text style={{ color: '#c6e8d8', fontSize: 11, marginTop: 2 }} numberOfLines={1}>
                     📍 {currentUser.unit_name_bn || `${currentUser.upazila_name_bn || ''} ${currentUser.district_name_bn || ''}`}
                   </Text>
                 </View>

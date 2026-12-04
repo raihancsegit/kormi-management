@@ -19,10 +19,11 @@ import {
   CadreUser,
   DailyMissionItem,
   FactCheckItem,
+  PARTY_WING_COLORS,
+  PARTY_WING_LABELS_BN,
   PartyWing,
   WelfareCaseItem
 } from '@kormi/shared-types';
-import { PARTY_WING_LABELS_BN } from '@kormi/database';
 import { api } from '@/lib/api';
 import { PaginationBar } from './PaginationBar';
 
@@ -537,18 +538,33 @@ export const AwamiLeagueHub: React.FC<AwamiLeagueHubProps> = ({ currentUser, cad
         </div>
       )}
 
-      {/* 5. 11 AWAMI LEAGUE & PROBASHI WINGS ANALYTICS */}
+      {/* 5. ALL 13 AWAMI LEAGUE & ASSOCIATE WINGS ANALYTICS */}
       {subTab === 'wings' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {wingStats.map((w) => (
-            <div key={w.key} className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2 text-xs">
-              <div className="font-black text-white text-sm flex items-center justify-between">
-                <span>⛵ {w.label}</span>
+            <div
+              key={w.key}
+              className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2 text-xs relative overflow-hidden"
+            >
+              <div
+                className="absolute left-0 top-0 bottom-0 w-1.5"
+                style={{ backgroundColor: PARTY_WING_COLORS[w.key] || '#006A4E' }}
+              />
+              <div className="font-black text-white text-sm flex items-center justify-between pl-2">
+                <span className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/al-logo.png"
+                    alt=""
+                    className="w-5 h-5 rounded-full bg-white p-0.5 object-contain shrink-0"
+                  />
+                  <span>{w.label}</span>
+                </span>
                 {w.key === 'PROBASHI_LEAGUE' && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">প্রবাসী</span>
                 )}
               </div>
-              <div className="flex items-center justify-between text-slate-400 pt-1">
+              <div className="flex items-center justify-between text-slate-400 pt-1 pl-2">
                 <span>নিবন্ধিত কর্মী: <strong className="text-emerald-400">{w.count} জন</strong></span>
                 <span>মোট পয়েন্ট: <strong className="text-amber-400 font-mono">{w.totalPts}</strong></span>
               </div>

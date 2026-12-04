@@ -12,6 +12,7 @@ import {
   Vibration,
   Linking,
   AppState,
+  Image,
 } from 'react-native';
 import {
   AppNotificationItem,
@@ -26,6 +27,7 @@ import {
   getApiBase,
   initSavedApiBase,
   mobileApi,
+  PARTY_WING_SHORT_BN,
   ROLE_LABELS_BN,
   setAuthToken,
 } from './src/config/api';
@@ -756,17 +758,17 @@ export default function App() {
 
   return (
     <ThemeProvider mode={themeMode}>
-    <SafeAreaView style={[styles.safeArea, isLight && { backgroundColor: '#eef2f6' }]}>
+    <SafeAreaView style={[styles.safeArea, isLight && { backgroundColor: '#f2f7f4' }]}>
       <StatusBar
         barStyle={isLight ? 'dark-content' : 'light-content'}
-        backgroundColor={isLight ? '#ffffff' : '#051a14'}
+        backgroundColor={isLight ? '#ffffff' : '#03140f'}
       />
 
-      {/* Top Mobile Command Header — ☰ Drawer + Facebook Messenger 💬 + Bell 🔔 + Light/Dark ☀️ */}
+      {/* Top Mobile Command Header — ☰ Drawer + Official Emblem + Wing + Bell + Light/Dark */}
       <View
         style={[
           styles.topHeader,
-          isLight && { backgroundColor: '#ffffff', borderBottomColor: '#cbd5e1' },
+          isLight && { backgroundColor: '#ffffff', borderBottomColor: '#F42A41' },
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
@@ -777,18 +779,30 @@ export default function App() {
           >
             <Text style={{ color: '#fff', fontSize: 18, fontWeight: '900' }}>☰</Text>
           </TouchableOpacity>
+          <Image
+            source={require('./assets/al-logo.png')}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1.5,
+              borderColor: '#F42A41',
+            }}
+            resizeMode="contain"
+          />
           <View style={{ flex: 1 }}>
             <Text
               style={[styles.topUserName, isLight && { color: '#0f172a' }]}
               numberOfLines={1}
             >
-              ⛵ {currentUser.full_name}
+              {currentUser.full_name}
             </Text>
             <Text
-              style={[styles.topUserRole, isLight && { color: '#047857' }]}
+              style={[styles.topUserRole, isLight && { color: '#006A4E' }]}
               numberOfLines={1}
             >
-              {ROLE_LABELS_BN[currentUser.role]} • 🏅 {currentUser.loyalty_points} পয়েন্ট
+              {PARTY_WING_SHORT_BN[currentUser.wing || 'AWAMI_LEAGUE']} • {ROLE_LABELS_BN[currentUser.role]} • 🏅 {currentUser.loyalty_points}
             </Text>
           </View>
         </View>
@@ -1486,16 +1500,16 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#080d1a' },
+  safeArea: { flex: 1, backgroundColor: '#03140f' },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    backgroundColor: '#0f172a',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    backgroundColor: '#061d16',
+    borderBottomWidth: 2,
+    borderBottomColor: '#006A4E',
   },
   miniLogo: {
     width: 38,
@@ -1503,7 +1517,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#006A4E',
     borderWidth: 1.5,
-    borderColor: '#DC143C',
+    borderColor: '#F42A41',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1514,7 +1528,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: '#006A4E',
     borderWidth: 1.5,
-    borderColor: '#DC143C',
+    borderColor: '#F42A41',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1599,9 +1613,9 @@ const styles = StyleSheet.create({
   noticeText: { color: '#fde68a', fontSize: 11, fontWeight: '700' },
   bottomBar: {
     flexDirection: 'row',
-    backgroundColor: '#0f172a',
-    borderTopWidth: 1,
-    borderTopColor: '#1e293b',
+    backgroundColor: '#061d16',
+    borderTopWidth: 1.5,
+    borderTopColor: '#006A4E',
     paddingVertical: 6,
     paddingHorizontal: 4,
   },
@@ -1612,7 +1626,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 10,
   },
-  navBtnActive: { backgroundColor: '#10b98122' },
+  navBtnActive: { backgroundColor: '#006A4E44', borderWidth: 1, borderColor: '#006A4E' },
   navIcon: { fontSize: 17 },
   navLabel: { color: '#94a3b8', fontSize: 9, fontWeight: '700', marginTop: 2 },
   navLabelActive: { color: '#34d399', fontWeight: '900' },

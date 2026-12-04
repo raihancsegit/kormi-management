@@ -33,27 +33,27 @@ export interface ThemePalette {
 export const DARK_PALETTE: ThemePalette = {
   mode: 'dark',
   isLight: false,
-  bg: '#050814',
-  surface: '#080e1d',
-  card: '#0f172a',
-  cardAlt: '#090f20',
-  modalBg: '#0b1224',
-  inputBg: '#080d1a',
-  border: '#1e293b',
-  borderSubtle: '#172033',
+  bg: '#03140f',
+  surface: '#061d16',
+  card: '#0a271e',
+  cardAlt: '#071f18',
+  modalBg: '#061d16',
+  inputBg: '#041610',
+  border: '#12392c',
+  borderSubtle: '#0d2e23',
   text: '#f8fafc',
-  textSub: '#cbd5e1',
+  textSub: '#d1fae5',
   textMuted: '#94a3b8',
-  accent: '#10b981',
-  accentSoftBg: 'rgba(16,185,129,0.12)',
-  accentBorder: 'rgba(16,185,129,0.4)',
-  danger: '#f43f5e',
-  dangerBg: 'rgba(244,63,94,0.14)',
+  accent: '#006A4E',
+  accentSoftBg: 'rgba(0,106,78,0.22)',
+  accentBorder: 'rgba(11,138,99,0.5)',
+  danger: '#F42A41',
+  dangerBg: 'rgba(244,42,65,0.16)',
   warning: '#f59e0b',
   warningBg: 'rgba(245,158,11,0.14)',
-  chipBg: '#0f172a',
-  chipText: '#cbd5e1',
-  overlayBg: 'rgba(2,6,23,0.82)',
+  chipBg: '#0a271e',
+  chipText: '#e2e8f0',
+  overlayBg: 'rgba(3,20,15,0.86)',
   placeholder: '#64748b',
   statusBarStyle: 'light-content'
 };
@@ -61,29 +61,52 @@ export const DARK_PALETTE: ThemePalette = {
 export const LIGHT_PALETTE: ThemePalette = {
   mode: 'light',
   isLight: true,
-  bg: '#eef2f6',
+  bg: '#f2f7f4',
   surface: '#ffffff',
   card: '#ffffff',
-  cardAlt: '#f8fafc',
+  cardAlt: '#f7fbf8',
   modalBg: '#ffffff',
   inputBg: '#f8fafc',
-  border: '#cbd5e1',
-  borderSubtle: '#e2e8f0',
+  border: '#c6dfd2',
+  borderSubtle: '#e0efe7',
   text: '#0f172a',
   textSub: '#334155',
-  textMuted: '#64748b',
+  textMuted: '#475569',
   accent: '#006A4E',
-  accentSoftBg: '#ecfdf5',
-  accentBorder: '#6ee7b7',
-  danger: '#e11d48',
+  accentSoftBg: '#e8f5ef',
+  accentBorder: '#5bbd93',
+  danger: '#F42A41',
   dangerBg: '#fff1f2',
   warning: '#d97706',
   warningBg: '#fffbeb',
-  chipBg: '#f1f5f9',
-  chipText: '#1e293b',
-  overlayBg: 'rgba(15,23,42,0.45)',
+  chipBg: '#edf6f1',
+  chipText: '#0f172a',
+  overlayBg: 'rgba(3,20,15,0.52)',
   placeholder: '#94a3b8',
   statusBarStyle: 'dark-content'
+};
+
+// In Dark Mode, harmonise legacy slate hexes to deep Awami League emblem green obsidian (#03140f / #0a271e / #12392c)
+const DARK_EMBLEM_BG_MAP: Record<string, string> = {
+  '#050814': '#03140f',
+  '#060a17': '#03140f',
+  '#070c1a': '#041610',
+  '#080d1a': '#03140f',
+  '#080e1d': '#061d16',
+  '#090f20': '#061d16',
+  '#0a1022': '#061d16',
+  '#0b1224': '#082219',
+  '#0f172a': '#0a271e',
+  '#111827': '#0a271e',
+  '#172033': '#0d2e23',
+  '#1e293b': '#12392c',
+};
+
+const DARK_EMBLEM_BORDER_MAP: Record<string, string> = {
+  '#1e293b': '#12392c',
+  '#172033': '#0d2e23',
+  '#334155': '#1b4b3b',
+  '#0f172a': '#12392c',
 };
 
 // Recursively remap hardcoded dark hex colors inside any StyleSheet or inline style object
@@ -207,7 +230,6 @@ export function adaptStylesForTheme<T extends Record<string, any>>(
   baseStyles: T,
   isLight: boolean
 ): T {
-  if (!isLight) return baseStyles;
   const out: Record<string, any> = {};
   for (const key of Object.keys(baseStyles)) {
     const orig = baseStyles[key];
@@ -217,6 +239,15 @@ export function adaptStylesForTheme<T extends Record<string, any>>(
     }
     const next: Record<string, any> = { ...orig };
     const bgLower = typeof orig.backgroundColor === 'string' ? orig.backgroundColor.trim().toLowerCase() : '';
+    const borderLower = typeof orig.borderColor === 'string' ? orig.borderColor.trim().toLowerCase() : '';
+
+    if (!isLight) {
+      if (bgLower && DARK_EMBLEM_BG_MAP[bgLower]) next.backgroundColor = DARK_EMBLEM_BG_MAP[bgLower];
+      if (borderLower && DARK_EMBLEM_BORDER_MAP[borderLower]) next.borderColor = DARK_EMBLEM_BORDER_MAP[borderLower];
+      out[key] = next;
+      continue;
+    }
+
     const isSolidButton = SOLID_COLORED_BG.has(bgLower);
 
     if (bgLower && DARK_BG_MAP[bgLower]) {
@@ -224,13 +255,12 @@ export function adaptStylesForTheme<T extends Record<string, any>>(
     } else if (bgLower.startsWith('rgba(')) {
       // Soften dark translucent overlays/tints for light surfaces
       if (bgLower.includes('15, 23, 42') || bgLower.includes('15,23,42') || bgLower.includes('2, 6, 23') || bgLower.includes('2,6,23')) {
-        next.backgroundColor = bgLower.includes('0.9') || bgLower.includes('0.8') ? 'rgba(15,23,42,0.48)' : '#f1f5f9';
+        next.backgroundColor = bgLower.includes('0.9') || bgLower.includes('0.8') ? 'rgba(3,20,15,0.5)' : '#edf6f1';
       } else if (bgLower.includes('255,255,255') || bgLower.includes('255, 255, 255')) {
-        next.backgroundColor = '#f1f5f9';
+        next.backgroundColor = '#edf6f1';
       }
     }
 
-    const borderLower = typeof orig.borderColor === 'string' ? orig.borderColor.trim().toLowerCase() : '';
     if (borderLower && DARK_BORDER_MAP[borderLower]) {
       next.borderColor = DARK_BORDER_MAP[borderLower];
     }

@@ -28,6 +28,7 @@ interface AuthContextType {
     nid_number: string;
     blood_group: string;
     role: CadreUser['role'];
+    wing?: CadreUser['wing'];
     designation_bn: string;
     division_name_bn: string;
     district_name_bn: string;
@@ -285,6 +286,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     nid_number: string;
     blood_group: string;
     role: CadreUser['role'];
+    wing?: CadreUser['wing'];
     designation_bn: string;
     division_name_bn: string;
     district_name_bn: string;
@@ -302,6 +304,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         nid_number: cadreData.nid_number.trim(),
         blood_group: cadreData.blood_group || 'O+',
         role: cadreData.role || 'CADRE_VILLAGE',
+        wing: cadreData.wing || 'AWAMI_LEAGUE',
         designation_bn: cadreData.designation_bn || 'তৃণমূল মাঠ কর্মী',
         division_name_bn: cadreData.division_name_bn,
         district_name_bn: cadreData.district_name_bn,

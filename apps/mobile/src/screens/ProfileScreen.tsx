@@ -15,7 +15,10 @@ import { CadreUser, PartyWing, PointActivityEntry, RolePermissions } from '../ty
 import {
   getApiBase,
   mobileApi,
+  PARTY_WING_COLORS,
   PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
   PERMISSION_LABELS_BN,
   ROLE_LABELS_BN,
   setApiBase,
@@ -76,6 +79,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [editEmail, setEditEmail] = useState(currentUser.email || '');
   const [editNid, setEditNid] = useState(currentUser.nid_number || '');
   const [editBlood, setEditBlood] = useState(currentUser.blood_group || 'O+');
+  const [editWing, setEditWing] = useState<PartyWing>(currentUser.wing || 'AWAMI_LEAGUE');
   const [editDesignation, setEditDesignation] = useState(currentUser.designation_bn || '');
   const [editBio, setEditBio] = useState(currentUser.bio_bn || '');
   const [editAvatar, setEditAvatar] = useState(currentUser.avatar_url || '');
@@ -111,6 +115,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     setEditEmail(currentUser.email || '');
     setEditNid(currentUser.nid_number || '');
     setEditBlood(currentUser.blood_group || 'O+');
+    setEditWing(currentUser.wing || 'AWAMI_LEAGUE');
     setEditDesignation(currentUser.designation_bn || '');
     setEditBio(currentUser.bio_bn || '');
     setEditAvatar(currentUser.avatar_url || '');
@@ -163,6 +168,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         email: editEmail.trim() || undefined,
         nid_number: editNid.trim() || undefined,
         blood_group: editBlood,
+        wing: editWing,
         designation_bn: editDesignation.trim() || currentUser.designation_bn,
         bio_bn: editBio.trim() || undefined,
         avatar_url: editAvatar || undefined,
@@ -216,10 +222,24 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 44 }}>
-      {/* Digital Smart ID Card with Live Avatar & Edit Profile CTA */}
+      {/* Digital Smart ID Card with Official Logo, Wing Badge & Edit Profile CTA */}
       <View style={styles.idCard}>
         <View style={styles.idTopRow}>
-          <Text style={styles.idBrand}>⛵ বাংলাদেশ আওয়ামী লীগ • স্মার্ট আইডি</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Image
+              source={require('../../assets/al-logo.png')}
+              style={{
+                width: 26,
+                height: 26,
+                borderRadius: 13,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#F42A41',
+              }}
+              resizeMode="contain"
+            />
+            <Text style={styles.idBrand}>বাংলাদেশ আওয়ামী লীগ • স্মার্ট আইডি</Text>
+          </View>
           <View style={styles.providerBadge}>
             <Text style={styles.providerText}>
               {currentUser.auth_provider === 'google'
@@ -229,6 +249,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 : 'OTP ভেরিফাইড'}
             </Text>
           </View>
+        </View>
+
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: PARTY_WING_COLORS[currentUser.wing || 'AWAMI_LEAGUE'],
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 99,
+            marginBottom: 10,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' }}>
+            🏛️ {PARTY_WING_LABELS_BN[currentUser.wing || 'AWAMI_LEAGUE']}
+          </Text>
         </View>
 
         <View style={styles.avatarRow}>
@@ -734,6 +769,35 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   <Text style={[styles.chipText, editBlood === bg && styles.chipTextActive]}>{bg}</Text>
                 </TouchableOpacity>
               ))}
+            </View>
+
+            <Text style={styles.fieldLabel}>সংগঠন / সহযোগী উইং (ছাত্রলীগ, যুবলীগ, মূল দল ইত্যাদি)</Text>
+            <View style={styles.chipRow}>
+              {PARTY_WING_LIST.map((wKey) => {
+                const active = editWing === wKey;
+                return (
+                  <TouchableOpacity
+                    key={wKey}
+                    style={[
+                      styles.chip,
+                      active && {
+                        backgroundColor: PARTY_WING_COLORS[wKey],
+                        borderColor: '#FFFFFF',
+                      },
+                    ]}
+                    onPress={() => setEditWing(wKey)}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        active && { color: '#FFFFFF', fontWeight: '900' },
+                      ]}
+                    >
+                      {PARTY_WING_SHORT_BN[wKey]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             <Text style={styles.fieldLabel}>পদবি / দায়িত্ব</Text>

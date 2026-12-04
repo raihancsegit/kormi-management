@@ -3,17 +3,27 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #080d1a;
-  --bg-secondary: #0f172a;
-  --bg-tertiary: #1e293b;
-  --accent-emerald: #10b981;
+  /* Official Bangladesh Awami League emblem palette */
+  --al-green: #006A4E;
+  --al-green-dark: #004D38;
+  --al-green-light: #0B8A63;
+  --al-red: #F42A41;
+  --al-red-dark: #C8102E;
+  --bg-primary: #03140f;
+  --bg-secondary: #0a271e;
+  --bg-tertiary: #12392c;
+  --accent-emerald: #0B8A63;
   --accent-cyan: #06b6d4;
-  --accent-rose: #f43f5e;
+  --accent-rose: #F42A41;
   --accent-amber: #f59e0b;
 }
 
 body {
-  background-color: #080d1a;
+  background-color: #03140f;
+  background-image:
+    radial-gradient(1200px 600px at 0% 0%, rgba(0, 106, 78, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 100% 100%, rgba(244, 42, 65, 0.07), transparent 60%);
+  background-attachment: fixed;
   color: #f1f5f9;
   font-family: 'Plus Jakarta Sans', 'Anek Bangla', -apple-system, sans-serif;
   user-select: none;
@@ -26,28 +36,33 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b1122;
+  background: #061d16;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #12392c;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #006A4E;
 }
 
 .glass-card {
-  background: rgba(15, 23, 42, 0.7);
+  background: rgba(10, 39, 30, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(11, 138, 99, 0.18);
 }
 
 .glass-card-hover:hover {
-  border-color: rgba(16, 185, 129, 0.3);
-  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.08);
+  border-color: rgba(11, 138, 99, 0.45);
+  box-shadow: 0 4px 20px rgba(0, 106, 78, 0.15);
+}
+
+/* Official emblem flag stripe (green + red) */
+.al-flag-stripe {
+  background: linear-gradient(90deg, #006A4E 0%, #006A4E 62%, #F42A41 62%, #F42A41 100%);
 }
 
 /* ========================================================================= */
@@ -55,13 +70,14 @@ body {
 /* ========================================================================= */
 html.light-theme,
 html.light-theme body {
-  background-color: #eef2f6 !important;
+  background-color: #f2f7f4 !important;
+  background-image: none !important;
   color: #0f172a !important;
 }
 
 html.light-theme [class*="bg-obsidian-950"],
 html.light-theme [class*="bg-slate-950"] {
-  background-color: #eef2f6 !important;
+  background-color: #f2f7f4 !important;
 }
 
 html.light-theme [class*="bg-obsidian-900"],

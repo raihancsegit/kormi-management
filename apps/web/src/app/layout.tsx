@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
+  icons: { icon: '/al-logo.png', apple: '/al-logo.png' },
   title: 'বাংলাদেশ আওয়ামী লীগ — কেন্দ্রীয় কর্মী ও সাংগঠনিক অ্যাডমিন ড্যাশবোর্ড',
   description: 'জয় বাংলা • বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন, তৃণমূল কর্মী ব্যবস্থাপনা ও মনিটরিং প্ল্যাটফর্ম',
 };

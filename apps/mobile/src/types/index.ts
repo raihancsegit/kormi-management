@@ -44,7 +44,84 @@ export type PartyWing =
   | 'SRAMIK_LEAGUE'
   | 'MATSYAJIBI_LEAGUE'
   | 'TANTI_LEAGUE'
+  | 'AWAMI_AINJIBI_PARISHAD'
+  | 'SWADHINATA_CHIKITSAK'
   | 'PROBASHI_LEAGUE';
+
+export const PARTY_WING_LABELS_BN: Record<PartyWing, string> = {
+  AWAMI_LEAGUE: 'বাংলাদেশ আওয়ামী লীগ (মূল দল)',
+  CHHATRA_LEAGUE: 'বাংলাদেশ ছাত্রলীগ',
+  JUBO_LEAGUE: 'বাংলাদেশ আওয়ামী যুবলীগ',
+  SWECHCHHASEBAK_LEAGUE: 'বাংলাদেশ আওয়ামী স্বেচ্ছাসেবক লীগ',
+  KRISHAK_LEAGUE: 'বাংলাদেশ কৃষক লীগ',
+  SRAMIK_LEAGUE: 'জাতীয় শ্রমিক লীগ',
+  MOHILA_AWAMI_LEAGUE: 'বাংলাদেশ মহিলা আওয়ামী লীগ',
+  JUBO_MOHILA_LEAGUE: 'বাংলাদেশ যুব মহিলা লীগ',
+  MATSYAJIBI_LEAGUE: 'বাংলাদেশ আওয়ামী মৎস্যজীবী লীগ',
+  TANTI_LEAGUE: 'বাংলাদেশ তাঁতী লীগ',
+  AWAMI_AINJIBI_PARISHAD: 'বঙ্গবন্ধু আওয়ামী আইনজীবী পরিষদ',
+  SWADHINATA_CHIKITSAK: 'স্বাধীনতা চিকিৎসক পরিষদ (স্বাচিপ)',
+  PROBASHI_LEAGUE: 'প্রবাসী আওয়ামী লীগ',
+};
+
+export const PARTY_WING_SHORT_BN: Record<PartyWing, string> = {
+  AWAMI_LEAGUE: 'আওয়ামী লীগ',
+  CHHATRA_LEAGUE: 'ছাত্রলীগ',
+  JUBO_LEAGUE: 'যুবলীগ',
+  SWECHCHHASEBAK_LEAGUE: 'স্বেচ্ছাসেবক লীগ',
+  KRISHAK_LEAGUE: 'কৃষক লীগ',
+  SRAMIK_LEAGUE: 'শ্রমিক লীগ',
+  MOHILA_AWAMI_LEAGUE: 'মহিলা আ.লীগ',
+  JUBO_MOHILA_LEAGUE: 'যুব মহিলা লীগ',
+  MATSYAJIBI_LEAGUE: 'মৎস্যজীবী লীগ',
+  TANTI_LEAGUE: 'তাঁতী লীগ',
+  AWAMI_AINJIBI_PARISHAD: 'আইনজীবী পরিষদ',
+  SWADHINATA_CHIKITSAK: 'স্বাচিপ',
+  PROBASHI_LEAGUE: 'প্রবাসী লীগ',
+};
+
+export const PARTY_WING_LIST: PartyWing[] = [
+  'AWAMI_LEAGUE',
+  'CHHATRA_LEAGUE',
+  'JUBO_LEAGUE',
+  'SWECHCHHASEBAK_LEAGUE',
+  'KRISHAK_LEAGUE',
+  'SRAMIK_LEAGUE',
+  'MOHILA_AWAMI_LEAGUE',
+  'JUBO_MOHILA_LEAGUE',
+  'MATSYAJIBI_LEAGUE',
+  'TANTI_LEAGUE',
+  'AWAMI_AINJIBI_PARISHAD',
+  'SWADHINATA_CHIKITSAK',
+  'PROBASHI_LEAGUE',
+];
+
+// Distinct badge colors per wing (all harmonised with the official green/red logo palette)
+export const PARTY_WING_COLORS: Record<PartyWing, string> = {
+  AWAMI_LEAGUE: '#006A4E',
+  CHHATRA_LEAGUE: '#1D4ED8',
+  JUBO_LEAGUE: '#E11D48',
+  SWECHCHHASEBAK_LEAGUE: '#0F766E',
+  KRISHAK_LEAGUE: '#65A30D',
+  SRAMIK_LEAGUE: '#B45309',
+  MOHILA_AWAMI_LEAGUE: '#BE185D',
+  JUBO_MOHILA_LEAGUE: '#C026D3',
+  MATSYAJIBI_LEAGUE: '#0284C7',
+  TANTI_LEAGUE: '#7C3AED',
+  AWAMI_AINJIBI_PARISHAD: '#334155',
+  SWADHINATA_CHIKITSAK: '#0891B2',
+  PROBASHI_LEAGUE: '#4338CA',
+};
+
+// Official Awami League logo palette (from the party emblem)
+export const AL_BRAND = {
+  green: '#006A4E',
+  greenDark: '#004D38',
+  greenLight: '#0B8A63',
+  red: '#F42A41',
+  redDark: '#C8102E',
+  white: '#FFFFFF',
+};
 
 export interface CadreUser {
   id: string;
