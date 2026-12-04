@@ -11,6 +11,8 @@ import {
   DetentionEpisode,
   DetentionRecord,
   DetentionStatus,
+  DirectivePriority,
+  DirectiveScope,
   E10TallySubmission,
   EmergencySOSAlert,
   FactCheckItem,
@@ -20,6 +22,7 @@ import {
   LocalDirectoryEntry,
   MessageConversationSummary,
   MobileAppConfig,
+  PartyDirectiveItem,
   PartyEventItem,
   PartyFundTransaction,
   PartyNoticeDocItem,
@@ -1947,5 +1950,56 @@ export const mobileApi = {
     } catch {
       return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
     }
+  },
+
+  getDirectives: async (
+    requesterId?: string,
+    filter: 'ALL' | 'LOCAL' | 'GLOBAL' = 'ALL'
+  ): Promise<PartyDirectiveItem[]> => {
+    const qs = new URLSearchParams();
+    if (requesterId) qs.set('requesterId', requesterId);
+    if (filter) qs.set('filter', filter);
+    return safeRequest<PartyDirectiveItem[]>(`/directives?${qs.toString()}`, []);
+  },
+
+  createDirective: async (payload: {
+    title_bn: string;
+    body_bn: string;
+    scope: DirectiveScope;
+    priority: DirectivePriority;
+    target_wing?: PartyWing | 'ALL';
+    target_division_bn?: string;
+    target_district_bn?: string;
+    target_upazila_bn?: string;
+    target_union_bn?: string;
+    sender_id: string;
+  }): Promise<{ item: PartyDirectiveItem | null; message?: string; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/directives`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data, message: json.message };
+      return { item: null, error: json.error || 'নির্দেশনা পাঠানো যায়নি।' };
+    } catch {
+      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  acknowledgeDirective: async (
+    directiveId: string,
+    cadreId: string
+  ): Promise<PartyDirectiveItem | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/directives/${encodeURIComponent(directiveId)}/ack`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ cadre_id: cadreId }),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
   },
 };

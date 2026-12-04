@@ -1,7 +1,18 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { CadreUser, EmergencySOSAlert, SafetyCheckInCampaign } from '@kormi/shared-types';
+import {
+  CadreUser,
+  DirectivePriority,
+  DirectiveScope,
+  EmergencySOSAlert,
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
+  PartyDirectiveItem,
+  PartyWing,
+  SafetyCheckInCampaign
+} from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { exportBengaliPdfReport } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
@@ -53,13 +64,31 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
   const [chkBanner, setChkBanner] = useState<string | null>(null);
   const [expandedChkId, setExpandedChkId] = useState<string | null>(null);
 
+  // Scoped Directives ("স্তরভিত্তিক ও এলাকা-নির্দিষ্ট নির্দেশনা") State
+  const [directives, setDirectives] = useState<PartyDirectiveItem[]>([]);
+  const [dirPage, setDirPage] = useState(1);
+  const [dirScope, setDirScope] = useState<DirectiveScope>(
+    currentUser.role === 'HIGH_COMMAND_CENTRAL' ? 'GLOBAL' : 'UPAZILA'
+  );
+  const [dirPriority, setDirPriority] = useState<DirectivePriority>('NORMAL');
+  const [dirWing, setDirWing] = useState<PartyWing | 'ALL'>('ALL');
+  const [dirDiv, setDirDiv] = useState(currentUser.division_name_bn || 'ঢাকা');
+  const [dirDist, setDirDist] = useState(currentUser.district_name_bn || 'ঢাকা');
+  const [dirUpz, setDirUpz] = useState(currentUser.upazila_name_bn || '');
+  const [dirUni, setDirUni] = useState(currentUser.union_name_bn || '');
+  const [dirTitle, setDirTitle] = useState('');
+  const [dirBody, setDirBody] = useState('');
+  const [dirMsg, setDirMsg] = useState<string | null>(null);
+
   const loadAll = useCallback(async () => {
-    const [sosList, chkList] = await Promise.all([
+    const [sosList, chkList, dirList] = await Promise.all([
       api.getSosAlerts(),
-      api.getSafetyCheckIns(currentUser.id)
+      api.getSafetyCheckIns(currentUser.id),
+      api.getDirectives(currentUser.id, 'ALL')
     ]);
     setSosAlerts(sosList);
     setCheckIns(chkList);
+    setDirectives(dirList);
   }, [currentUser.id]);
 
   useEffect(() => {
@@ -112,6 +141,34 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
   const handleCloseCheckIn = async (id: string) => {
     await api.closeSafetyCheckIn(id);
     await loadAll();
+  };
+
+  const handleSendDirective = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dirTitle.trim() || !dirBody.trim()) return;
+    setDirMsg(null);
+    const res = await api.createDirective({
+      title_bn: dirTitle.trim(),
+      body_bn: dirBody.trim(),
+      scope: dirScope,
+      priority: dirPriority,
+      target_wing: dirWing,
+      target_division_bn: dirScope === 'GLOBAL' ? undefined : dirDiv.trim() || undefined,
+      target_district_bn:
+        dirScope === 'GLOBAL' || dirScope === 'DIVISION' ? undefined : dirDist.trim() || undefined,
+      target_upazila_bn:
+        dirScope === 'UPAZILA' || dirScope === 'UNION' ? dirUpz.trim() || undefined : undefined,
+      target_union_bn: dirScope === 'UNION' ? dirUni.trim() || undefined : undefined,
+      sender_id: currentUser.id
+    });
+    if (res.ok) {
+      setDirTitle('');
+      setDirBody('');
+      setDirMsg(res.message || '✅ নির্দেশনা ও নোটিফিকেশন পাঠানো হয়েছে!');
+      await loadAll();
+    } else {
+      setDirMsg(`❌ ${res.message || 'নির্দেশনা পাঠানো যায়নি'}`);
+    }
   };
 
   return (
@@ -403,6 +460,102 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
             <p className="text-xs font-bold text-emerald-400">✅ জরুরি ব্রডকাস্ট সফলভাবে সকল কর্মীর কাছে পাঠানো হয়েছে!</p>
           )}
         </form>
+      </div>
+
+      {/* HIERARCHICAL TARGETED DIRECTIVES (GLOBAL / DIVISION / DISTRICT / UPAZILA / UNION) */}
+      <div className="glass-card p-5 rounded-2xl border border-emerald-500/35 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-black text-white flex items-center gap-2">
+              <span>📢 স্তরভিত্তিক ও এলাকা-নির্দিষ্ট নির্দেশনা (Directives)</span>
+            </h3>
+            <p className="text-xs text-slate-400">
+              গ্লোবাল, বিভাগ, জেলা, উপজেলা বা নির্দিষ্ট ইউনিয়নের কর্মীদের ফোনে সরাসরি নির্দেশনা ও নোটিফিকেশন পাঠান
+            </p>
+          </div>
+          <span className="text-[11px] font-mono text-emerald-400 font-bold">মোট {directives.length}টি নির্দেশনা</span>
+        </div>
+
+        <form onSubmit={handleSendDirective} className="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 rounded-xl bg-obsidian-950 border border-slate-800">
+          <select value={dirScope} onChange={(e) => setDirScope(e.target.value as DirectiveScope)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            {currentUser.role === 'HIGH_COMMAND_CENTRAL' && <option value="GLOBAL">🌐 গ্লোবাল (সারাদেশ)</option>}
+            {(currentUser.role === 'HIGH_COMMAND_CENTRAL' || currentUser.role === 'LEADER_DIVISION') && <option value="DIVISION">🏛️ বিভাগ</option>}
+            {(currentUser.role === 'HIGH_COMMAND_CENTRAL' || currentUser.role === 'LEADER_DIVISION' || currentUser.role === 'LEADER_DISTRICT') && <option value="DISTRICT">🏙️ জেলা</option>}
+            <option value="UPAZILA">🏘️ উপজেলা / থানা</option>
+            <option value="UNION">📍 ইউনিয়ন / ওয়ার্ড</option>
+          </select>
+
+          <select value={dirPriority} onChange={(e) => setDirPriority(e.target.value as DirectivePriority)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+            <option value="NORMAL">📢 সাধারণ নির্দেশনা</option>
+            <option value="URGENT">⚡ জরুরি নির্দেশনা</option>
+            <option value="CRITICAL">🚨 অতি জরুরি (লাল)</option>
+          </select>
+
+          <select value={dirWing} onChange={(e) => setDirWing(e.target.value as PartyWing | 'ALL')} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-2">
+            <option value="ALL">সকল সংগঠন / উইং</option>
+            {PARTY_WING_LIST.map((w) => (
+              <option key={w} value={w}>{PARTY_WING_LABELS_BN[w]}</option>
+            ))}
+          </select>
+
+          {dirScope !== 'GLOBAL' && (
+            <>
+              <input value={dirDiv} onChange={(e) => setDirDiv(e.target.value)} placeholder="বিভাগ (যেমন: ঢাকা)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              {dirScope !== 'DIVISION' && (
+                <input value={dirDist} onChange={(e) => setDirDist(e.target.value)} placeholder="জেলা (যেমন: ঢাকা)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              )}
+              {(dirScope === 'UPAZILA' || dirScope === 'UNION') && (
+                <input value={dirUpz} onChange={(e) => setDirUpz(e.target.value)} placeholder="উপজেলা / থানা (যেমন: সাভার)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              )}
+              {dirScope === 'UNION' && (
+                <input value={dirUni} onChange={(e) => setDirUni(e.target.value)} placeholder="ইউনিয়ন / ওয়ার্ড (যেমন: তেঁতুলঝোড়া)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              )}
+            </>
+          )}
+
+          <input required value={dirTitle} onChange={(e) => setDirTitle(e.target.value)} placeholder="নির্দেশনার শিরোনাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-4" />
+          <textarea required rows={2} value={dirBody} onChange={(e) => setDirBody(e.target.value)} placeholder="বিস্তারিত নির্দেশনা লিখুন (টার্গেট কর্মীদের ফোনে সাথে সাথে নোটিফিকেশন যাবে)..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-3" />
+          <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
+            📢 নির্দেশনা পাঠান
+          </button>
+        </form>
+
+        {dirMsg && <p className="text-xs font-bold text-emerald-300">{dirMsg}</p>}
+
+        <div className="space-y-2.5">
+          {directives.slice((dirPage - 1) * 4, dirPage * 4).map((d) => (
+            <div key={d.id} className="p-3.5 rounded-xl bg-obsidian-950 border border-slate-800 space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-black text-white ${d.scope === 'GLOBAL' ? 'bg-blue-600' : 'bg-emerald-600'}`}>
+                    {d.scope === 'GLOBAL'
+                      ? '🌐 গ্লোবাল'
+                      : `📍 ${[d.target_union_bn, d.target_upazila_bn, d.target_district_bn, d.target_division_bn].filter(Boolean).join(', ')}`}
+                  </span>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-black text-white ${d.priority === 'CRITICAL' ? 'bg-rose-600' : d.priority === 'URGENT' ? 'bg-amber-600' : 'bg-slate-700'}`}>
+                    {d.priority === 'CRITICAL' ? '🚨 অতি জরুরি' : d.priority === 'URGENT' ? '⚡ জরুরি' : 'সাধারণ'}
+                  </span>
+                  {d.target_wing !== 'ALL' && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 font-bold">
+                      {PARTY_WING_SHORT_BN[d.target_wing]}
+                    </span>
+                  )}
+                  <strong className="text-white text-sm">{d.title_bn}</strong>
+                </div>
+                <span className="text-[11px] font-mono text-emerald-400 font-bold">
+                  ✓ {(d.acknowledged_by_ids || []).length}/{d.recipient_count} জন কনফার্ম করেছেন
+                </span>
+              </div>
+              <p className="text-slate-300 leading-relaxed">{d.body_bn}</p>
+              <p className="text-[10px] text-slate-500">
+                প্রেরক: {d.sender_name} ({d.sender_designation_bn || d.sender_role}) • 🕒 {d.created_at}
+              </p>
+            </div>
+          ))}
+          {directives.length > 4 && (
+            <PaginationBar currentPage={dirPage} totalItems={directives.length} pageSize={4} onPageChange={setDirPage} itemLabelBn="টি নির্দেশনা" />
+          )}
+        </div>
       </div>
     </div>
   );

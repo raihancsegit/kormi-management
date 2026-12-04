@@ -4,7 +4,10 @@ import * as path from 'path';
 import { dbStore, paginateArray } from '@kormi/database';
 import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment,
   PARTY_WING_LIST,
-  PartyWing
+  PartyWing,
+  DirectiveScope,
+  DirectivePriority,
+  PartyDirectiveItem
 } from '@kormi/shared-types';
 import {
   SECURITY_HEADERS,
@@ -38,6 +41,7 @@ const REVOKED_PERSIST_FILE = path.join(__dirname, '..', 'kormi-revoked-store.jso
 const MEDIA_MONITOR_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-monitor-store.json');
 const MEDIA_CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-config.enc.json');
 const SAFETY_CHECKINS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-safety-checkins.enc.json');
+const DIRECTIVES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-directives-store.json');
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -389,6 +393,12 @@ try {
       dbStore.safetyCheckIns = savedChk;
     }
   }
+  if (fs.existsSync(DIRECTIVES_PERSIST_FILE)) {
+    const savedDir = JSON.parse(fs.readFileSync(DIRECTIVES_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedDir) && savedDir.length > 0) {
+      dbStore.partyDirectives = savedDir;
+    }
+  }
 } catch (e) {
   console.warn('[Persist] Could not load saved store:', e);
 }
@@ -401,6 +411,86 @@ function saveMediaConfigToDisk() {
 }
 function saveSafetyCheckInsToDisk() {
   try { fs.writeFileSync(SAFETY_CHECKINS_PERSIST_FILE, encryptJsonAtRest(dbStore.safetyCheckIns.slice(0, 100)), 'utf8'); } catch { }
+}
+function saveDirectivesToDisk() {
+  try { fs.writeFileSync(DIRECTIVES_PERSIST_FILE, JSON.stringify(dbStore.partyDirectives.slice(0, 300), null, 2), 'utf8'); } catch { }
+}
+
+function doesCadreMatchDirective(user: CadreUser, d: PartyDirectiveItem): boolean {
+  if (d.target_wing && d.target_wing !== 'ALL' && (user.wing || 'AWAMI_LEAGUE') !== d.target_wing) {
+    return false;
+  }
+  if (d.scope === 'GLOBAL') return true;
+  if (d.scope === 'DIVISION') {
+    return !d.target_division_bn || areaMatches(user.division_name_bn, d.target_division_bn);
+  }
+  if (d.scope === 'DISTRICT') {
+    return (
+      (!d.target_division_bn || areaMatches(user.division_name_bn, d.target_division_bn)) &&
+      (!d.target_district_bn || areaMatches(user.district_name_bn, d.target_district_bn))
+    );
+  }
+  if (d.scope === 'UPAZILA') {
+    return (
+      (!d.target_district_bn || areaMatches(user.district_name_bn, d.target_district_bn)) &&
+      (!d.target_upazila_bn || areaMatches(user.upazila_name_bn, d.target_upazila_bn))
+    );
+  }
+  if (d.scope === 'UNION') {
+    return (
+      (!d.target_district_bn || areaMatches(user.district_name_bn, d.target_district_bn)) &&
+      (!d.target_upazila_bn || areaMatches(user.upazila_name_bn, d.target_upazila_bn)) &&
+      (!d.target_union_bn || areaMatches(user.union_name_bn, d.target_union_bn))
+    );
+  }
+  return false;
+}
+
+function canIssueDirectiveScope(
+  sender: CadreUser,
+  scope: DirectiveScope,
+  target: { div?: string; dist?: string; upz?: string; uni?: string }
+): { allowed: boolean; reason?: string } {
+  const rank = ROLE_RANK[sender.role] ?? 0;
+  if (rank < 3) {
+    return { allowed: false, reason: 'শুধুমাত্র ইউনিয়ন, উপজেলা, জেলা, বিভাগ বা কেন্দ্রীয় নেতারা নির্দেশনা পাঠাতে পারবেন।' };
+  }
+  if (rank >= 7) return { allowed: true };
+  if (scope === 'GLOBAL') {
+    return { allowed: false, reason: 'গ্লোবাল (সারাদেশ) নির্দেশনা শুধুমাত্র কেন্দ্রীয় হাই-কমান্ড পাঠাতে পারবেন।' };
+  }
+  if (rank === 6) {
+    if (target.div && sender.division_name_bn && !areaMatches(sender.division_name_bn, target.div)) {
+      return { allowed: false, reason: 'বিভাগীয় নেতা কেবল নিজ বিভাগের আওতায় নির্দেশনা পাঠাতে পারবেন।' };
+    }
+    return { allowed: true };
+  }
+  if (rank === 5) {
+    if (scope === 'DIVISION') {
+      return { allowed: false, reason: 'জেলা নেতা কেবল নিজ জেলা, উপজেলা বা ইউনিয়নে নির্দেশনা পাঠাতে পারবেন।' };
+    }
+    if (target.dist && sender.district_name_bn && !areaMatches(sender.district_name_bn, target.dist)) {
+      return { allowed: false, reason: 'জেলা নেতা কেবল নিজ জেলার আওতায় নির্দেশনা পাঠাতে পারবেন।' };
+    }
+    return { allowed: true };
+  }
+  if (rank === 4) {
+    if (scope === 'DIVISION' || scope === 'DISTRICT') {
+      return { allowed: false, reason: 'উপজেলা নেতা কেবল নিজ উপজেলা বা ইউনিয়নের অধীনে নির্দেশনা পাঠাতে পারবেন।' };
+    }
+    if (target.upz && sender.upazila_name_bn && !areaMatches(sender.upazila_name_bn, target.upz)) {
+      return { allowed: false, reason: 'উপজেলা নেতা কেবল নিজ উপজেলার আওতায় নির্দেশনা পাঠাতে পারবেন।' };
+    }
+    return { allowed: true };
+  }
+  // rank === 3 (LEADER_UNION)
+  if (scope !== 'UNION') {
+    return { allowed: false, reason: 'ইউনিয়ন নেতা কেবল নিজ ইউনিয়ন / ওয়ার্ডের কর্মীদের জন্য নির্দেশনা পাঠাতে পারবেন।' };
+  }
+  if (target.uni && sender.union_name_bn && !areaMatches(sender.union_name_bn, target.uni)) {
+    return { allowed: false, reason: 'ইউনিয়ন নেতা কেবল নিজ ইউনিয়নের কর্মীদের জন্য নির্দেশনা পাঠাতে পারবেন।' };
+  }
+  return { allowed: true };
 }
 
 function isSafeAudioOrDocDataUrl(url: any, maxLen = 4_200_000): boolean {
@@ -3924,6 +4014,172 @@ const server = http.createServer(async (req, res) => {
       if (!closed) return sendJson(res, 404, { success: false, error: 'সেফটি চেক-ইন পাওয়া যায়নি।' });
       saveSafetyCheckInsToDisk();
       return sendJson(res, 200, { success: true, data: closed });
+    }
+
+    // =========================================================================
+    // 41. HIERARCHICAL SCOPED DIRECTIVES (GLOBAL / DIVISION / DISTRICT / UPAZILA / UNION)
+    // =========================================================================
+    if (pathname === '/api/directives' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      const filter = (urlObj.searchParams.get('filter') || 'ALL').toUpperCase();
+      const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
+      let list = dbStore.getDirectives();
+
+      if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+        list = list.filter((d) => d.sender_id === viewer.id || doesCadreMatchDirective(viewer, d));
+      }
+      if (filter === 'GLOBAL') {
+        list = list.filter((d) => d.scope === 'GLOBAL');
+      } else if (filter === 'LOCAL') {
+        list = list.filter((d) => d.scope !== 'GLOBAL');
+      }
+
+      const enriched = list.map((d) => ({
+        ...d,
+        acknowledged_count: (d.acknowledged_by_ids || []).length,
+        acknowledged_by_me: viewer ? (d.acknowledged_by_ids || []).includes(viewer.id) : false
+      }));
+      return sendList(res, enriched, urlObj);
+    }
+
+    if (pathname === '/api/directives' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.body_bn) {
+        return sendJson(res, 400, { success: false, error: 'নির্দেশনার শিরোনাম ও বিস্তারিত বিবরণ আবশ্যক।' });
+      }
+      const senderId = authToken?.sub || body.sender_id || 'user-001';
+      const sender = dbStore.getUserById(senderId);
+      if (!sender) {
+        return sendJson(res, 404, { success: false, error: 'প্রেরক নেতা পাওয়া যায়নি।' });
+      }
+
+      const validScopes: DirectiveScope[] = ['GLOBAL', 'DIVISION', 'DISTRICT', 'UPAZILA', 'UNION'];
+      const scope: DirectiveScope = validScopes.includes(body.scope) ? body.scope : 'UNION';
+      const validPriorities: DirectivePriority[] = ['NORMAL', 'URGENT', 'CRITICAL'];
+      const priority: DirectivePriority = validPriorities.includes(body.priority) ? body.priority : 'NORMAL';
+
+      // Auto-fill area defaults from sender's own unit when scoped below GLOBAL
+      const targetDiv = scope === 'GLOBAL' ? undefined : (body.target_division_bn?.trim() || sender.division_name_bn);
+      const targetDist =
+        scope === 'GLOBAL' || scope === 'DIVISION'
+          ? undefined
+          : (body.target_district_bn?.trim() || sender.district_name_bn);
+      const targetUpz =
+        scope === 'GLOBAL' || scope === 'DIVISION' || scope === 'DISTRICT'
+          ? undefined
+          : (body.target_upazila_bn?.trim() || sender.upazila_name_bn);
+      const targetUni =
+        scope === 'UNION'
+          ? (body.target_union_bn?.trim() || sender.union_name_bn)
+          : undefined;
+
+      const authCheck = canIssueDirectiveScope(sender, scope, {
+        div: targetDiv,
+        dist: targetDist,
+        upz: targetUpz,
+        uni: targetUni
+      });
+      if (!authCheck.allowed) {
+        return sendJson(res, 403, { success: false, error: authCheck.reason || 'অনুমতি নেই।' });
+      }
+
+      const targetWing: PartyWing | 'ALL' =
+        body.target_wing && body.target_wing !== 'ALL' ? sanitizeWing(body.target_wing) : 'ALL';
+
+      const draftForMatch: PartyDirectiveItem = {
+        id: 'tmp',
+        title_bn: String(body.title_bn).trim(),
+        body_bn: String(body.body_bn).trim(),
+        scope,
+        priority,
+        target_wing: targetWing,
+        target_division_bn: targetDiv,
+        target_district_bn: targetDist,
+        target_upazila_bn: targetUpz,
+        target_union_bn: targetUni,
+        sender_id: sender.id,
+        sender_name: sender.full_name,
+        sender_role: sender.role,
+        sender_designation_bn: sender.designation_bn,
+        sender_unit_bn: sender.unit_name_bn,
+        recipient_count: 0,
+        acknowledged_by_ids: [],
+        created_at: ''
+      };
+
+      const targets = dbStore.getUsers().filter(
+        (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && doesCadreMatchDirective(u, draftForMatch)
+      );
+
+      const created = dbStore.addDirective({
+        title_bn: draftForMatch.title_bn,
+        body_bn: draftForMatch.body_bn,
+        scope,
+        priority,
+        target_wing: targetWing,
+        target_division_bn: targetDiv,
+        target_district_bn: targetDist,
+        target_upazila_bn: targetUpz,
+        target_union_bn: targetUni,
+        sender_id: sender.id,
+        sender_name: sender.full_name,
+        sender_role: sender.role,
+        sender_designation_bn: sender.designation_bn,
+        sender_unit_bn: sender.unit_name_bn,
+        recipient_count: targets.length
+      });
+      saveDirectivesToDisk();
+
+      const scopeTag =
+        scope === 'GLOBAL'
+          ? '🌐 গ্লোবাল নির্দেশনা'
+          : scope === 'UNION'
+          ? `📍 ${targetUni || 'ইউনিয়ন'} নির্দেশনা`
+          : scope === 'UPAZILA'
+          ? `📍 ${targetUpz || 'উপজেলা'} নির্দেশনা`
+          : scope === 'DISTRICT'
+          ? `📍 ${targetDist || 'জেলা'} নির্দেশনা`
+          : `📍 ${targetDiv || 'বিভাগ'} নির্দেশনা`;
+
+      const priEmoji = priority === 'CRITICAL' ? '🚨' : priority === 'URGENT' ? '⚡' : '📢';
+      for (const u of targets) {
+        if (u.id === sender.id) continue;
+        dbStore.addNotification({
+          target_user_id: u.id,
+          title_bn: `${priEmoji} ${scopeTag}: ${created.title_bn}`,
+          body_bn: `${sender.full_name} (${sender.designation_bn || sender.role}): ${created.body_bn.slice(0, 120)}`,
+          category: priority === 'CRITICAL' ? 'EMERGENCY' : 'GENERAL',
+          sender_id: sender.id,
+          sender_name: sender.full_name,
+          link_tab: 'directives',
+          link_id: created.id
+        });
+        sendExpoPush(u.id, `${priEmoji} ${scopeTag}: ${created.title_bn}`, `${sender.full_name}: ${created.body_bn.slice(0, 90)}`);
+      }
+      saveNotificationsToDisk();
+
+      return sendJson(res, 201, {
+        success: true,
+        message: `${scopeTag} সফলভাবে ${targets.length} জন নেতাকর্মীর কাছে নোটিফিকেশনসহ পাঠানো হয়েছে!`,
+        data: { ...created, acknowledged_count: 1, acknowledged_by_me: true }
+      });
+    }
+
+    if (pathname.startsWith('/api/directives/') && pathname.endsWith('/ack') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const cadreId = authToken?.sub || body.cadre_id || 'user-007';
+      const updated = dbStore.acknowledgeDirective(id, cadreId);
+      if (!updated) return sendJson(res, 404, { success: false, error: 'নির্দেশনা পাওয়া যায়নি।' });
+      saveDirectivesToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          ...updated,
+          acknowledged_count: updated.acknowledged_by_ids.length,
+          acknowledged_by_me: updated.acknowledged_by_ids.includes(cadreId)
+        }
+      });
     }
 
     // Fallthrough 404

@@ -33,6 +33,10 @@ import {
   DetentionEpisode,
   DetentionDocument,
   DetentionStatus,
+  DirectivePriority,
+  DirectiveScope,
+  PartyDirectiveItem,
+  PartyWing,
   SecurityAuditEntry,
   SafetyCheckInCampaign,
   SocialMediaMonitorEntry,
@@ -1282,5 +1286,48 @@ export const api = {
       return res.ok;
     } catch {}
     return false;
+  },
+
+  getDirectives: async (
+    requesterId?: string,
+    filter: 'ALL' | 'LOCAL' | 'GLOBAL' = 'ALL'
+  ): Promise<PartyDirectiveItem[]> => {
+    try {
+      const qs = new URLSearchParams();
+      if (requesterId) qs.set('requesterId', requesterId);
+      if (filter) qs.set('filter', filter);
+      const res = await fetch(`${API_BASE}/directives?${qs.toString()}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createDirective: async (payload: {
+    title_bn: string;
+    body_bn: string;
+    scope: DirectiveScope;
+    priority: DirectivePriority;
+    target_wing?: PartyWing | 'ALL';
+    target_division_bn?: string;
+    target_district_bn?: string;
+    target_upazila_bn?: string;
+    target_union_bn?: string;
+    sender_id: string;
+  }): Promise<{ ok: boolean; message?: string; data?: PartyDirectiveItem }> => {
+    try {
+      const res = await fetch(`${API_BASE}/directives`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(6000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, message: json.message || json.error, data: json.data };
+    } catch {
+      return { ok: false, message: 'নির্দেশনা পাঠানো যায়নি।' };
+    }
   }
 };

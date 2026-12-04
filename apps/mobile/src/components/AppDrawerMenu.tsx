@@ -17,7 +17,7 @@ import { PARTY_WING_LABELS_BN, ROLE_LABELS_BN } from '../config/api';
 const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.84, 330);
 
 export type DrawerAction =
-  | { type: 'HOME_SUB'; subTab: 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal' }
+  | { type: 'HOME_SUB'; subTab: 'menu' | 'directives' | 'feed' | 'report' | 'voter' | 'e10' | 'legal' }
   | { type: 'TAB'; tab: 'comms' | 'complaint' | 'ptt' | 'profile' | 'detention'; commsSub?: 'chat' | 'calls' }
   | { type: 'SERVICES'; subTab: 'fund' | 'blood' | 'qr' | 'poster' | 'survey' }
   | { type: 'POWER'; subTab: 'missions' | 'factcheck' | 'learning' | 'booth' | 'welfare' }
@@ -103,6 +103,15 @@ export const AppDrawerMenu: React.FC<AppDrawerMenuProps> = ({
       subtitle: 'সহজ হোম মেনু, পোস্ট ও গুজব যাচাই',
       accent: '#10b981',
       onPress: () => trigger({ type: 'HOME_SUB', subTab: 'menu' }),
+    },
+    {
+      id: 'directives',
+      icon: '📢',
+      title: 'এলাকা ও গ্লোবাল নির্দেশনা',
+      subtitle: 'ইউনিয়ন/উপজেলা/কেন্দ্রীয় নির্দেশনা ও নোটিশ',
+      accent: '#F42A41',
+      badge: 'লাইভ',
+      onPress: () => trigger({ type: 'HOME_SUB', subTab: 'directives' }),
     },
     {
       id: 'detention',

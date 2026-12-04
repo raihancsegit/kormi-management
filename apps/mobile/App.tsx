@@ -606,7 +606,10 @@ export default function App() {
     }
     setShowNotiModal(false);
     setLiveToast(null);
-    if (n.link_tab === 'detention') {
+    if (n.link_tab === 'directives') {
+      setHomeSubTab('directives');
+      setActiveTab('home');
+    } else if (n.link_tab === 'detention') {
       setActiveTab('detention');
     } else if (n.category === 'MESSAGE' || n.link_tab === 'comms') {
       handleOpenChatFromInbox(n.link_id || n.sender_id || 'GROUP_ALL');

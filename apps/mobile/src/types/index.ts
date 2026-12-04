@@ -859,3 +859,29 @@ export interface SafetyCheckInCampaign {
   responses: SafetyCheckInResponse[];
   unresponded_count?: number;
 }
+
+export type DirectiveScope = 'GLOBAL' | 'DIVISION' | 'DISTRICT' | 'UPAZILA' | 'UNION';
+export type DirectivePriority = 'NORMAL' | 'URGENT' | 'CRITICAL';
+
+export interface PartyDirectiveItem {
+  id: string;
+  title_bn: string;
+  body_bn: string;
+  scope: DirectiveScope;
+  priority: DirectivePriority;
+  target_wing: PartyWing | 'ALL';
+  target_division_bn?: string;
+  target_district_bn?: string;
+  target_upazila_bn?: string;
+  target_union_bn?: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: UserRole;
+  sender_designation_bn?: string;
+  sender_unit_bn?: string;
+  recipient_count: number;
+  acknowledged_by_ids: string[];
+  acknowledged_count?: number;
+  acknowledged_by_me?: boolean;
+  created_at: string;
+}

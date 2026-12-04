@@ -14,8 +14,12 @@ import {
 } from 'react-native';
 import {
   CadreUser,
+  DirectivePriority,
+  DirectiveScope,
   E10TallySubmission,
   FieldTaskReport,
+  PartyDirectiveItem,
+  PartyWing,
   PostComment,
   ReactionType,
   RolePermissions,
@@ -23,13 +27,21 @@ import {
   SocialPost,
   VoterRecord,
 } from '../types';
-import { getApiBase, mobileApi, PARTY_WING_LABELS_BN } from '../config/api';
+import {
+  getApiBase,
+  mobileApi,
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
+  ROLE_LABELS_BN,
+  ROLE_RANK,
+} from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 import { PaginationControls } from '../components/PaginationControls';
 import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { getLiveLocationSafe } from '../utils/deviceHardware';
 
-export type HomeSubTab = 'menu' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
+export type HomeSubTab = 'menu' | 'directives' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
 
 interface FeedAndOpsScreenProps {
   currentUser: CadreUser;
@@ -99,6 +111,39 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [e10Tallies, setE10Tallies] = useState<E10TallySubmission[]>([]);
   const [safetyCheckIns, setSafetyCheckIns] = useState<SafetyCheckInCampaign[]>([]);
   const [respondingCheckInId, setRespondingCheckInId] = useState<string | null>(null);
+  const [directives, setDirectives] = useState<PartyDirectiveItem[]>([]);
+  const [dirFilter, setDirFilter] = useState<'ALL' | 'LOCAL' | 'GLOBAL'>('ALL');
+  const [dirPage, setDirPage] = useState(1);
+  const [showDirComposer, setShowDirComposer] = useState(false);
+  const [dirTitle, setDirTitle] = useState('');
+  const [dirBody, setDirBody] = useState('');
+  const [dirPriority, setDirPriority] = useState<DirectivePriority>('NORMAL');
+  const [dirWing, setDirWing] = useState<PartyWing | 'ALL'>('ALL');
+  const myLeaderRank = ROLE_RANK[currentUser.role] ?? 1;
+  const canIssueDirectives = myLeaderRank >= 3;
+  const allowedDirScopes: { id: DirectiveScope; label: string }[] = [
+    ...(myLeaderRank >= 7 ? [{ id: 'GLOBAL' as const, label: '🌐 গ্লোবাল (সারাদেশ)' }] : []),
+    ...(myLeaderRank >= 6 ? [{ id: 'DIVISION' as const, label: '🏛️ বিভাগ' }] : []),
+    ...(myLeaderRank >= 5 ? [{ id: 'DISTRICT' as const, label: '🏙️ জেলা' }] : []),
+    ...(myLeaderRank >= 4 ? [{ id: 'UPAZILA' as const, label: '🏘️ উপজেলা / থানা' }] : []),
+    ...(myLeaderRank >= 3 ? [{ id: 'UNION' as const, label: '📍 ইউনিয়ন / ওয়ার্ড' }] : []),
+  ];
+  const defaultScope: DirectiveScope =
+    myLeaderRank >= 7
+      ? 'GLOBAL'
+      : myLeaderRank === 6
+      ? 'DIVISION'
+      : myLeaderRank === 5
+      ? 'DISTRICT'
+      : myLeaderRank === 4
+      ? 'UPAZILA'
+      : 'UNION';
+  const [dirScope, setDirScope] = useState<DirectiveScope>(defaultScope);
+  const [dirTargetDivision, setDirTargetDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
+  const [dirTargetDistrict, setDirTargetDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
+  const [dirTargetUpazila, setDirTargetUpazila] = useState(currentUser.upazila_name_bn || '');
+  const [dirTargetUnion, setDirTargetUnion] = useState(currentUser.union_name_bn || '');
+  const [sendingDirective, setSendingDirective] = useState(false);
   const [postsPage, setPostsPage] = useState(1);
   const [reportsPage, setReportsPage] = useState(1);
   const [votersPage, setVotersPage] = useState(1);
@@ -119,15 +164,63 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
       mobileApi.getVoters(),
       mobileApi.getE10Tallies(),
       mobileApi.getSafetyCheckIns(currentUser.id),
-    ]).then(([livePosts, liveTasks, liveVoters, liveE10, liveCheckIns]) => {
+      mobileApi.getDirectives(currentUser.id, 'ALL'),
+    ]).then(([livePosts, liveTasks, liveVoters, liveE10, liveCheckIns, liveDirs]) => {
       if (Array.isArray(livePosts)) setPosts(livePosts);
       if (Array.isArray(liveTasks)) setFieldReports(liveTasks);
       if (Array.isArray(liveVoters)) setVoters(liveVoters);
       if (Array.isArray(liveE10)) setE10Tallies(liveE10);
       if (Array.isArray(liveCheckIns)) setSafetyCheckIns(liveCheckIns);
+      if (Array.isArray(liveDirs)) setDirectives(liveDirs);
       setLoadingFeed(false);
     });
   }, [currentUser.id]);
+
+  const handleSendDirective = async () => {
+    if (!dirTitle.trim() || !dirBody.trim()) {
+      Alert.alert('তথ্য দিন', 'নির্দেশনার শিরোনাম এবং বিস্তারিত বিবরণ লিখুন।');
+      return;
+    }
+    setSendingDirective(true);
+    try {
+      const res = await mobileApi.createDirective({
+        title_bn: dirTitle.trim(),
+        body_bn: dirBody.trim(),
+        scope: dirScope,
+        priority: dirPriority,
+        target_wing: dirWing,
+        target_division_bn: dirScope === 'GLOBAL' ? undefined : dirTargetDivision.trim() || currentUser.division_name_bn,
+        target_district_bn:
+          dirScope === 'GLOBAL' || dirScope === 'DIVISION'
+            ? undefined
+            : dirTargetDistrict.trim() || currentUser.district_name_bn,
+        target_upazila_bn:
+          dirScope === 'UPAZILA' || dirScope === 'UNION'
+            ? dirTargetUpazila.trim() || currentUser.upazila_name_bn
+            : undefined,
+        target_union_bn: dirScope === 'UNION' ? dirTargetUnion.trim() || currentUser.union_name_bn : undefined,
+        sender_id: currentUser.id,
+      });
+      if (res.item) {
+        setDirectives((prev) => [res.item!, ...prev]);
+        setDirTitle('');
+        setDirBody('');
+        setShowDirComposer(false);
+        Alert.alert('✅ নির্দেশনা ও নোটিফিকেশন পাঠানো হয়েছে', res.message || 'টার্গেটেড এলাকার সবার কাছে পৌঁছে গেছে!');
+      } else {
+        Alert.alert('ব্যর্থ', res.error || 'নির্দেশনা পাঠানো যায়নি।');
+      }
+    } finally {
+      setSendingDirective(false);
+    }
+  };
+
+  const handleAckDirective = async (dirId: string) => {
+    const updated = await mobileApi.acknowledgeDirective(dirId, currentUser.id);
+    if (updated) {
+      setDirectives((prev) => prev.map((d) => (d.id === dirId ? updated : d)));
+    }
+  };
 
   const handleRespondSafety = async (campaignId: string, status: 'SAFE' | 'NEED_HELP') => {
     setRespondingCheckInId(campaignId);
@@ -456,6 +549,15 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         </TouchableOpacity>
 
         <TouchableOpacity
+          style={[styles.subTab, subTab === 'directives' && styles.subTabActive]}
+          onPress={() => setSubTab('directives')}
+        >
+          <Text style={[styles.subTabText, subTab === 'directives' && styles.subTabTextActive]}>
+            📢 নির্দেশনা ({directives.filter((d) => !d.acknowledged_by_me).length || directives.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[styles.subTab, subTab === 'feed' && styles.subTabActive]}
           onPress={() => setSubTab('feed')}
         >
@@ -695,6 +797,37 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 </View>
               )}
             </View>
+
+            {/* Quick Area + Global Directives Strip on Home */}
+            <TouchableOpacity
+              onPress={() => setSubTab('directives')}
+              style={{
+                backgroundColor: isLight ? '#ffffff' : '#0a271e',
+                borderWidth: 1.5,
+                borderColor: '#F42A41',
+                borderRadius: 16,
+                padding: 13,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: isLight ? '#C8102E' : '#fda4af', fontSize: 11, fontWeight: '900' }}>
+                  📢 দলীয় নির্দেশনা (আমার এলাকা ও গ্লোবাল)
+                </Text>
+                <Text style={{ color: isLight ? '#0f172a' : '#ffffff', fontSize: 13.5, fontWeight: '900', marginTop: 2 }} numberOfLines={1}>
+                  {directives[0]?.title_bn || 'এলাকার এবং কেন্দ্রীয় নির্দেশনা দেখুন'}
+                </Text>
+                <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
+                  মোট {directives.length}টি নির্দেশনা • {canIssueDirectives ? 'আপনি নিচের স্তরে নির্দেশনা পাঠাতে পারবেন →' : 'দেখতে চাপ দিন →'}
+                </Text>
+              </View>
+              <View style={{ backgroundColor: '#F42A41', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5 }}>
+                <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>দেখুন</Text>
+              </View>
+            </TouchableOpacity>
 
             {/* Clean 6-Card Primary Action Grid (bKash Style — Zero Clutter!) */}
             <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13.5, fontWeight: '900', marginLeft: 2 }}>
@@ -949,6 +1082,309 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             )}
           </>
         )}
+
+        {/* 0B. STEP-BY-STEP TARGETED DIRECTIVES (LOCAL AREA & GLOBAL) */}
+        {subTab === 'directives' && (() => {
+          const visibleDirs = directives.filter((d) => {
+            if (dirFilter === 'GLOBAL') return d.scope === 'GLOBAL';
+            if (dirFilter === 'LOCAL') return d.scope !== 'GLOBAL';
+            return true;
+          });
+          const pagedDirs = visibleDirs.slice((dirPage - 1) * LIST_PAGE_SIZE, dirPage * LIST_PAGE_SIZE);
+          return (
+            <View style={{ gap: 12 }}>
+              <View style={styles.card}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>📢 এলাকার ও গ্লোবাল নির্দেশনা</Text>
+                    <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 11, marginTop: 2 }}>
+                      আপনার ইউনিয়ন, উপজেলা, জেলা ও কেন্দ্রীয় গ্লোবাল নির্দেশনা ও নোটিফিকেশন
+                    </Text>
+                  </View>
+                  {canIssueDirectives && (
+                    <TouchableOpacity
+                      onPress={() => setShowDirComposer(!showDirComposer)}
+                      style={{
+                        backgroundColor: showDirComposer ? '#475569' : '#006A4E',
+                        paddingHorizontal: 11,
+                        paddingVertical: 8,
+                        borderRadius: 11,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>
+                        {showDirComposer ? '✕ বন্ধ' : '➕ নির্দেশনা দিন'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Filter Chips: ALL | MY LOCAL AREA | GLOBAL */}
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
+                  {(
+                    [
+                      { id: 'ALL', label: `সবগুলো (${directives.length})` },
+                      { id: 'LOCAL', label: `📍 আমার এলাকা (${directives.filter((x) => x.scope !== 'GLOBAL').length})` },
+                      { id: 'GLOBAL', label: `🌐 গ্লোবাল (${directives.filter((x) => x.scope === 'GLOBAL').length})` },
+                    ] as const
+                  ).map((f) => (
+                    <TouchableOpacity
+                      key={f.id}
+                      onPress={() => {
+                        setDirFilter(f.id);
+                        setDirPage(1);
+                      }}
+                      style={[
+                        styles.chip,
+                        { flex: 1, alignItems: 'center' },
+                        dirFilter === f.id && styles.chipActive,
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.chipText, dirFilter === f.id && styles.chipTextActive]}
+                      >
+                        {f.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Step-Leader Directive Composer (Union -> Upazila -> District -> Division -> Central) */}
+              {canIssueDirectives && showDirComposer && (
+                <View style={[styles.card, { borderColor: '#006A4E', borderWidth: 1.5 }]}>
+                  <Text style={styles.cardTitle}>
+                    📝 নতুন নির্দেশনা ও নোটিফিকেশন পাঠান ({ROLE_LABELS_BN[currentUser.role]})
+                  </Text>
+                  <Text style={styles.label}>কোন স্তরের কর্মীদের জন্য? *</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {allowedDirScopes.map((sc) => (
+                      <TouchableOpacity
+                        key={sc.id}
+                        onPress={() => setDirScope(sc.id)}
+                        style={[styles.chip, dirScope === sc.id && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, dirScope === sc.id && styles.chipTextActive]}>
+                          {sc.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {dirScope !== 'GLOBAL' && (
+                    <View style={{ gap: 6, marginTop: 8 }}>
+                      {(dirScope === 'DIVISION' || myLeaderRank >= 7) && (
+                        <TextInput
+                          style={styles.input}
+                          value={dirTargetDivision}
+                          onChangeText={setDirTargetDivision}
+                          placeholder="বিভাগের নাম (যেমন: ঢাকা)"
+                          placeholderTextColor="#64748b"
+                        />
+                      )}
+                      {(dirScope === 'DISTRICT' || dirScope === 'UPAZILA' || dirScope === 'UNION') && (
+                        <TextInput
+                          style={styles.input}
+                          value={dirTargetDistrict}
+                          onChangeText={setDirTargetDistrict}
+                          placeholder="জেলার নাম (যেমন: ঢাকা)"
+                          placeholderTextColor="#64748b"
+                          editable={myLeaderRank >= 6}
+                        />
+                      )}
+                      {(dirScope === 'UPAZILA' || dirScope === 'UNION') && (
+                        <TextInput
+                          style={styles.input}
+                          value={dirTargetUpazila}
+                          onChangeText={setDirTargetUpazila}
+                          placeholder="উপজেলা / থানার নাম (যেমন: সাভার)"
+                          placeholderTextColor="#64748b"
+                          editable={myLeaderRank >= 5}
+                        />
+                      )}
+                      {dirScope === 'UNION' && (
+                        <TextInput
+                          style={styles.input}
+                          value={dirTargetUnion}
+                          onChangeText={setDirTargetUnion}
+                          placeholder="ইউনিয়ন / ওয়ার্ডের নাম (যেমন: তেঁতুলঝোড়া)"
+                          placeholderTextColor="#64748b"
+                          editable={myLeaderRank >= 4}
+                        />
+                      )}
+                    </View>
+                  )}
+
+                  <Text style={styles.label}>সংগঠন / উইং (ঐচ্ছিক)</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() => setDirWing('ALL')}
+                      style={[styles.chip, dirWing === 'ALL' && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, dirWing === 'ALL' && styles.chipTextActive]}>সকল সংগঠন</Text>
+                    </TouchableOpacity>
+                    {PARTY_WING_LIST.map((wk) => (
+                      <TouchableOpacity
+                        key={wk}
+                        onPress={() => setDirWing(wk)}
+                        style={[styles.chip, dirWing === wk && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, dirWing === wk && styles.chipTextActive]}>
+                          {PARTY_WING_SHORT_BN[wk]}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+
+                  <Text style={styles.label}>জরুরি মাত্রা</Text>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    {(
+                      [
+                        { id: 'NORMAL', label: '📢 সাধারণ' },
+                        { id: 'URGENT', label: '⚡ জরুরি' },
+                        { id: 'CRITICAL', label: '🚨 অতি জরুরি' },
+                      ] as const
+                    ).map((pr) => (
+                      <TouchableOpacity
+                        key={pr.id}
+                        onPress={() => setDirPriority(pr.id)}
+                        style={[styles.chip, { flex: 1, alignItems: 'center' }, dirPriority === pr.id && styles.chipActive]}
+                      >
+                        <Text style={[styles.chipText, dirPriority === pr.id && styles.chipTextActive]}>
+                          {pr.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.label}>নির্দেশনার শিরোনাম *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={dirTitle}
+                    onChangeText={setDirTitle}
+                    placeholder="যেমন: আগামীকাল ওয়ার্ড পর্যায়ে জরুরি প্রস্তুতি সভা"
+                    placeholderTextColor="#64748b"
+                  />
+                  <Text style={styles.label}>বিস্তারিত নির্দেশনা *</Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 74, textAlignVertical: 'top' }]}
+                    multiline
+                    value={dirBody}
+                    onChangeText={setDirBody}
+                    placeholder="সময়, স্থান ও করণীয় বিস্তারিত লিখুন..."
+                    placeholderTextColor="#64748b"
+                  />
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, sendingDirective && { opacity: 0.6 }]}
+                    disabled={sendingDirective}
+                    onPress={handleSendDirective}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {sendingDirective ? '⏳ পাঠানো হচ্ছে...' : '📢 নির্দেশনা ও লাইভ নোটিফিকেশন পাঠান'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Directives List */}
+              {pagedDirs.length === 0 ? (
+                <View style={styles.card}>
+                  <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 12, textAlign: 'center', paddingVertical: 12 }}>
+                    এই ফিল্টারে কোনো নির্দেশনা পাওয়া যায়নি।
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {pagedDirs.map((d) => {
+                    const isGlobal = d.scope === 'GLOBAL';
+                    const areaBadge = isGlobal
+                      ? '🌐 গ্লোবাল (সারাদেশ)'
+                      : d.scope === 'UNION'
+                      ? `📍 ইউনিয়ন: ${d.target_union_bn || 'ইউনিট'}`
+                      : d.scope === 'UPAZILA'
+                      ? `🏘️ উপজেলা: ${d.target_upazila_bn || 'উপজেলা'}`
+                      : d.scope === 'DISTRICT'
+                      ? `🏙️ জেলা: ${d.target_district_bn || 'জেলা'}`
+                      : `🏛️ বিভাগ: ${d.target_division_bn || 'বিভাগ'}`;
+                    const priBg =
+                      d.priority === 'CRITICAL' ? '#F42A41' : d.priority === 'URGENT' ? '#d97706' : '#006A4E';
+                    const acked = Boolean(d.acknowledged_by_me) || (d.acknowledged_by_ids || []).includes(currentUser.id);
+
+                    return (
+                      <View
+                        key={d.id}
+                        style={[
+                          styles.card,
+                          d.priority === 'CRITICAL' && { borderColor: '#F42A41', borderWidth: 1.5 },
+                        ]}
+                      >
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                          <View style={{ backgroundColor: isGlobal ? '#1d4ed8' : '#006A4E', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{areaBadge}</Text>
+                          </View>
+                          <View style={{ backgroundColor: priBg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
+                              {d.priority === 'CRITICAL' ? '🚨 অতি জরুরি' : d.priority === 'URGENT' ? '⚡ জরুরি' : '📢 সাধারণ'}
+                            </Text>
+                          </View>
+                          {d.target_wing && d.target_wing !== 'ALL' && (
+                            <View style={{ backgroundColor: '#334155', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 99 }}>
+                              <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>
+                                {PARTY_WING_SHORT_BN[d.target_wing]}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+
+                        <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 14.5, fontWeight: '900' }}>
+                          {d.title_bn}
+                        </Text>
+                        <Text style={{ color: isLight ? '#334155' : '#cbd5e1', fontSize: 12, marginTop: 4, lineHeight: 18 }}>
+                          {d.body_bn}
+                        </Text>
+
+                        <View style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: isLight ? '#e2e8f0' : '#12392c', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: isLight ? '#006A4E' : '#34d399', fontSize: 10.5, fontWeight: '800' }} numberOfLines={1}>
+                              ✍️ {d.sender_name} ({d.sender_designation_bn || ROLE_LABELS_BN[d.sender_role]})
+                            </Text>
+                            <Text style={{ color: '#64748b', fontSize: 10, marginTop: 1 }}>
+                              🕒 {d.created_at} • ✓ {(d.acknowledged_by_ids || []).length}/{d.recipient_count} জন বুঝেছেন
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            onPress={() => handleAckDirective(d.id)}
+                            disabled={acked}
+                            style={{
+                              backgroundColor: acked ? '#006A4E33' : '#006A4E',
+                              borderWidth: 1,
+                              borderColor: '#006A4E',
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                            }}
+                          >
+                            <Text style={{ color: acked ? (isLight ? '#006A4E' : '#34d399') : '#fff', fontSize: 10.5, fontWeight: '900' }}>
+                              {acked ? '✓ বুঝেছি' : 'কনফার্ম করুন'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    );
+                  })}
+                  <PaginationControls
+                    currentPage={dirPage}
+                    totalItems={visibleDirs.length}
+                    pageSize={LIST_PAGE_SIZE}
+                    onPageChange={setDirPage}
+                    itemLabelBn="টি নির্দেশনা"
+                  />
+                </>
+              )}
+            </View>
+          );
+        })()}
 
         {/* 1. SOCIAL FEED */}
         {subTab === 'feed' && (

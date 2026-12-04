@@ -49,7 +49,8 @@ import {
   MediaMonitorConfig,
   MediaWatchlistFeed,
   SafetyCheckInCampaign,
-  SafetyCheckInResponse
+  SafetyCheckInResponse,
+  PartyDirectiveItem
 } from '@kormi/shared-types';
 import { DIVISIONS, DISTRICTS, SAMPLE_UPAZILAS, SAMPLE_UNIONS } from './geo-data';
 import {
@@ -1969,6 +1970,79 @@ export class KormiDatabaseStore {
     if (!camp) return null;
     camp.status = 'CLOSED';
     return camp;
+  }
+
+  // =========================================================================
+  // HIERARCHICAL SCOPED DIRECTIVES (GLOBAL / DIVISION / DISTRICT / UPAZILA / UNION)
+  // =========================================================================
+  public partyDirectives: PartyDirectiveItem[] = [
+    {
+      id: 'dir-seed-global-01',
+      title_bn: 'সারাদেশের সকল ইউনিটে সাংগঠনিক শৃঙ্খলা ও কর্মী সুরক্ষা নির্দেশনা',
+      body_bn: 'সকল পর্যায়ের নেতাকর্মীকে নিজ নিজ এলাকায় ঐক্যবদ্ধ থাকতে, গুজব প্রতিরোধ করতে এবং জরুরি প্রয়োজনে সেফটি চেক-ইন ও আইনি সেলের সাথে যোগাযোগ রাখতে নির্দেশ দেওয়া হলো।',
+      scope: 'GLOBAL',
+      priority: 'URGENT',
+      target_wing: 'ALL',
+      sender_id: 'user-001',
+      sender_name: 'মাহবুবউল আলম হানিফ',
+      sender_role: 'HIGH_COMMAND_CENTRAL',
+      sender_designation_bn: 'কেন্দ্রীয় যুগ্ম সাধারণ সম্পাদক ও সমন্বয়ক',
+      sender_unit_bn: 'বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় কার্যালয়',
+      recipient_count: 10,
+      acknowledged_by_ids: ['user-001'],
+      created_at: '০৪/১২/২০২৬, ১০:০০ AM'
+    },
+    {
+      id: 'dir-seed-upz-02',
+      title_bn: 'সাভার উপজেলা ও তেঁতুলঝোড়া ইউনিয়নে ওয়ার্ডভিত্তিক গণসংযোগ',
+      body_bn: 'সাভার উপজেলার অধীন প্রতিটি ইউনিয়ন ও ওয়ার্ডের কর্মীরা আগামীকাল বিকাল ৪টায় নিজ নিজ ইউনিট কার্যালয়ে উপস্থিত থাকবেন এবং মাঠ রিপোর্ট অ্যাপে জমা দেবেন।',
+      scope: 'UPAZILA',
+      priority: 'NORMAL',
+      target_wing: 'ALL',
+      target_division_bn: 'ঢাকা',
+      target_district_bn: 'ঢাকা',
+      target_upazila_bn: 'সাভার',
+      sender_id: 'user-004',
+      sender_name: 'মাহমুদুল হক শাকিল',
+      sender_role: 'LEADER_UPAZILA',
+      sender_designation_bn: 'উপজেলা সাধারণ সম্পাদক',
+      sender_unit_bn: 'সাভার উপজেলা কমান্ড',
+      recipient_count: 3,
+      acknowledged_by_ids: ['user-004'],
+      created_at: '০৪/১২/২০২৬, ১১:৩০ AM'
+    }
+  ];
+
+  public getDirectives(): PartyDirectiveItem[] {
+    return this.partyDirectives;
+  }
+
+  public addDirective(
+    data: Omit<PartyDirectiveItem, 'id' | 'created_at' | 'acknowledged_by_ids'>
+  ): PartyDirectiveItem {
+    const item: PartyDirectiveItem = {
+      ...data,
+      id: `dir-${Date.now()}`,
+      acknowledged_by_ids: [data.sender_id],
+      created_at: new Date().toLocaleString('bn-BD', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    };
+    this.partyDirectives.unshift(item);
+    return item;
+  }
+
+  public acknowledgeDirective(directiveId: string, cadreId: string): PartyDirectiveItem | null {
+    const dir = this.partyDirectives.find((d) => d.id === directiveId);
+    if (!dir) return null;
+    if (!dir.acknowledged_by_ids.includes(cadreId)) {
+      dir.acknowledged_by_ids.push(cadreId);
+    }
+    return dir;
   }
 }
 
