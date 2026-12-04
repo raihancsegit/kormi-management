@@ -91,10 +91,33 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: Prepare Official APK Artifact
+      - name: Align, Sign (v1/v2/v3) & Verify Installable APK
         run: |
           mkdir -p release-output
-          cp /tmp/kormi-mobile-build/android/app/build/outputs/apk/release/app-release.apk release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          RAW_APK="/tmp/kormi-mobile-build/android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            RAW_APK="/tmp/kormi-mobile-build/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          BUILD_TOOLS_DIR=$(ls -d ${ANDROID_HOME}/build-tools/* | sort -V | tail -n 1)
+          echo "Using Android build-tools: $BUILD_TOOLS_DIR"
+          keytool -genkeypair -v \
+            -keystore /tmp/kormi-release.keystore \
+            -alias kormi \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass kormi2026 -keypass kormi2026 \
+            -dname "CN=AwamiLeagueKormi, OU=IT, O=AwamiLeague, L=Dhaka, C=BD"
+          "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$RAW_APK" /tmp/aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks /tmp/kormi-release.keystore \
+            --ks-key-alias kormi \
+            --ks-pass pass:kormi2026 \
+            --key-pass pass:kormi2026 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out release-output/AwamiLeague-Kormi-App-v1.0.0.apk \
+            /tmp/aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           ls -lh release-output/AwamiLeague-Kormi-App-v1.0.0.apk
 
       - name: Upload Downloadable APK Artifact
