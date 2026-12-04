@@ -54,7 +54,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-let activeApiBase = 'https://conflict-codes-shall-details.trycloudflare.com/api';
+let activeApiBase = 'https://surfaces-marilyn-isp-prefix.trycloudflare.com/api';
 let activeAuthToken: string | null = null;
 
 function getHeaders(extra?: Record<string, string>): Record<string, string> {
