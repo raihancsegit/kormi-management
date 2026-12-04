@@ -19,10 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    defaults:
-      run:
-        working-directory: apps/mobile
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,11 +39,19 @@ jobs:
           echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
           yes | ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
-      - name: Install Mobile dependencies (isolated from root Windows lockfile)
-        run: npm install --workspaces=false --no-package-lock --legacy-peer-deps
+      - name: Prepare isolated mobile build directory
+        run: |
+          rm -rf /tmp/kormi-mobile-build
+          cp -r apps/mobile /tmp/kormi-mobile-build
+          rm -rf /tmp/kormi-mobile-build/node_modules /tmp/kormi-mobile-build/android
+
+      - name: Install Mobile dependencies
+        working-directory: /tmp/kormi-mobile-build
+        run: npm install --legacy-peer-deps
 
       - name: Optional API URL override
         if: ${{ github.event.inputs.api_url != '' }}
+        working-directory: /tmp/kormi-mobile-build
         env:
           CUSTOM_API_URL: ${{ github.event.inputs.api_url }}
         run: |
@@ -63,12 +67,15 @@ jobs:
           '
 
       - name: TypeScript typecheck
-        run: npx tsc --noEmit
+        working-directory: /tmp/kormi-mobile-build
+        run: ./node_modules/.bin/tsc --noEmit
 
       - name: Expo Prebuild (Android)
+        working-directory: /tmp/kormi-mobile-build
         run: npx expo prebuild --platform android --clean --non-interactive
 
       - name: Ensure installable APK signing config
+        working-directory: /tmp/kormi-mobile-build
         run: |
           node -e '
             const fs = require("fs");
@@ -79,7 +86,7 @@ jobs:
           '
 
       - name: Build Release APK with Gradle
-        working-directory: apps/mobile/android
+        working-directory: /tmp/kormi-mobile-build/android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -87,14 +94,14 @@ jobs:
       - name: Prepare Official APK Artifact
         run: |
           mkdir -p release-output
-          cp android/app/build/outputs/apk/release/app-release.apk release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          cp /tmp/kormi-mobile-build/android/app/build/outputs/apk/release/app-release.apk release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           ls -lh release-output/AwamiLeague-Kormi-App-v1.0.0.apk
 
       - name: Upload Downloadable APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AwamiLeague-Kormi-App-v1.0.0-APK
-          path: apps/mobile/release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          path: release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           retention-days: 30
 
       - name: Publish Direct Public Download Release
@@ -103,7 +110,7 @@ jobs:
           tag_name: v1.0.0-latest
           name: "বাংলাদেশ আওয়ামী লীগ কর্মী অ্যাপ v1.0.0"
           body: "অফিশিয়াল লোগো, কালার থিম, ১৩টি উইং, স্তরভিত্তিক নির্দেশনা ও জিওফেন্সিং হাজিরাসহ সর্বশেষ Android APK।"
-          files: apps/mobile/release-output/AwamiLeague-Kormi-App-v1.0.0.apk
+          files: release-output/AwamiLeague-Kormi-App-v1.0.0.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
