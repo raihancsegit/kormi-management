@@ -217,6 +217,10 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     try {
       const check = await mobileApi.checkSocialEmail(email);
       setServerOnline(check.reachable);
+      if (check.blockedError) {
+        Alert.alert('অ্যাকাউন্ট নিষ্ক্রিয় / বন্ধ', check.blockedError);
+        return;
+      }
       setSocialProvider(null);
       onAuthenticated(check.user || savedUser, check.reachable);
     } finally {
@@ -236,6 +240,11 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     try {
       const check = await mobileApi.checkSocialEmail(cleanEmail);
       setServerOnline(check.reachable);
+
+      if (check.blockedError) {
+        Alert.alert('অ্যাকাউন্ট নিষ্ক্রিয় / বন্ধ', check.blockedError);
+        return;
+      }
 
       if (check.exists && check.user) {
         // Already registered user -> log directly into Pending or Approved dashboard!

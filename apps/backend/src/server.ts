@@ -1372,13 +1372,35 @@ const server = http.createServer(async (req, res) => {
 
   const authToken = verifyAuthToken(req.headers.authorization);
 
-  // Instant Remote Kill-Switch / Session Revocation Guard!
+  const getUserBlockReason = (u?: CadreUser | null): string | null => {
+    if (!u) return null;
+    if (u.account_status === 'DISABLED') {
+      return '⛔ আপনার অ্যাকাউন্টটি নিষ্ক্রিয় (Disabled) করা হয়েছে — লগইন বা ব্যবহার অনুমোদিত নয়।';
+    }
+    if (u.account_status === 'EXPELLED' || !u.is_active) {
+      return '🚫 আপনার অ্যাকাউন্টটি দল থেকে বহিষ্কার / ব্লক করা হয়েছে — লগইন অনুমোদিত নয়।';
+    }
+    return null;
+  };
+
+  // Instant Remote Kill-Switch / Session Revocation / Disabled Account Guard!
   if (authToken && dbStore.isTokenRevoked(authToken.sub, authToken.iat)) {
     return sendJson(res, 401, {
       success: false,
       wiped: true,
       error: '🔴 নিরাপত্তার স্বার্থে আপনার এই ডিভাইসের সেশন রিমোটলি বাতিল করা হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।'
     } as any);
+  }
+  if (authToken) {
+    const tokenUser = dbStore.getUserById(authToken.sub);
+    const blockReason = getUserBlockReason(tokenUser);
+    if (blockReason) {
+      return sendJson(res, 403, {
+        success: false,
+        wiped: true,
+        error: blockReason
+      } as any);
+    }
   }
 
   try {
@@ -1615,14 +1637,42 @@ const server = http.createServer(async (req, res) => {
       }
       const id = pathname.replace('/api/cadres/', '');
       const body = await parseJsonBody(req);
-      const updated = dbStore.updateUserStatus(id, body);
+      const patchPayload: Partial<CadreUser> = { ...body };
+      if (body.account_status === 'DISABLED' || body.account_status === 'EXPELLED') {
+        patchPayload.is_active = false;
+        patchPayload.session_revoked_at = Date.now();
+      } else if (body.account_status === 'ACTIVE' || body.is_active === true) {
+        patchPayload.account_status = 'ACTIVE';
+        patchPayload.is_active = true;
+      } else if (body.is_active === false && !body.account_status) {
+        patchPayload.account_status = 'EXPELLED';
+        patchPayload.session_revoked_at = Date.now();
+      }
+      const updated = dbStore.updateUserStatus(id, patchPayload);
       if (!updated) {
         return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
       }
       saveCadresToDisk();
+      const actor = authToken ? dbStore.getUserById(authToken.sub) : undefined;
+      dbStore.addAuditLog({
+        actor_id: actor?.id || 'user-001',
+        actor_name: actor?.full_name || 'কেন্দ্রীয় অ্যাডমিন',
+        actor_role: actor?.role || 'HIGH_COMMAND_CENTRAL',
+        action: updated.is_active ? 'PRIVACY_UPDATED' : 'UNAUTHORIZED_BLOCKED',
+        target_id: updated.id,
+        target_label_bn: `${updated.full_name} (${updated.phone}) → ${updated.account_status || (updated.is_active ? 'ACTIVE' : 'EXPELLED')}`,
+        ip_address: ip,
+        severity: updated.is_active ? 'INFO' : 'WARNING'
+      });
+      saveAuditLogsToDisk();
       return sendJson(res, 200, {
         success: true,
-        message: 'কর্মীর স্ট্যাটাস সফলভাবে আপডেট করা হয়েছে।',
+        message:
+          updated.account_status === 'DISABLED'
+            ? '⛔ কর্মীর অ্যাকাউন্ট নিষ্ক্রিয় (Disabled) করা হয়েছে — সব তথ্য সংরক্ষিত থাকবে, তবে আর লগইন করতে পারবে না।'
+            : !updated.is_active
+            ? '🚫 কর্মীকে বহিষ্কার / ব্লক করা হয়েছে।'
+            : '✅ কর্মীর অ্যাকাউন্ট সক্রিয় করা হয়েছে।',
         data: updated
       });
     }
@@ -2080,6 +2130,14 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const blockReason = getUserBlockReason(user);
+      if (blockReason) {
+        return sendJson(res, 403, {
+          success: false,
+          error: blockReason
+        });
+      }
+
       return sendJson(
         res,
         200,
@@ -2423,6 +2481,13 @@ const server = http.createServer(async (req, res) => {
       }
       const config = dbStore.getAppConfig();
       const existing = dbStore.getUsers().find((u) => (u.email || '').trim().toLowerCase() === email);
+      const existingBlock = getUserBlockReason(existing);
+      if (existingBlock) {
+        return sendJson(res, 403, {
+          success: false,
+          error: existingBlock
+        });
+      }
       return sendJson(
         res,
         200,
@@ -2471,6 +2536,13 @@ const server = http.createServer(async (req, res) => {
       );
 
       if (existingByEmail) {
+        const blockReason = getUserBlockReason(existingByEmail);
+        if (blockReason) {
+          return sendJson(res, 403, {
+            success: false,
+            error: blockReason
+          });
+        }
         return sendJson(
           res,
           200,

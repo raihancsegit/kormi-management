@@ -66,7 +66,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [selectedWing, setSelectedWing] = useState<PartyWing | 'ALL'>('ALL');
-  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED' | 'EXPELLED'>('ALL');
   const [approvalNoteDraft, setApprovalNoteDraft] = useState('কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন কর্তৃক পরিচয় যাচাই ও অনুমোদিত।');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
   const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
@@ -166,7 +166,14 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     () =>
       cadres.filter((c) => {
         const appStatus = c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING');
-        if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) return false;
+        const acctStatus = c.account_status || (c.is_active ? 'ACTIVE' : 'EXPELLED');
+        if (approvalFilter === 'DISABLED') {
+          if (acctStatus !== 'DISABLED') return false;
+        } else if (approvalFilter === 'EXPELLED') {
+          if (acctStatus !== 'EXPELLED') return false;
+        } else if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) {
+          return false;
+        }
         if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
         if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
         if (selectedWing !== 'ALL' && (c.wing || 'AWAMI_LEAGUE') !== selectedWing) return false;
@@ -262,18 +269,29 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     setTimeout(() => setActionSuccessMsg(null), 3000);
   };
 
-  const handleToggleBlock = (cadre: CadreUser) => {
-    const newActiveState = !cadre.is_active;
-    onUpdateStatus(cadre.id, { is_active: newActiveState });
+  const handleSetAccountStatus = (cadre: CadreUser, nextStatus: 'ACTIVE' | 'DISABLED' | 'EXPELLED') => {
+    const newActiveState = nextStatus === 'ACTIVE';
+    onUpdateStatus(cadre.id, { is_active: newActiveState, account_status: nextStatus });
     setActionSuccessMsg(
-      newActiveState
-        ? `${cadre.full_name}-এর মেম্বারশিপ সক্রিয় করা হয়েছে।`
-        : `${cadre.full_name}-কে স্থায়ীভাবে দল থেকে বহিষ্কার এবং স্মার্ট আইডি বাতিল করা হয়েছে।`
+      nextStatus === 'ACTIVE'
+        ? `${cadre.full_name}-এর অ্যাকাউন্ট পুনরায় সক্রিয় করা হয়েছে।`
+        : nextStatus === 'DISABLED'
+        ? `⛔ ${cadre.full_name}-এর অ্যাকাউন্ট নিষ্ক্রিয় (Disabled) করা হয়েছে — সব তথ্য সংরক্ষিত থাকবে, তবে আর কোনোভাবেই লগইন করতে পারবে না।`
+        : `🚫 ${cadre.full_name}-কে স্থায়ীভাবে দল থেকে বহিষ্কার এবং স্মার্ট আইডি বাতিল করা হয়েছে।`
     );
     if (activeCadreForModal && activeCadreForModal.id === cadre.id) {
-      setActiveCadreForModal({ ...activeCadreForModal, is_active: newActiveState });
+      setActiveCadreForModal({
+        ...activeCadreForModal,
+        is_active: newActiveState,
+        account_status: nextStatus,
+      });
     }
-    setTimeout(() => setActionSuccessMsg(null), 4000);
+    setTimeout(() => setActionSuccessMsg(null), 5000);
+  };
+
+  const handleToggleBlock = (cadre: CadreUser) => {
+    const nextStatus = cadre.is_active ? 'EXPELLED' : 'ACTIVE';
+    handleSetAccountStatus(cadre, nextStatus);
   };
 
   const handlePromote = (cadre: CadreUser) => {
@@ -442,39 +460,71 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         </div>
       )}
 
-      {/* Filter, Search and Action Buttons Bar */}
-      <div className="glass-card p-5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Search Input */}
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="নাম, ফোন নম্বর, NID বা এলাকা দিয়ে খুঁজুন..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-obsidian-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
-          />
+      {/* Clean 2-Row Filter, Search and Action Buttons Bar */}
+      <div className="glass-card p-4 rounded-2xl space-y-3 border border-slate-800/80">
+        {/* Row 1: Wide Search + Primary Action Buttons */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="নাম, ফোন নম্বর, NID বা এলাকা দিয়ে খুঁজুন..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-obsidian-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              onClick={handleExportCsv}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all whitespace-nowrap"
+              title="কর্মী তালিকা CSV ফরম্যাটে ডাউনলোড করুন"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>CSV এক্সপোর্ট</span>
+            </button>
+
+            <button
+              onClick={() => setShowBatchPrintModal(true)}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>ব্যাচ পিভিসি প্রিন্ট</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setNewCadreStep(1);
+                setShowNewCadreModal(true);
+              }}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all whitespace-nowrap"
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>নতুন কর্মী নিবন্ধন</span>
+            </button>
+          </div>
         </div>
 
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Approval Status Filter */}
+        {/* Row 2: Even 4-Column Filter Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <select
             value={approvalFilter}
             onChange={(e) => setApprovalFilter(e.target.value as any)}
-            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500"
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500"
           >
             <option value="ALL">সব স্ট্যাটাস ({cadres.length})</option>
             <option value="PENDING">⏳ অনুমোদন অপেক্ষমাণ ({pendingCadres.length})</option>
             <option value="APPROVED">✓ অনুমোদিত</option>
             <option value="REJECTED">✕ বাতিলকৃত</option>
+            <option value="DISABLED">⛔ নিষ্ক্রিয় (Disabled)</option>
+            <option value="EXPELLED">🚫 বহিষ্কৃত (Expelled)</option>
           </select>
 
-          {/* Division Filter */}
           <select
             value={selectedDivision}
             onChange={(e) => setSelectedDivision(e.target.value)}
-            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
           >
             <option value="ALL">সকল বিভাগ (৮টি)</option>
             {divisions.map((d) => (
@@ -484,11 +534,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             ))}
           </select>
 
-          {/* Role Filter */}
           <select
             value={selectedRole}
             onChange={(e) => setSelectedRole(e.target.value)}
-            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
           >
             <option value="ALL">সকল পদমর্যাদা</option>
             <option value="HIGH_COMMAND_CENTRAL">কেন্দ্রীয় কমান্ড</option>
@@ -499,11 +548,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
           </select>
 
-          {/* Wing / League Filter */}
           <select
             value={selectedWing}
             onChange={(e) => setSelectedWing(e.target.value as PartyWing | 'ALL')}
-            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
           >
             <option value="ALL">সকল সংগঠন / উইং ({PARTY_WING_LIST.length}টি)</option>
             {PARTY_WING_LIST.map((w) => (
@@ -512,37 +560,6 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               </option>
             ))}
           </select>
-
-          {/* Action: Export CSV */}
-          <button
-            onClick={handleExportCsv}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
-            title="কর্মী তালিকা CSV ফরম্যাটে ডাউনলোড করুন"
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-400" />
-            <span>CSV এক্সপোর্ট</span>
-          </button>
-
-          {/* Action: Batch PVC Print */}
-          <button
-            onClick={() => setShowBatchPrintModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all"
-          >
-            <Printer className="w-3.5 h-3.5 text-cyan-400" />
-            <span>ব্যাচ পিভিসি প্রিন্ট</span>
-          </button>
-
-          {/* Action: New Cadre */}
-          <button
-            onClick={() => {
-              setNewCadreStep(1);
-              setShowNewCadreModal(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>নতুন কর্মী নিবন্ধন</span>
-          </button>
         </div>
       </div>
 
@@ -577,11 +594,18 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                         className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0"
                       />
                       <div>
-                        <div className="font-extrabold text-white flex items-center gap-1.5">
-                          <span>{cadre.full_name}</span>
+                        <div className="font-extrabold text-white flex flex-wrap items-center gap-1.5">
+                          <span className={cadre.account_status === 'DISABLED' ? 'text-slate-400 line-through' : ''}>
+                            {cadre.full_name}
+                          </span>
                           {cadre.is_verified && (
                             <span title="ভেরিফাইড">
                               <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                            </span>
+                          )}
+                          {cadre.account_status === 'DISABLED' && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black whitespace-nowrap">
+                              ⛔ Disabled
                             </span>
                           )}
                         </div>
@@ -664,13 +688,19 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                         {cadre.loyalty_points}
                       </span>
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          cadre.is_active
+                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap ${
+                          cadre.account_status === 'DISABLED'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            : cadre.is_active
                             ? 'bg-emerald-500/20 text-emerald-400'
                             : 'bg-rose-500/20 text-rose-400'
                         }`}
                       >
-                        {cadre.is_active ? 'সক্রিয় মেম্বার' : 'বহিষ্কৃত / ব্লকড'}
+                        {cadre.account_status === 'DISABLED'
+                          ? '⛔ Disabled (নিষ্ক্রিয়)'
+                          : cadre.is_active
+                          ? '✓ সক্রিয় মেম্বার'
+                          : '🚫 বহিষ্কৃত / ব্লকড'}
                       </span>
                     </div>
                     <div className="text-[10px] text-slate-400 mt-1">
@@ -681,26 +711,47 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
                   {/* Action Buttons */}
                   <td className="py-3.5 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-1.5">
                       <button
                         onClick={() => {
                           setModalPtsPage(1);
                           setActiveCadreForModal(cadre);
                         }}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all whitespace-nowrap"
                       >
-                        <QrCode className="w-3.5 h-3.5" />
+                        <QrCode className="w-3.5 h-3.5 shrink-0" />
                         <span>আইডি ও পয়েন্ট</span>
                       </button>
 
                       <button
+                        onClick={() =>
+                          handleSetAccountStatus(
+                            cadre,
+                            cadre.account_status === 'DISABLED' ? 'ACTIVE' : 'DISABLED'
+                          )
+                        }
+                        className={`px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all whitespace-nowrap ${
+                          cadre.account_status === 'DISABLED'
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                            : 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
+                        }`}
+                        title={
+                          cadre.account_status === 'DISABLED'
+                            ? 'অ্যাকাউন্ট পুনরায় সক্রিয় করুন'
+                            : 'অ্যাকাউন্ট নিষ্ক্রিয় (Disable) করুন — সব তথ্য থাকবে কিন্তু লগইন করতে পারবে না'
+                        }
+                      >
+                        {cadre.account_status === 'DISABLED' ? '✅ সক্রিয়' : '⛔ নিষ্ক্রিয়'}
+                      </button>
+
+                      <button
                         onClick={() => handleToggleBlock(cadre)}
-                        className={`p-1.5 rounded-xl border transition-all ${
+                        className={`p-1.5 rounded-xl border transition-all shrink-0 ${
                           cadre.is_active
                             ? 'bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20'
                             : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
                         }`}
-                        title={cadre.is_active ? 'দল থেকে বহিষ্কার' : 'পুনর্বহাল'}
+                        title={cadre.is_active ? 'দল থেকে স্থায়ী বহিষ্কার' : 'পুনর্বহাল'}
                       >
                         {cadre.is_active ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
                       </button>
@@ -971,26 +1022,46 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </button>
               </div>
 
-              <button
-                onClick={() => handleToggleBlock(activeCadreForModal)}
-                className={`w-full py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                  activeCadreForModal.is_active
-                    ? 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/30 text-rose-300'
-                    : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
-                }`}
-              >
-                {activeCadreForModal.is_active ? (
-                  <>
-                    <UserX className="w-3.5 h-3.5" />
-                    <span>স্থায়ী বহিষ্কার ও স্মার্ট আইডি বাতিল</span>
-                  </>
-                ) : (
-                  <>
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>মেম্বারশিপ ও আইডি সক্রিয় করুন</span>
-                  </>
-                )}
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  onClick={() =>
+                    handleSetAccountStatus(
+                      activeCadreForModal,
+                      activeCadreForModal.account_status === 'DISABLED' ? 'ACTIVE' : 'DISABLED'
+                    )
+                  }
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                    activeCadreForModal.account_status === 'DISABLED'
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
+                      : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-300'
+                  }`}
+                >
+                  {activeCadreForModal.account_status === 'DISABLED'
+                    ? '✅ অ্যাকাউন্ট সক্রিয় করুন'
+                    : '⛔ অ্যাকাউন্ট নিষ্ক্রিয় (Disable)'}
+                </button>
+
+                <button
+                  onClick={() => handleToggleBlock(activeCadreForModal)}
+                  className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                    activeCadreForModal.is_active
+                      ? 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/30 text-rose-300'
+                      : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
+                  }`}
+                >
+                  {activeCadreForModal.is_active ? (
+                    <>
+                      <UserX className="w-3.5 h-3.5" />
+                      <span>🚫 স্থায়ী বহিষ্কার (Expel)</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>মেম্বারশিপ পুনর্বহাল</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -590,7 +590,7 @@ export const mobileApi = {
 
   checkSocialEmail: async (
     email: string
-  ): Promise<{ exists: boolean; user: CadreUser | null; reachable: boolean }> => {
+  ): Promise<{ exists: boolean; user: CadreUser | null; reachable: boolean; blockedError?: string }> => {
     const clean = email.trim().toLowerCase();
     let serverReachable = false;
     try {
@@ -603,6 +603,15 @@ export const mobileApi = {
         signal: controller.signal,
       });
       clearTimeout(t);
+      if (res.status === 403) {
+        const json = await res.json().catch(() => ({}));
+        return {
+          exists: false,
+          user: null,
+          reachable: true,
+          blockedError: json.error || '⛔ আপনার অ্যাকাউন্টটি নিষ্ক্রিয় (Disabled) করা হয়েছে।',
+        };
+      }
       if (res.ok) {
         serverReachable = true;
         const json = await res.json();
@@ -724,8 +733,8 @@ export const mobileApi = {
         if (json.data?.token) setAuthToken(json.data.token);
         if (json.data?.user) return json.data.user;
       }
-      // Server was reachable and explicitly rejected unregistered user -> DO NOT auto-approve!
-      if (res.status === 401 || res.status === 404) {
+      // Server was reachable and explicitly rejected unregistered/disabled/expelled user -> DO NOT auto-approve!
+      if (res.status === 401 || res.status === 403 || res.status === 404) {
         return null;
       }
     } catch {

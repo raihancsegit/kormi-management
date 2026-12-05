@@ -154,6 +154,7 @@ export interface CadreUser {
   approval_note?: string;
   is_verified: boolean;
   is_active: boolean;
+  account_status?: 'ACTIVE' | 'DISABLED' | 'EXPELLED';
   loyalty_points: number;
   qr_code_token?: string;
   joined_at?: string;
