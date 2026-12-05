@@ -40,6 +40,7 @@ import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 import { PaginationControls } from '../components/PaginationControls';
 import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { getLiveLocationSafe } from '../utils/deviceHardware';
+import { AwamiBannerMakerModal, BannerTemplate } from '../components/AwamiBannerMakerModal';
 
 export type HomeSubTab = 'menu' | 'directives' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
 
@@ -156,6 +157,27 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [newVoterNid, setNewVoterNid] = useState('');
   const [newVoterBooth, setNewVoterBooth] = useState('');
   const [newVoterPhone, setNewVoterPhone] = useState('');
+  const [showBannerMaker, setShowBannerMaker] = useState(false);
+  const [dailyBriefing, setDailyBriefing] = useState<{
+    id: string;
+    title_bn: string;
+    summary_bn: string;
+    banner_slogan_bn: string;
+    issued_by_bn: string;
+    published_at: string;
+  } | null>(null);
+  const [dailyPolls, setDailyPolls] = useState<
+    {
+      id: string;
+      question_bn: string;
+      created_at: string;
+      options: { id: string; label_bn: string; votes: number }[];
+      total_votes: number;
+      my_vote_option_id: string | null;
+    }[]
+  >([]);
+  const [bannerTemplates, setBannerTemplates] = useState<BannerTemplate[]>([]);
+  const [votingPollId, setVotingPollId] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -165,16 +187,37 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
       mobileApi.getE10Tallies(),
       mobileApi.getSafetyCheckIns(currentUser.id),
       mobileApi.getDirectives(currentUser.id, 'ALL'),
-    ]).then(([livePosts, liveTasks, liveVoters, liveE10, liveCheckIns, liveDirs]) => {
+      mobileApi.getDailyHub(currentUser.id),
+    ]).then(([livePosts, liveTasks, liveVoters, liveE10, liveCheckIns, liveDirs, dailyHub]) => {
       if (Array.isArray(livePosts)) setPosts(livePosts);
       if (Array.isArray(liveTasks)) setFieldReports(liveTasks);
       if (Array.isArray(liveVoters)) setVoters(liveVoters);
       if (Array.isArray(liveE10)) setE10Tallies(liveE10);
       if (Array.isArray(liveCheckIns)) setSafetyCheckIns(liveCheckIns);
       if (Array.isArray(liveDirs)) setDirectives(liveDirs);
+      if (dailyHub) {
+        setDailyBriefing(dailyHub.briefing);
+        setDailyPolls(dailyHub.polls || []);
+        setBannerTemplates(dailyHub.banner_templates || []);
+      }
       setLoadingFeed(false);
     });
   }, [currentUser.id]);
+
+  const handleVotePoll = async (pollId: string, optionId: string) => {
+    setVotingPollId(pollId);
+    try {
+      const res = await mobileApi.voteDailyPoll(pollId, currentUser.id, optionId);
+      if (res.poll) {
+        setDailyPolls((prev) => prev.map((p) => (p.id === pollId ? res.poll : p)));
+        if (res.pointsAwarded > 0) {
+          Alert.alert('🗳️ মতামত গ্রহণ করা হয়েছে', `আপনি +${res.pointsAwarded} পয়েন্ট অর্জন করেছেন!`);
+        }
+      }
+    } finally {
+      setVotingPollId(null);
+    }
+  };
 
   const handleSendDirective = async () => {
     if (!dirTitle.trim() || !dirBody.trim()) {
@@ -833,6 +876,122 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
             <Text style={{ color: isLight ? '#0f172a' : '#e2e8f0', fontSize: 13.5, fontWeight: '900', marginLeft: 2 }}>
               👇 প্রধান কাজগুলো (যেকোনো বক্সে চাপ দিন)
             </Text>
+
+            {/* 1-TAP AWAMI LEAGUE BANNER MAKER + DAILY BRIEFING */}
+            <View
+              style={{
+                backgroundColor: isLight ? '#ecfdf5' : '#03241a',
+                borderRadius: 18,
+                padding: 14,
+                borderWidth: 1.5,
+                borderColor: '#006A4E',
+                gap: 8,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: isLight ? '#006A4E' : '#34d399', fontSize: 11, fontWeight: '900' }}>
+                  📰 আজকের কেন্দ্রীয় ব্রিফিং
+                </Text>
+                {dailyBriefing?.published_at && (
+                  <Text style={{ color: '#94a3b8', fontSize: 10 }}>{dailyBriefing.published_at}</Text>
+                )}
+              </View>
+              <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 14.5, fontWeight: '900' }}>
+                {dailyBriefing?.title_bn || 'তৃণমূল ঐক্য ও জনসংযোগ জোরদার করুন'}
+              </Text>
+              <Text style={{ color: isLight ? '#334155' : '#cbd5e1', fontSize: 12, lineHeight: 18 }}>
+                {dailyBriefing?.summary_bn ||
+                  'প্রতিটি ওয়ার্ড ও ইউনিয়নে কর্মীদের সাথে নিয়মিত যোগাযোগ রাখুন এবং দলীয় বার্তা পৌঁছে দিন।'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowBannerMaker(true)}
+                style={{
+                  marginTop: 4,
+                  backgroundColor: '#006A4E',
+                  borderWidth: 1.5,
+                  borderColor: '#fbbf24',
+                  borderRadius: 12,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#fde047', fontSize: 13, fontWeight: '900' }}>
+                    🎨 আপনার ছবি-নামসহ আওয়ামী লীগ ব্যানার বানান
+                  </Text>
+                  <Text style={{ color: '#d1fae5', fontSize: 10.5, marginTop: 1 }}>
+                    ১ ট্যাপে পোস্টার তৈরি করে Facebook / WhatsApp-এ শেয়ার (+১০ পয়েন্ট)
+                  </Text>
+                </View>
+                <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }}>→</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 1-TAP DAILY POLL */}
+            {dailyPolls.slice(0, 1).map((poll) => (
+              <View
+                key={poll.id}
+                style={{
+                  backgroundColor: isLight ? '#ffffff' : '#0f172a',
+                  borderRadius: 18,
+                  padding: 14,
+                  borderWidth: 1.2,
+                  borderColor: isLight ? '#cbd5e1' : '#1e293b',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '900' }}>
+                    🗳️ আজকের ১-ট্যাপ জনমত পোল (+৫ পয়েন্ট)
+                  </Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 10 }}>মোট ভোট: {poll.total_votes}</Text>
+                </View>
+                <Text style={{ color: isLight ? '#0f172a' : '#fff', fontSize: 13.5, fontWeight: '900', lineHeight: 19 }}>
+                  {poll.question_bn}
+                </Text>
+                <View style={{ gap: 6, marginTop: 2 }}>
+                  {poll.options.map((opt) => {
+                    const picked = poll.my_vote_option_id === opt.id;
+                    const pct = poll.total_votes > 0 ? Math.round((opt.votes / poll.total_votes) * 100) : 0;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        disabled={votingPollId === poll.id}
+                        onPress={() => handleVotePoll(poll.id, opt.id)}
+                        style={{
+                          backgroundColor: picked ? '#052e16' : isLight ? '#f8fafc' : '#080d1a',
+                          borderWidth: 1.2,
+                          borderColor: picked ? '#10b981' : isLight ? '#cbd5e1' : '#1e293b',
+                          borderRadius: 11,
+                          paddingVertical: 9,
+                          paddingHorizontal: 11,
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: picked ? '#34d399' : isLight ? '#0f172a' : '#e2e8f0',
+                            fontSize: 12,
+                            fontWeight: '800',
+                            flex: 1,
+                          }}
+                        >
+                          {opt.label_bn}
+                        </Text>
+                        <Text style={{ color: picked ? '#fde047' : '#94a3b8', fontSize: 11, fontWeight: '900' }}>
+                          {poll.my_vote_option_id ? `${pct}% (${opt.votes})` : 'ট্যাপ করুন'}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 11 }}>
               {[
@@ -1985,6 +2144,14 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
           </View>
         )}
       </Modal>
+
+      <AwamiBannerMakerModal
+        visible={showBannerMaker}
+        onClose={() => setShowBannerMaker(false)}
+        currentUser={currentUser}
+        templates={bannerTemplates}
+        defaultSlogan={dailyBriefing?.banner_slogan_bn}
+      />
     </View>
   );
 };

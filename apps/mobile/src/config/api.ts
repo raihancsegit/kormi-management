@@ -2023,4 +2023,76 @@ export const mobileApi = {
     } catch {}
     return null;
   },
+
+  getDailyHub: async (requesterId: string): Promise<{
+    briefing: {
+      id: string;
+      title_bn: string;
+      summary_bn: string;
+      banner_slogan_bn: string;
+      issued_by_bn: string;
+      published_at: string;
+    } | null;
+    polls: {
+      id: string;
+      question_bn: string;
+      created_at: string;
+      options: { id: string; label_bn: string; votes: number }[];
+      total_votes: number;
+      my_vote_option_id: string | null;
+    }[];
+    banner_templates: {
+      id: string;
+      title_bn: string;
+      headline_bn: string;
+      subline_bn: string;
+      theme_id: 'victory_green' | 'struggle_red' | 'royal_gold' | 'briefing_white';
+    }[];
+  }> => {
+    try {
+      const res = await fetch(
+        `${activeApiBase}/daily-hub?requesterId=${encodeURIComponent(requesterId)}`,
+        { headers: getHeaders() }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) return json.data;
+      }
+    } catch {}
+    return { briefing: null, polls: [], banner_templates: [] };
+  },
+
+  voteDailyPoll: async (
+    pollId: string,
+    userId: string,
+    optionId: string
+  ): Promise<{ poll: any | null; pointsAwarded: number }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/daily-hub/polls/${encodeURIComponent(pollId)}/vote`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, option_id: optionId }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return { poll: json.data || null, pointsAwarded: json.data?.points_awarded || 0 };
+      }
+    } catch {}
+    return { poll: null, pointsAwarded: 0 };
+  },
+
+  recordBannerShare: async (userId: string): Promise<number> => {
+    try {
+      const res = await fetch(`${activeApiBase}/daily-hub/banner-shared`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return json.data?.points_awarded || 0;
+      }
+    } catch {}
+    return 0;
+  },
 };

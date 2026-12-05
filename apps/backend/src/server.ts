@@ -43,7 +43,119 @@ const MEDIA_CONFIG_PERSIST_FILE = path.join(__dirname, '..', 'kormi-media-config
 const SAFETY_CHECKINS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-safety-checkins.enc.json');
 const DIRECTIVES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-directives-store.json');
 const EVENTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-events-store.json');
+const DAILY_HUB_PERSIST_FILE = path.join(__dirname, '..', 'kormi-daily-hub-store.json');
 const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
+
+interface DailyBriefingItem {
+  id: string;
+  title_bn: string;
+  summary_bn: string;
+  banner_slogan_bn: string;
+  issued_by_bn: string;
+  published_at: string;
+}
+
+interface DailyPollItem {
+  id: string;
+  question_bn: string;
+  created_at: string;
+  options: { id: string; label_bn: string; votes: number }[];
+  votes_by_user: Record<string, string>;
+}
+
+interface DailyBannerTemplate {
+  id: string;
+  title_bn: string;
+  headline_bn: string;
+  subline_bn: string;
+  theme_id: 'victory_green' | 'struggle_red' | 'royal_gold' | 'briefing_white';
+}
+
+const DEFAULT_DAILY_HUB: {
+  briefing: DailyBriefingItem;
+  polls: DailyPollItem[];
+  banner_templates: DailyBannerTemplate[];
+} = {
+  briefing: {
+    id: 'brief-001',
+    title_bn: 'আজকের সাংগঠনিক ব্রিফিং: তৃণমূল ঐক্য ও জনসংযোগ জোরদার',
+    summary_bn:
+      'প্রতিটি ওয়ার্ড ও ইউনিয়ন পর্যায়ে কর্মীদের সাথে নিয়মিত যোগাযোগ রাখুন, কারাবন্দি কর্মীদের পরিবারের খোঁজ নিন এবং অপপ্রচারের বিরুদ্ধে সত্য তথ্য প্রচার করুন।',
+    banner_slogan_bn: 'গণতন্ত্র ও উন্নয়নের প্রতীক নৌকা — তৃণমূলই আমাদের শক্তি',
+    issued_by_bn: 'কেন্দ্রীয় সমন্বয় সেল • বাংলাদেশ আওয়ামী লীগ',
+    published_at: new Date().toISOString().split('T')[0]
+  },
+  polls: [
+    {
+      id: 'poll-001',
+      question_bn: 'আপনার ওয়ার্ড/ইউনিয়নে এই সপ্তাহে গণসংযোগ ও কর্মীসভা করতে প্রস্তুত?',
+      created_at: new Date().toISOString().split('T')[0],
+      options: [
+        { id: 'opt-yes', label_bn: '✅ হ্যাঁ, সম্পূর্ণ প্রস্তুত', votes: 14 },
+        { id: 'opt-support', label_bn: '🤝 সিনিয়র নেতার সহায়তা চাই', votes: 4 },
+        { id: 'opt-later', label_bn: '📅 আগামী সপ্তাহে করব', votes: 2 }
+      ],
+      votes_by_user: {}
+    }
+  ],
+  banner_templates: [
+    {
+      id: 'tpl-victory',
+      title_bn: '🟢 ক্লাসিক নৌকা ও সবুজ-লাল',
+      headline_bn: 'জয় বাংলা • জয় বঙ্গবন্ধু',
+      subline_bn: 'গণতন্ত্র ও উন্নয়নের প্রতীক নৌকা — তৃণমূলই আমাদের শক্তি',
+      theme_id: 'victory_green'
+    },
+    {
+      id: 'tpl-struggle',
+      title_bn: '🔴 সংগ্রামী লাল-সোনালী',
+      headline_bn: 'অন্যায়ের বিরুদ্ধে ঐক্যবদ্ধ প্রতিরোধ',
+      subline_bn: 'মিথ্যা মামলা ও নির্যাতনের বিরুদ্ধে আমরা একসাথে আছি',
+      theme_id: 'struggle_red'
+    },
+    {
+      id: 'tpl-gold',
+      title_bn: '🌙 রয়্যাল ডার্ক গোল্ড',
+      headline_bn: 'বঙ্গবন্ধুর আদর্শে অবিচল পথচলা',
+      subline_bn: 'শেখ হাসিনার নেতৃত্বে স্মার্ট ও সমৃদ্ধ বাংলাদেশ গড়ার অঙ্গীকার',
+      theme_id: 'royal_gold'
+    },
+    {
+      id: 'tpl-white',
+      title_bn: '⬜ পরিচ্ছন্ন দলীয় বার্তা',
+      headline_bn: 'জনগণের পাশে বাংলাদেশ আওয়ামী লীগ',
+      subline_bn: 'বিপদে-আপদে সর্বদা তৃণমূল মানুষের পাশে আমরা',
+      theme_id: 'briefing_white'
+    }
+  ]
+};
+
+let dailyHubState: {
+  briefing: DailyBriefingItem;
+  polls: DailyPollItem[];
+  banner_templates: DailyBannerTemplate[];
+} = JSON.parse(JSON.stringify(DEFAULT_DAILY_HUB));
+
+try {
+  if (fs.existsSync(DAILY_HUB_PERSIST_FILE)) {
+    const rawDaily = JSON.parse(fs.readFileSync(DAILY_HUB_PERSIST_FILE, 'utf8'));
+    if (rawDaily && rawDaily.briefing && Array.isArray(rawDaily.polls)) {
+      dailyHubState = {
+        briefing: rawDaily.briefing,
+        polls: rawDaily.polls,
+        banner_templates: Array.isArray(rawDaily.banner_templates) && rawDaily.banner_templates.length > 0
+          ? rawDaily.banner_templates
+          : DEFAULT_DAILY_HUB.banner_templates
+      };
+    }
+  }
+} catch { }
+
+function saveDailyHubToDisk() {
+  try {
+    fs.writeFileSync(DAILY_HUB_PERSIST_FILE, JSON.stringify(dailyHubState, null, 2), 'utf8');
+  } catch { }
+}
 
 // In-memory WebRTC live call signaling inbox (per target userId)
 const rtcSignalInbox = new Map<string, any[]>();
@@ -4452,6 +4564,141 @@ const server = http.createServer(async (req, res) => {
       } catch {
         return sendJson(res, 400, { success: false, error: 'ব্যাকআপ ডিক্রিপশন ব্যর্থ হয়েছে — সঠিক এনক্রিপ্টেড ফাইল দিন।' });
       }
+    }
+
+    // =========================================================================
+    // 41. DAILY ENGAGEMENT HUB (Briefing + 1-Tap Polls + Awami League Banners)
+    // =========================================================================
+    if (pathname === '/api/daily-hub' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || '';
+      const pollsWithMine = dailyHubState.polls.map((p) => {
+        const totalVotes = p.options.reduce((sum, o) => sum + (Number(o.votes) || 0), 0);
+        return {
+          id: p.id,
+          question_bn: p.question_bn,
+          created_at: p.created_at,
+          options: p.options,
+          total_votes: totalVotes,
+          my_vote_option_id: requesterId ? p.votes_by_user?.[requesterId] || null : null
+        };
+      });
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          briefing: dailyHubState.briefing,
+          polls: pollsWithMine,
+          banner_templates: dailyHubState.banner_templates
+        }
+      });
+    }
+
+    if (pathname === '/api/daily-hub/briefing' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.summary_bn) {
+        return sendJson(res, 400, { success: false, error: 'ব্রিফিংয়ের শিরোনাম ও মূল বার্তা আবশ্যক।' });
+      }
+      dailyHubState.briefing = {
+        id: `brief-${Date.now()}`,
+        title_bn: String(body.title_bn).trim(),
+        summary_bn: String(body.summary_bn).trim(),
+        banner_slogan_bn: String(body.banner_slogan_bn || dailyHubState.briefing.banner_slogan_bn).trim(),
+        issued_by_bn: String(body.issued_by_bn || 'কেন্দ্রীয় সমন্বয় সেল • বাংলাদেশ আওয়ামী লীগ').trim(),
+        published_at: new Date().toISOString().split('T')[0]
+      };
+      saveDailyHubToDisk();
+      sendExpoPush('ALL', `📰 আজকের ব্রিফিং: ${dailyHubState.briefing.title_bn}`, dailyHubState.briefing.summary_bn.slice(0, 100));
+      return sendJson(res, 201, { success: true, data: dailyHubState.briefing });
+    }
+
+    if (pathname === '/api/daily-hub/polls' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const opts = Array.isArray(body.options) ? body.options.filter((x: any) => String(x || '').trim()) : [];
+      if (!body.question_bn || opts.length < 2) {
+        return sendJson(res, 400, { success: false, error: 'প্রশ্ন এবং কমপক্ষে ২টি অপশন দিন।' });
+      }
+      const newPoll: DailyPollItem = {
+        id: `poll-${Date.now()}`,
+        question_bn: String(body.question_bn).trim(),
+        created_at: new Date().toISOString().split('T')[0],
+        options: opts.slice(0, 4).map((lbl: string, idx: number) => ({
+          id: `opt-${Date.now()}-${idx}`,
+          label_bn: String(lbl).trim(),
+          votes: 0
+        })),
+        votes_by_user: {}
+      };
+      dailyHubState.polls.unshift(newPoll);
+      dailyHubState.polls = dailyHubState.polls.slice(0, 10);
+      saveDailyHubToDisk();
+      return sendJson(res, 201, { success: true, data: newPoll });
+    }
+
+    if (pathname.startsWith('/api/daily-hub/polls/') && pathname.endsWith('/vote') && method === 'POST') {
+      const pollId = pathname.split('/')[4];
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id || 'user-007';
+      const optionId = String(body.option_id || '');
+      const poll = dailyHubState.polls.find((p) => p.id === pollId);
+      if (!poll) {
+        return sendJson(res, 404, { success: false, error: 'পোল পাওয়া যায়নি।' });
+      }
+      const targetOpt = poll.options.find((o) => o.id === optionId);
+      if (!targetOpt) {
+        return sendJson(res, 400, { success: false, error: 'সঠিক অপশন নির্বাচন করুন।' });
+      }
+      const prevOptId = poll.votes_by_user[userId];
+      let pointsAwarded = 0;
+      if (prevOptId && prevOptId !== optionId) {
+        const prevOpt = poll.options.find((o) => o.id === prevOptId);
+        if (prevOpt && prevOpt.votes > 0) prevOpt.votes -= 1;
+        targetOpt.votes += 1;
+      } else if (!prevOptId) {
+        targetOpt.votes += 1;
+        pointsAwarded = 5;
+        const voterUser = dbStore.getUserById(userId);
+        dbStore.awardPoints({
+          cadre_id: userId,
+          cadre_name: voterUser?.full_name || 'কর্মী',
+          action_type: 'DAILY_MISSION',
+          points: 5,
+          title_bn: '🗳️ দৈনিক জনমত পোলে ১-ট্যাপ ভোট',
+          description_bn: poll.question_bn
+        });
+        saveCadresToDisk();
+        savePointsToDisk();
+      }
+      poll.votes_by_user[userId] = optionId;
+      saveDailyHubToDisk();
+      const totalVotes = poll.options.reduce((sum, o) => sum + (Number(o.votes) || 0), 0);
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          id: poll.id,
+          question_bn: poll.question_bn,
+          created_at: poll.created_at,
+          options: poll.options,
+          total_votes: totalVotes,
+          my_vote_option_id: optionId,
+          points_awarded: pointsAwarded
+        }
+      });
+    }
+
+    if (pathname === '/api/daily-hub/banner-shared' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id || 'user-007';
+      const bannerUser = dbStore.getUserById(userId);
+      dbStore.awardPoints({
+        cadre_id: userId,
+        cadre_name: bannerUser?.full_name || 'কর্মী',
+        action_type: 'POSTER_CAMPAIGN',
+        points: 10,
+        title_bn: '🎨 নিজস্ব ছবি-নামসহ দলীয় ব্যানার তৈরি ও শেয়ার',
+        description_bn: 'নিজস্ব ছবি ও নামসহ আওয়ামী লীগ ব্যানার তৈরি ও শেয়ার'
+      });
+      saveCadresToDisk();
+      savePointsToDisk();
+      return sendJson(res, 200, { success: true, data: { points_awarded: 10 } });
     }
 
     // Fallthrough 404

@@ -1394,5 +1394,54 @@ export const api = {
     } catch {
       return { ok: false, message: 'ব্যাকআপ রিস্টোর করা যায়নি।' };
     }
+  },
+
+  getDailyHub: async (): Promise<{
+    briefing: any | null;
+    polls: any[];
+    banner_templates: any[];
+  }> => {
+    try {
+      const res = await fetch(`${API_BASE}/daily-hub`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || { briefing: null, polls: [], banner_templates: [] };
+    } catch {}
+    return { briefing: null, polls: [], banner_templates: [] };
+  },
+
+  publishDailyBriefing: async (payload: {
+    title_bn: string;
+    summary_bn: string;
+    banner_slogan_bn?: string;
+    issued_by_bn?: string;
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/daily-hub/briefing`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  createDailyPoll: async (payload: {
+    question_bn: string;
+    options: string[];
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/daily-hub/polls`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
   }
 };

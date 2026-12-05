@@ -36,7 +36,17 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
   currentUser,
   cadres,
 }) => {
-  const [subTab, setSubTab] = useState<'funds' | 'blood' | 'events' | 'posters' | 'surveys'>('funds');
+  const [subTab, setSubTab] = useState<'funds' | 'blood' | 'events' | 'posters' | 'surveys' | 'daily'>('funds');
+  const [dailyBriefing, setDailyBriefing] = useState<any | null>(null);
+  const [dailyPolls, setDailyPolls] = useState<any[]>([]);
+  const [briefTitle, setBriefTitle] = useState('');
+  const [briefSummary, setBriefSummary] = useState('');
+  const [briefSlogan, setBriefSlogan] = useState('');
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOpt1, setPollOpt1] = useState('✅ হ্যাঁ, প্রস্তুত');
+  const [pollOpt2, setPollOpt2] = useState('🤝 সহায়তা প্রয়োজন');
+  const [pollOpt3, setPollOpt3] = useState('📅 পরে করব');
+  const [dailyFeedback, setDailyFeedback] = useState<string | null>(null);
 
   const [funds, setFunds] = useState<PartyFundTransaction[]>([]);
   const [bloodList, setBloodList] = useState<BloodSosRequest[]>([]);
@@ -243,6 +253,7 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
           { id: 'blood' as const, label: `ব্লাড SOS ও মেডিকেল (${bloodList.filter((b) => b.status === 'ACTIVE').length})`, icon: HeartPulse },
           { id: 'events' as const, label: 'QR হাজিরা ও লিডারবোর্ড', icon: QrCode },
           { id: 'posters' as const, label: 'পোস্টার টেমপ্লেট কন্ট্রোল', icon: ImageIcon },
+          { id: 'daily' as const, label: '📰 দৈনিক ব্রিফিং ও পোল', icon: Sparkles },
           { id: 'surveys' as const, label: `জনমত জরিপ (${surveys.length})`, icon: BarChart3 },
         ].map((t) => {
           const Icon = t.icon;
@@ -782,6 +793,160 @@ export const PartyOperationsControl: React.FC<PartyOperationsControlProps> = ({
               onPageChange={setSurveyPage}
               itemLabelBn="টি জনমত জরিপ"
             />
+          </div>
+        </div>
+      )}
+
+      {/* 6. DAILY BRIEFING & 1-TAP POLL PUBLISHER */}
+      {subTab === 'daily' && (
+        <div className="space-y-5 text-xs">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-white">📰 আজকের কেন্দ্রীয় ব্রিফিং ও ১-ট্যাপ পোল প্রকাশ</h3>
+            <button
+              type="button"
+              onClick={async () => {
+                const hub = await api.getDailyHub();
+                setDailyBriefing(hub.briefing);
+                setDailyPolls(hub.polls || []);
+                if (hub.briefing) {
+                  setBriefTitle(hub.briefing.title_bn || '');
+                  setBriefSummary(hub.briefing.summary_bn || '');
+                  setBriefSlogan(hub.briefing.banner_slogan_bn || '');
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 text-emerald-300 font-bold"
+            >
+              🔄 বর্তমান তথ্য লোড করুন
+            </button>
+          </div>
+
+          {dailyFeedback && (
+            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">
+              {dailyFeedback}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const saved = await api.publishDailyBriefing({
+                  title_bn: briefTitle,
+                  summary_bn: briefSummary,
+                  banner_slogan_bn: briefSlogan
+                });
+                if (saved) {
+                  setDailyBriefing(saved);
+                  setDailyFeedback('✅ আজকের কেন্দ্রীয় ব্রিফিং ও ব্যানার স্লোগান সব কর্মীর ফোনে প্রকাশ হয়েছে!');
+                }
+              }}
+              className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-3"
+            >
+              <h4 className="font-black text-emerald-300">📰 আজকের ব্রিফিং ও ব্যানার স্লোগান প্রকাশ</h4>
+              <input
+                required
+                value={briefTitle}
+                onChange={(e) => setBriefTitle(e.target.value)}
+                placeholder="ব্রিফিং শিরোনাম *"
+                className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <textarea
+                required
+                rows={3}
+                value={briefSummary}
+                onChange={(e) => setBriefSummary(e.target.value)}
+                placeholder="কর্মীদের জন্য মূল বার্তা *"
+                className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <input
+                value={briefSlogan}
+                onChange={(e) => setBriefSlogan(e.target.value)}
+                placeholder="ব্যানার মেকারের ডিফল্ট স্লোগান"
+                className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black"
+              >
+                📢 ব্রিফিং প্রকাশ করুন
+              </button>
+              {dailyBriefing && (
+                <div className="p-3 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-300">
+                  <div className="text-[11px] text-emerald-400 font-bold">চলমান ব্রিফিং ({dailyBriefing.published_at}):</div>
+                  <div className="font-bold text-white mt-0.5">{dailyBriefing.title_bn}</div>
+                </div>
+              )}
+            </form>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const created = await api.createDailyPoll({
+                  question_bn: pollQuestion,
+                  options: [pollOpt1, pollOpt2, pollOpt3].filter((x) => x.trim())
+                });
+                if (created) {
+                  setDailyPolls((prev) => [created, ...prev]);
+                  setPollQuestion('');
+                  setDailyFeedback('✅ নতুন ১-ট্যাপ পোল সব কর্মীর হোম স্ক্রিনে লাইভ হয়েছে!');
+                }
+              }}
+              className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-3"
+            >
+              <h4 className="font-black text-amber-300">🗳️ নতুন ১-ট্যাপ জনমত পোল তৈরি</h4>
+              <input
+                required
+                value={pollQuestion}
+                onChange={(e) => setPollQuestion(e.target.value)}
+                placeholder="প্রশ্ন লিখুন (যেমন: শুক্রবার উঠান বৈঠকে প্রস্তুত?) *"
+                className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <div className="grid grid-cols-1 gap-2">
+                <input
+                  required
+                  value={pollOpt1}
+                  onChange={(e) => setPollOpt1(e.target.value)}
+                  placeholder="অপশন ১ *"
+                  className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                />
+                <input
+                  required
+                  value={pollOpt2}
+                  onChange={(e) => setPollOpt2(e.target.value)}
+                  placeholder="অপশন ২ *"
+                  className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                />
+                <input
+                  value={pollOpt3}
+                  onChange={(e) => setPollOpt3(e.target.value)}
+                  placeholder="অপশন ৩ (ঐচ্ছিক)"
+                  className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black"
+              >
+                🗳️ পোল চালু করুন
+              </button>
+              {dailyPolls.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  {dailyPolls.slice(0, 2).map((p) => (
+                    <div key={p.id} className="p-3 rounded-xl bg-obsidian-950 border border-slate-800">
+                      <div className="font-bold text-white">{p.question_bn}</div>
+                      <div className="text-[11px] text-slate-400 mt-1 space-y-0.5">
+                        {(p.options || []).map((o: any) => (
+                          <div key={o.id} className="flex justify-between">
+                            <span>{o.label_bn}</span>
+                            <span className="text-emerald-400 font-bold">{o.votes} ভোট</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </form>
           </div>
         </div>
       )}
