@@ -62,8 +62,10 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     setPage(1);
   }, [filterMode, searchQ]);
 
-  // Report New Arrest Modal
+  // Report New Arrest Modal (2-Step Easy Wizard for Grassroots Kormis)
   const [showCreate, setShowCreate] = useState(false);
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
+  const [showGeoPicker, setShowGeoPicker] = useState(false);
   const [fullName, setFullName] = useState('');
   const [designation, setDesignation] = useState('তৃণমূল কর্মী');
   const [geo, setGeo] = useState({
@@ -186,6 +188,8 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
       setNotes('');
       setExpandedId(res.item.id);
       setFilterMode('MINE');
+      setCreateStep(1);
+      setShowGeoPicker(false);
       Alert.alert(
         '✅ সুরক্ষিত রেকর্ডে যুক্ত হয়েছে',
         `${res.item.full_name}-এর গ্রেপ্তার তথ্য আপনার "আমার জমা দেওয়া" তালিকায় যুক্ত হয়েছে এবং উর্ধ্বতন নেতা ও কেন্দ্রীয় লিগ্যাল সেলে পাঠানো হয়েছে।`
@@ -272,7 +276,14 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
         </View>
 
         {/* Report New Arrest CTA */}
-        <TouchableOpacity style={styles.reportCtaBtn} onPress={() => setShowCreate(true)}>
+        <TouchableOpacity
+          style={styles.reportCtaBtn}
+          onPress={() => {
+            setCreateStep(1);
+            setShowGeoPicker(false);
+            setShowCreate(true);
+          }}
+        >
           <Text style={styles.reportCtaBtnText}>
             ➕ নতুন গ্রেপ্তার / রিমান্ড / কারাবন্দি রিপোর্ট করুন
           </Text>
@@ -524,7 +535,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
         )}
       </ScrollView>
 
-      {/* Report New Arrest Modal */}
+      {/* Report New Arrest Modal (Easy 2-Step Wizard + Sticky Footer) */}
       <Modal visible={showCreate} animationType="slide" onRequestClose={() => setShowCreate(false)}>
         <SafeAreaView style={styles.container}>
           <KeyboardAvoidingView
@@ -533,61 +544,182 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
             keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
           >
             <View style={styles.modalHeader}>
-              <Text style={styles.nameText}>🏛️ নতুন গ্রেপ্তার / কারাবন্দি রিপোর্ট</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.nameText}>🏛️ নতুন গ্রেপ্তার / কারাবন্দি রিপোর্ট</Text>
+                <Text style={{ color: '#94a3b8', fontSize: 10.5, marginTop: 2 }}>
+                  {createStep === 1
+                    ? 'ধাপ ১/২: শুধু কর্মীর নাম, থানা ও অবস্থা দিলেই হবে'
+                    : 'ধাপ ২/২: মামলা, কারাগার ও আইনজীবীর তথ্য (জানা থাকলে)'}
+                </Text>
+              </View>
               <TouchableOpacity onPress={() => setShowCreate(false)}>
                 <Text style={{ color: '#e11d48', fontWeight: '900', fontSize: 13 }}>✕ বন্ধ</Text>
               </TouchableOpacity>
             </View>
+
+            {/* Step Tabs */}
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 10 }}>
+              <TouchableOpacity
+                onPress={() => setCreateStep(1)}
+                style={[styles.chip, { flex: 1, alignItems: 'center' }, createStep === 1 && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, createStep === 1 && styles.chipTextActive]}>
+                  ১. মূল তথ্য *
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!fullName.trim() || !thana.trim()) {
+                    Alert.alert('তথ্য দিন', 'প্রথমে কর্মীর নাম ও থানার নাম লিখুন।');
+                    return;
+                  }
+                  setCreateStep(2);
+                }}
+                style={[styles.chip, { flex: 1, alignItems: 'center' }, createStep === 2 && styles.chipActive]}
+              >
+                <Text style={[styles.chipText, createStep === 2 && styles.chipTextActive]}>
+                  ২. মামলা ও বিস্তারিত (ঐচ্ছিক)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <ScrollView
               style={{ flex: 1 }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={true}
               nestedScrollEnabled={true}
-              contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 120 }}
+              contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 32 }}
             >
-              <Text style={styles.subText}>ভুক্তভোগী কর্মীর পূর্ণ নাম *</Text>
-              <TextInput style={styles.input} placeholder="ভুক্তভোগী কর্মীর পূর্ণ নাম *" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} />
-              <Text style={styles.subText}>পদবি</Text>
-              <TextInput style={styles.input} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" placeholderTextColor="#64748b" value={designation} onChangeText={setDesignation} />
-              <Text style={styles.subText}>এলাকা (বিভাগ / জেলা / উপজেলা / ইউনিয়ন)</Text>
-              <BdAddressPicker value={geo} onChange={setGeo} />
-              <Text style={styles.subText}>বর্তমান অবস্থা</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                {(
-                  [
-                    { id: 'IN_JAIL', label: '🏛️ কারাগারে' },
-                    { id: 'ON_REMAND', label: '🚨 রিমান্ডে' },
-                    { id: 'IN_CUSTODY_THANA', label: '🚔 থানা হেফাজতে' },
-                    { id: 'RE_ARRESTED_AT_GATE', label: '🔴 জেলগেট পুনঃগ্রেপ্তার' },
-                  ] as const
-                ).map((s) => (
-                  <TouchableOpacity
-                    key={s.id}
-                    style={[styles.chip, status === s.id && styles.chipActive]}
-                    onPress={() => setStatus(s.id)}
-                  >
-                    <Text style={[styles.chipText, status === s.id && styles.chipTextActive]}>{s.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-              <Text style={styles.subText}>গ্রেপ্তারকারী থানা / সংস্থা *</Text>
-              <TextInput style={styles.input} placeholder="কোন থানা / ডিবি গ্রেপ্তার করেছে *" placeholderTextColor="#64748b" value={thana} onChangeText={setThana} />
-              <Text style={styles.subText}>মামলা / জিআর / এফআইআর নম্বর</Text>
-              <TextInput style={styles.input} placeholder="মামলা / জিআর / এফআইআর নম্বর" placeholderTextColor="#64748b" value={firNo} onChangeText={setFirNo} />
-              <Text style={styles.subText}>বর্তমান কারাগারের নাম</Text>
-              <TextInput style={styles.input} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" placeholderTextColor="#64748b" value={jailName} onChangeText={setJailName} />
-              <Text style={styles.subText}>পরবর্তী কোর্ট হাজিরা</Text>
-              <TextInput style={styles.input} placeholder="পরবর্তী কোর্ট হাজিরা (YYYY-MM-DD)" placeholderTextColor="#64748b" value={hearingDate} onChangeText={setHearingDate} />
-              <Text style={styles.subText}>আইনজীবীর নাম</Text>
-              <TextInput style={styles.input} placeholder="আইনজীবীর নাম (জানা থাকলে)" placeholderTextColor="#64748b" value={lawyerName} onChangeText={setLawyerName} />
-              <Text style={styles.subText}>পরিবারের গোপন যোগাযোগ নম্বর</Text>
-              <TextInput style={styles.input} placeholder="পরিবারের গোপন যোগাযোগ নম্বর" placeholderTextColor="#64748b" keyboardType="phone-pad" value={familyPhone} onChangeText={setFamilyPhone} />
-              <Text style={styles.subText}>ঘটনার বিবরণ বা চিকিৎসার প্রয়োজন</Text>
-              <TextInput style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} multiline placeholder="ঘটনার বিবরণ বা চিকিৎসার প্রয়োজন..." placeholderTextColor="#64748b" value={notes} onChangeText={setNotes} />
-              <TouchableOpacity style={styles.reportCtaBtn} onPress={handleCreate}>
-                <Text style={styles.reportCtaBtnText}>✅ এনক্রিপ্টেড রেকর্ডে জমা দিন</Text>
-              </TouchableOpacity>
+              {createStep === 1 ? (
+                <>
+                  <Text style={styles.subText}>১. কে গ্রেপ্তার হয়েছে? (কর্মীর পূর্ণ নাম) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="যেমন: মো. রফিকুল ইসলাম *"
+                    placeholderTextColor="#64748b"
+                    value={fullName}
+                    onChangeText={setFullName}
+                  />
+
+                  <Text style={styles.subText}>২. কোন থানা বা সংস্থা গ্রেপ্তার করেছে? *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="যেমন: সাভার থানা / ডিবি পুলিশ *"
+                    placeholderTextColor="#64748b"
+                    value={thana}
+                    onChangeText={setThana}
+                  />
+
+                  <Text style={styles.subText}>৩. এখন কোথায় / কী অবস্থায় আছে?</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {(
+                      [
+                        { id: 'IN_JAIL', label: '🏛️ কারাগারে' },
+                        { id: 'ON_REMAND', label: '🚨 রিমান্ডে' },
+                        { id: 'IN_CUSTODY_THANA', label: '🚔 থানা হেফাজতে' },
+                        { id: 'RE_ARRESTED_AT_GATE', label: '🔴 জেলগেট পুনঃগ্রেপ্তার' },
+                      ] as const
+                    ).map((s) => (
+                      <TouchableOpacity
+                        key={s.id}
+                        style={[styles.chip, status === s.id && styles.chipActive]}
+                        onPress={() => setStatus(s.id)}
+                      >
+                        <Text style={[styles.chipText, status === s.id && styles.chipTextActive]}>{s.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Auto-filled Area Pill (Tap to change only if needed) */}
+                  <View style={[styles.card, { padding: 12, marginTop: 4 }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ color: '#34d399', fontSize: 11.5, fontWeight: '800', flex: 1 }}>
+                        📍 এলাকা: {[geo.union, geo.upazila, geo.district, geo.division].filter(Boolean).join(', ')}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setShowGeoPicker((v) => !v)}
+                        style={{ backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                      >
+                        <Text style={{ color: '#e2e8f0', fontSize: 11, fontWeight: '800' }}>
+                          {showGeoPicker ? 'বন্ধ করুন' : 'এলাকা বদলান'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    {showGeoPicker && (
+                      <View style={{ marginTop: 10 }}>
+                        <BdAddressPicker value={geo} onChange={setGeo} />
+                      </View>
+                    )}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.subText}>পদবি (জানা থাকলে)</Text>
+                  <TextInput style={styles.input} placeholder="যেমন: ওয়ার্ড যুবলীগ সম্পাদক" placeholderTextColor="#64748b" value={designation} onChangeText={setDesignation} />
+                  <Text style={styles.subText}>বর্তমান কারাগারের নাম</Text>
+                  <TextInput style={styles.input} placeholder="যেমন: কেরানীগঞ্জ / কাশিমপুর" placeholderTextColor="#64748b" value={jailName} onChangeText={setJailName} />
+                  <Text style={styles.subText}>মামলা / জিআর / এফআইআর নম্বর</Text>
+                  <TextInput style={styles.input} placeholder="যদি জানা থাকে লিখুন" placeholderTextColor="#64748b" value={firNo} onChangeText={setFirNo} />
+                  <Text style={styles.subText}>পরবর্তী কোর্ট হাজিরা (তারিখ)</Text>
+                  <TextInput style={styles.input} placeholder="YYYY-MM-DD (যেমন: 2026-12-15)" placeholderTextColor="#64748b" value={hearingDate} onChangeText={setHearingDate} />
+                  <Text style={styles.subText}>আইনজীবীর নাম ও পরিবারের নম্বর</Text>
+                  <TextInput style={styles.input} placeholder="আইনজীবীর নাম (জানা থাকলে)" placeholderTextColor="#64748b" value={lawyerName} onChangeText={setLawyerName} />
+                  <TextInput style={styles.input} placeholder="পরিবারের যোগাযোগ নম্বর" placeholderTextColor="#64748b" keyboardType="phone-pad" value={familyPhone} onChangeText={setFamilyPhone} />
+                  <Text style={styles.subText}>সংক্ষিপ্ত বিবরণ / চিকিৎসার প্রয়োজন</Text>
+                  <TextInput style={[styles.input, { minHeight: 75, textAlignVertical: 'top' }]} multiline placeholder="সংক্ষেপে লিখুন..." placeholderTextColor="#64748b" value={notes} onChangeText={setNotes} />
+                </>
+              )}
             </ScrollView>
+
+            {/* Sticky Bottom Bar — Always Visible */}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 8,
+                padding: 12,
+                borderTopWidth: 1,
+                borderTopColor: '#1e293b',
+                backgroundColor: isLight ? '#ffffff' : '#0b1222',
+              }}
+            >
+              {createStep === 1 ? (
+                <>
+                  <TouchableOpacity
+                    style={[styles.smallBtn, { flex: 1, backgroundColor: '#059669', paddingVertical: 12 }]}
+                    onPress={handleCreate}
+                  >
+                    <Text style={styles.smallBtnText}>⚡ দ্রুত জমা দিন</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.smallBtn, { flex: 1.2, backgroundColor: '#dc2626', paddingVertical: 12 }]}
+                    onPress={() => {
+                      if (!fullName.trim() || !thana.trim()) {
+                        Alert.alert('তথ্য দিন', 'আগে কর্মীর নাম ও থানার নাম লিখুন।');
+                        return;
+                      }
+                      setCreateStep(2);
+                    }}
+                  >
+                    <Text style={styles.smallBtnText}>পরবর্তী (বিস্তারিত) →</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <>
+                  <TouchableOpacity
+                    style={[styles.smallBtn, { flex: 0.8, backgroundColor: '#475569', paddingVertical: 12 }]}
+                    onPress={() => setCreateStep(1)}
+                  >
+                    <Text style={styles.smallBtnText}>← পেছনে</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.smallBtn, { flex: 1.5, backgroundColor: '#059669', paddingVertical: 12 }]}
+                    onPress={handleCreate}
+                  >
+                    <Text style={styles.smallBtnText}>✅ রিপোর্ট জমা দিন</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
       </Modal>

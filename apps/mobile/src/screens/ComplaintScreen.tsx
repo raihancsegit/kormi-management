@@ -31,6 +31,8 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
 }) => {
   const theme = useTheme();
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [showAreaPicker, setShowAreaPicker] = useState(false);
   const [myComplaints, setMyComplaints] = useState<any[]>([]);
   const loadMyComplaints = useCallback(async () => {
     const items = await mobileApi.getMyComplaints(currentUser.id);
@@ -125,6 +127,8 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       setDescription('');
       setAttachedPhotos([]);
       setVoiceNote(null);
+      setStep(1);
+      setShowAreaPicker(false);
       if (!result.synced && onOfflineQueued) onOfflineQueued();
       if (result.synced) {
         loadMyComplaints();
@@ -183,157 +187,248 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* Form Card */}
+      {/* Guided 2-Step Easy Form Card */}
       <View style={styles.card}>
-        <Text style={styles.sectionHeader}>📍 ঘটনার এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)</Text>
-        <BdAddressPicker
-          value={{
-            division,
-            district,
-            upazila,
-            union: unionName,
-            village: villageName,
-          }}
-          onChange={(next) => {
-            setDivision(next.division);
-            setDistrict(next.district);
-            setUpazila(next.upazila);
-            setUnionName(next.union);
-            setVillageName(next.village);
-          }}
-        />
-
-        {category === 'FALSE_CASE_OPPRESSION' && (
-          <>
-            <Text style={styles.label}>নির্যাতিত / ভুক্তভোগী কর্মীর নাম</Text>
-            <TextInput
-              style={styles.input}
-              value={victimName}
-              onChangeText={setVictimName}
-              placeholder="যার ওপর মামলা বা অত্যাচার হয়েছে"
-              placeholderTextColor="#64748b"
-            />
-
-            <Text style={styles.label}>মিথ্যা মামলা / জিডি নম্বর (যদি থাকে)</Text>
-            <TextInput
-              style={styles.input}
-              value={firNumber}
-              onChangeText={setFirNumber}
-              placeholder="যেমন: সাভার থানা মামলা নং ১০৪/২৬"
-              placeholderTextColor="#64748b"
-            />
-          </>
-        )}
-
-        <Text style={styles.label}>
-          {category === 'FALSE_CASE_OPPRESSION'
-            ? 'অভিযুক্তের নাম (কে অত্যাচার/মামলা করেছে) *'
-            : 'অভিযুক্তের নাম (কে দলের বিপক্ষে কাজ করছে) *'}
-        </Text>
-        <TextInput
-          style={styles.input}
-          value={accusedName}
-          onChangeText={setAccusedName}
-          placeholder="অভিযুক্ত ব্যক্তি বা চক্রের নাম"
-          placeholderTextColor="#64748b"
-        />
-
-        <Text style={styles.label}>অভিযুক্তের পরিচয় / পদবি</Text>
-        <TextInput
-          style={styles.input}
-          value={accusedRole}
-          onChangeText={setAccusedRole}
-          placeholder="প্রতিপক্ষ নেতা / ওয়ার্ড সদস্য / পুলিশ"
-          placeholderTextColor="#64748b"
-        />
-
-        <Text style={styles.label}>ঘটনার বিস্তারিত বিবরণ * (লিখতে কষ্ট হলে নিচের ১-ট্যাপ বাক্য চাপুন বা ফোনের কিবোর্ড মাইক 🎙️ ব্যবহার করুন)</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 6 }}>
-          {[
-            'আওয়ামী লীগ কর্মীর বিরুদ্ধে রাজনৈতিক উদ্দেশ্যে মিথ্যা মামলা দেওয়া হয়েছে।',
-            'আমাদের এলাকার কর্মীদের ওপর হামলা ও ভয়ভীতি দেখানো হচ্ছে।',
-            'দলের নাম ভাঙিয়ে গোপনে প্রতিপক্ষের হয়ে কাজ করার প্রমাণ পাওয়া গেছে।',
-            'জরুরি আইনি ও সাংগঠনিক হস্তক্ষেপ প্রয়োজন।',
-          ].map((phrase, idx) => (
-            <TouchableOpacity
-              key={idx}
-              onPress={() => setDescription((prev) => (prev ? `${prev} ${phrase}` : phrase))}
-              style={{
-                backgroundColor: '#1e293b',
-                borderWidth: 1,
-                borderColor: '#38bdf855',
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 99,
-              }}
-            >
-              <Text style={{ color: '#bae6fd', fontSize: 10, fontWeight: '800' }}>🎙️ + {phrase.slice(0, 28)}...</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-        <TextInput
-          style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
-          multiline
-          value={description}
-          onChangeText={setDescription}
-          placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে বিস্তারিত লিখুন (অথবা কিবোর্ডের 🎙️ মাইকে মুখে বলুন)..."
-          placeholderTextColor="#64748b"
-        />
-
-        {/* Photo & Real Voice Proof Attachment */}
-        <Text style={styles.sectionHeader}>🎙️ সরাসরি ভয়েস অভিযোগ (লিখতে কষ্ট হলে মুখে বলুন)</Text>
-        <VoiceNoteRecorder
-          value={voiceNote}
-          onChange={setVoiceNote}
-          labelBn="🎙️ মুখে বলে ঘটনার বিবরণ রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
-        />
-
-        <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ যুক্ত করুন</Text>
-        <View style={styles.twoCol}>
-          <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(true)}>
-            <Text style={styles.proofBtnText}>📸 ক্যামেরা ছবি</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+          <TouchableOpacity
+            onPress={() => setStep(1)}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              borderRadius: 10,
+              backgroundColor: step === 1 ? '#006A4E' : theme.isLight ? '#e2e8f0' : '#1e293b',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: step === 1 ? '#fff' : theme.isLight ? '#334155' : '#94a3b8', fontSize: 11.5, fontWeight: '900' }}>
+              ধাপ ১/২: কার বিরুদ্ধে *
+            </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(false)}>
-            <Text style={styles.proofBtnText}>🖼️ গ্যালারি ছবি</Text>
+          <TouchableOpacity
+            onPress={() => {
+              if (!accusedName.trim()) {
+                Alert.alert('তথ্য দিন', 'আগে কার বিরুদ্ধে অভিযোগ তার নাম লিখুন।');
+                return;
+              }
+              setStep(2);
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              borderRadius: 10,
+              backgroundColor: step === 2 ? '#006A4E' : theme.isLight ? '#e2e8f0' : '#1e293b',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: step === 2 ? '#fff' : theme.isLight ? '#334155' : '#94a3b8', fontSize: 11.5, fontWeight: '900' }}>
+              ধাপ ২/২: ভয়েস / বিবরণ / ছবি
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {attachedPhotos.length > 0 && (
-          <View style={styles.photoPreviewRow}>
-            {attachedPhotos.map((p, idx) => (
-              <View key={idx} style={styles.photoThumbBox}>
-                <Image source={{ uri: p.url }} style={styles.photoThumb} />
-                <Text style={styles.photoCaption} numberOfLines={1}>
-                  {p.name}
+        {step === 1 ? (
+          <>
+            <View
+              style={{
+                backgroundColor: theme.isLight ? '#ecfdf5' : '#052e16',
+                borderRadius: 12,
+                padding: 10,
+                borderWidth: 1,
+                borderColor: '#10b98144',
+                marginBottom: 10,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <Text style={{ color: theme.isLight ? '#047857' : '#6ee7b7', fontSize: 11, fontWeight: '800', flex: 1 }}>
+                  📍 এলাকা: {[villageName, unionName, upazila, district].filter(Boolean).join(', ')}
                 </Text>
+                <TouchableOpacity
+                  onPress={() => setShowAreaPicker((v) => !v)}
+                  style={{ backgroundColor: '#006A4E', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>
+                    {showAreaPicker ? 'বন্ধ' : 'বদলান'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            ))}
-          </View>
-        )}
+              {showAreaPicker && (
+                <View style={{ marginTop: 10 }}>
+                  <BdAddressPicker
+                    value={{
+                      division,
+                      district,
+                      upazila,
+                      union: unionName,
+                      village: villageName,
+                    }}
+                    onChange={(next) => {
+                      setDivision(next.division);
+                      setDistrict(next.district);
+                      setUpazila(next.upazila);
+                      setUnionName(next.union);
+                      setVillageName(next.village);
+                    }}
+                  />
+                </View>
+              )}
+            </View>
 
-        {/* Anonymous Toggle (Controlled by Web Admin) */}
-        {appConfig.allow_anonymous_complaints && (
-          <TouchableOpacity
-            style={[styles.anonToggle, isAnonymous && styles.anonToggleActive]}
-            onPress={() => setIsAnonymous(!isAnonymous)}
-          >
-            <Text style={styles.anonText}>
-              {isAnonymous
-                ? '🔒 আমার নাম গোপন থাকবে (হুইসেলব্লোয়ার সুরক্ষা চালু)'
-                : '🔓 আমার নামসহ প্রকাশ্য অভিযোগ (গোপন করতে ট্যাপ করুন)'}
+            <Text style={styles.label}>
+              {category === 'FALSE_CASE_OPPRESSION'
+                ? 'কার বিরুদ্ধে অভিযোগ? (কে অত্যাচার/মামলা করেছে) *'
+                : 'কার বিরুদ্ধে অভিযোগ? (কে দলের বিপক্ষে কাজ করছে) *'}
             </Text>
-          </TouchableOpacity>
-        )}
+            <TextInput
+              style={styles.input}
+              value={accusedName}
+              onChangeText={setAccusedName}
+              placeholder="অভিযুক্ত ব্যক্তি বা চক্রের নাম লিখুন *"
+              placeholderTextColor="#64748b"
+            />
 
-        <TouchableOpacity
-          style={styles.submitBtn}
-          onPress={handleSubmit}
-          disabled={submitting}
-        >
-          <Text style={styles.submitBtnText}>
-            {submitting ? 'জমা হচ্ছে...' : '🛡️ প্রমাণসহ কেন্দ্রীয় ড্যাশবোর্ডে জমা দিন'}
-          </Text>
-        </TouchableOpacity>
+            {category === 'FALSE_CASE_OPPRESSION' && (
+              <>
+                <Text style={styles.label}>ভুক্তভোগী কর্মীর নাম (জানা থাকলে)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={victimName}
+                  onChangeText={setVictimName}
+                  placeholder="যার ওপর মামলা বা অত্যাচার হয়েছে"
+                  placeholderTextColor="#64748b"
+                />
+
+                <Text style={styles.label}>মামলা / জিডি নম্বর (থাকলে)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={firNumber}
+                  onChangeText={setFirNumber}
+                  placeholder="যেমন: সাভার থানা মামলা নং ১০৪/২৬"
+                  placeholderTextColor="#64748b"
+                />
+              </>
+            )}
+
+            <Text style={styles.label}>অভিযুক্তের পরিচয় / পদবি (ঐচ্ছিক)</Text>
+            <TextInput
+              style={styles.input}
+              value={accusedRole}
+              onChangeText={setAccusedRole}
+              placeholder="প্রতিপক্ষ নেতা / ওয়ার্ড সদস্য / পুলিশ"
+              placeholderTextColor="#64748b"
+            />
+
+            <TouchableOpacity
+              style={[styles.submitBtn, { marginTop: 12 }]}
+              onPress={() => {
+                if (!accusedName.trim()) {
+                  Alert.alert('তথ্য দিন', 'আগে অভিযুক্তের নাম লিখুন।');
+                  return;
+                }
+                setStep(2);
+              }}
+            >
+              <Text style={styles.submitBtnText}>পরবর্তী ধাপ (ভয়েস / বিবরণ / ছবি) →</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text style={styles.sectionHeader}>🎙️ লিখতে কষ্ট হলে মুখে বলুন (১-ট্যাপ ভয়েস)</Text>
+            <VoiceNoteRecorder
+              value={voiceNote}
+              onChange={setVoiceNote}
+              labelBn="🎙️ মুখে বলে ঘটনার বিবরণ রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
+            />
+
+            <Text style={styles.label}>অথবা লিখে বিবরণ দিন (ভয়েস দিলে না লিখলেও চলবে)</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 6 }}>
+              {[
+                'আওয়ামী লীগ কর্মীর বিরুদ্ধে রাজনৈতিক উদ্দেশ্যে মিথ্যা মামলা দেওয়া হয়েছে।',
+                'আমাদের এলাকার কর্মীদের ওপর হামলা ও ভয়ভীতি দেখানো হচ্ছে।',
+                'দলের নাম ভাঙিয়ে গোপনে প্রতিপক্ষের হয়ে কাজ করার প্রমাণ পাওয়া গেছে।',
+                'জরুরি আইনি ও সাংগঠনিক হস্তক্ষেপ প্রয়োজন।',
+              ].map((phrase, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => setDescription((prev) => (prev ? `${prev} ${phrase}` : phrase))}
+                  style={{
+                    backgroundColor: '#1e293b',
+                    borderWidth: 1,
+                    borderColor: '#38bdf855',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 99,
+                  }}
+                >
+                  <Text style={{ color: '#bae6fd', fontSize: 10, fontWeight: '800' }}>🎙️ + {phrase.slice(0, 28)}...</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TextInput
+              style={[styles.input, { minHeight: 84, textAlignVertical: 'top' }]}
+              multiline
+              value={description}
+              onChangeText={setDescription}
+              placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে লিখুন..."
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ যুক্ত করুন (ঐচ্ছিক)</Text>
+            <View style={styles.twoCol}>
+              <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(true)}>
+                <Text style={styles.proofBtnText}>📸 ক্যামেরা ছবি</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.proofBtn} onPress={() => handleAttachPhoto(false)}>
+                <Text style={styles.proofBtnText}>🖼️ গ্যালারি ছবি</Text>
+              </TouchableOpacity>
+            </View>
+
+            {attachedPhotos.length > 0 && (
+              <View style={styles.photoPreviewRow}>
+                {attachedPhotos.map((p, idx) => (
+                  <View key={idx} style={styles.photoThumbBox}>
+                    <Image source={{ uri: p.url }} style={styles.photoThumb} />
+                    <Text style={styles.photoCaption} numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {appConfig.allow_anonymous_complaints && (
+              <TouchableOpacity
+                style={[styles.anonToggle, isAnonymous && styles.anonToggleActive]}
+                onPress={() => setIsAnonymous(!isAnonymous)}
+              >
+                <Text style={styles.anonText}>
+                  {isAnonymous
+                    ? '🔒 আমার নাম গোপন থাকবে (হুইসেলব্লোয়ার সুরক্ষা চালু)'
+                    : '🔓 আমার নামসহ প্রকাশ্য অভিযোগ (গোপন করতে ট্যাপ করুন)'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <TouchableOpacity
+                style={[styles.proofBtn, { flex: 0.7 }]}
+                onPress={() => setStep(1)}
+              >
+                <Text style={styles.proofBtnText}>← পেছনে</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitBtn, { flex: 1.6, marginTop: 0 }]}
+                onPress={handleSubmit}
+                disabled={submitting}
+              >
+                <Text style={styles.submitBtnText}>
+                  {submitting ? 'জমা হচ্ছে...' : '🛡️ প্রমাণসহ জমা দিন'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </View>
 
       {/* My Submitted Complaints / Dossiers List */}
