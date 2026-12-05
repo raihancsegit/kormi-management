@@ -800,49 +800,51 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateRecord}
-            className="glass-card rounded-2xl p-6 border border-slate-700 w-full max-w-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="glass-card rounded-2xl border border-slate-700 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
+            <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-slate-800">
               <h3 className="text-base font-black text-white">🏛️ নতুন গ্রেপ্তার / কারাবন্দি কর্মী নথিভুক্ত করুন</h3>
               <button type="button" onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-white text-sm font-bold">
                 ✕ বন্ধ
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="কর্মীর পূর্ণ নাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newDesignation} onChange={(e) => setNewDesignation(e.target.value)} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <select value={newWing} onChange={(e) => setNewWing(e.target.value as PartyWing)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
-                {PARTY_WING_LIST.map((w) => (
-                  <option key={w} value={w}>
-                    {PARTY_WING_LABELS_BN[w]}
-                  </option>
-                ))}
-              </select>
-              <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as DetentionStatus)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
-                <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>
-                <option value="ON_REMAND">🚨 রিমান্ডে (জরুরি)</option>
-                <option value="IN_CUSTODY_THANA">🚔 থানা/ডিবি হেফাজতে</option>
-                <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
-                <option value="MISSING_UNTRACED">⚠️ নিখোঁজ / সন্ধানহীন</option>
-              </select>
-            </div>
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="কর্মীর পূর্ণ নাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newDesignation} onChange={(e) => setNewDesignation(e.target.value)} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <select value={newWing} onChange={(e) => setNewWing(e.target.value as PartyWing)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                  {PARTY_WING_LIST.map((w) => (
+                    <option key={w} value={w}>
+                      {PARTY_WING_LABELS_BN[w]}
+                    </option>
+                  ))}
+                </select>
+                <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as DetentionStatus)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white">
+                  <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>
+                  <option value="ON_REMAND">🚨 রিমান্ডে (জরুরি)</option>
+                  <option value="IN_CUSTODY_THANA">🚔 থানা/ডিবি হেফাজতে</option>
+                  <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
+                  <option value="MISSING_UNTRACED">⚠️ নিখোঁজ / সন্ধানহীন</option>
+                </select>
+              </div>
 
-            <BdAddressSelect value={newGeo} onChange={setNewGeo} />
+              <BdAddressSelect value={newGeo} onChange={setNewGeo} />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <input required value={newThana} onChange={(e) => setNewThana(e.target.value)} placeholder="কোন থানা/সংস্থা গ্রেপ্তার করেছে *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newFir} onChange={(e) => setNewFir(e.target.value)} placeholder="মামলা / জিআর / এফআইআর নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newSections} onChange={(e) => setNewSections(e.target.value)} placeholder="ধারা (যেমন: ১৫(৩), বিস্ফোরক আইন)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newJail} onChange={(e) => setNewJail(e.target.value)} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newCourt} onChange={(e) => setNewCourt(e.target.value)} placeholder="আদালতের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input type="date" value={newHearing} onChange={(e) => setNewHearing(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newLawyer} onChange={(e) => setNewLawyer(e.target.value)} placeholder="দায়িত্বপ্রাপ্ত আইনজীবীর নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newLawyerPhone} onChange={(e) => setNewLawyerPhone(e.target.value)} placeholder="আইনজীবীর ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newFamilyName} onChange={(e) => setNewFamilyName(e.target.value)} placeholder="পরিবারের সদস্যের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-              <input value={newFamilyPhone} onChange={(e) => setNewFamilyPhone(e.target.value)} placeholder="পরিবারের গোপন ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input required value={newThana} onChange={(e) => setNewThana(e.target.value)} placeholder="কোন থানা/সংস্থা গ্রেপ্তার করেছে *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newFir} onChange={(e) => setNewFir(e.target.value)} placeholder="মামলা / জিআর / এফআইআর নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newSections} onChange={(e) => setNewSections(e.target.value)} placeholder="ধারা (যেমন: ১৫(৩), বিস্ফোরক আইন)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newJail} onChange={(e) => setNewJail(e.target.value)} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newCourt} onChange={(e) => setNewCourt(e.target.value)} placeholder="আদালতের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input type="date" value={newHearing} onChange={(e) => setNewHearing(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newLawyer} onChange={(e) => setNewLawyer(e.target.value)} placeholder="দায়িত্বপ্রাপ্ত আইনজীবীর নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newLawyerPhone} onChange={(e) => setNewLawyerPhone(e.target.value)} placeholder="আইনজীবীর ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newFamilyName} onChange={(e) => setNewFamilyName(e.target.value)} placeholder="পরিবারের সদস্যের নাম" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+                <input value={newFamilyPhone} onChange={(e) => setNewFamilyPhone(e.target.value)} placeholder="পরিবারের গোপন ফোন নম্বর" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
+              </div>
+              <textarea rows={2} value={newNotes} onChange={(e) => setNewNotes(e.target.value)} placeholder="অতিরিক্ত বিবরণ বা শারীরিক/চিকিৎসা নোট..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             </div>
-            <textarea rows={2} value={newNotes} onChange={(e) => setNewNotes(e.target.value)} placeholder="অতিরিক্ত বিবরণ বা শারীরিক/চিকিৎসা নোট..." className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
-            <div className="flex justify-end gap-2">
+            <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-slate-800">
               <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">বাতিল</button>
               <button type="submit" className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white">✅ এনক্রিপ্টেড রেকর্ডে সংরক্ষণ করুন</button>
             </div>
@@ -852,10 +854,10 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
 
       {/* 1-Click Repeat Arrest Episode Modal */}
       {reArrestTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleAddRepeatEpisode}
-            className="glass-card rounded-2xl p-6 border border-red-500/40 w-full max-w-lg space-y-3"
+            className="glass-card rounded-2xl p-6 border border-red-500/40 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3"
           >
             <h3 className="text-base font-black text-rose-300">
               🔴 পুনঃগ্রেপ্তার (#{(reArrestTarget.arrest_count || 1) + 1}ম বার) — {reArrestTarget.full_name}

@@ -71,6 +71,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
   const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
   const [showNewCadreModal, setShowNewCadreModal] = useState(false);
+  const [newCadreStep, setNewCadreStep] = useState<1 | 2>(1);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
   // Pagination state (Zero N+1 & fast rendering for large cadre lists)
@@ -328,6 +329,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
     setActionSuccessMsg(`নতুন কর্মী ${newFullName} সফলভাবে নিবন্ধিত হয়েছেন এবং ডিজিটাল স্মার্ট আইডি ইস্যু করা হয়েছে!`);
     setShowNewCadreModal(false);
+    setNewCadreStep(1);
     setNewFullName('');
     setNewPhone('');
     setNewNid('');
@@ -532,7 +534,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
           {/* Action: New Cadre */}
           <button
-            onClick={() => setShowNewCadreModal(true)}
+            onClick={() => {
+              setNewCadreStep(1);
+              setShowNewCadreModal(true);
+            }}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-600/30 transition-all"
           >
             <UserPlus className="w-3.5 h-3.5" />
@@ -1053,160 +1058,225 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
         </div>
       )}
 
-      {/* New Cadre Registration Modal */}
+      {/* New Cadre Registration Modal (2-Step Wizard with Sticky Header/Footer + Scrollable Body) */}
       {showNewCadreModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-emerald-400" />
-                <h3 className="text-base font-extrabold text-white">
-                  নতুন কর্মী মেম্বারশিপ নিবন্ধন
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowNewCadreModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateNewCadreSubmit} className="space-y-3.5 text-xs">
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">কর্মীর পূর্ণ নাম:</label>
-                <input
-                  type="text"
-                  placeholder="যেমন: শফিকুল ইসলাম"
-                  value={newFullName}
-                  onChange={(e) => setNewFullName(e.target.value)}
-                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">মোবাইল নম্বর:</label>
-                  <input
-                    type="tel"
-                    placeholder="017xxxxxxxx"
-                    value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
-                    required
-                  />
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-lg max-h-[90vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="shrink-0 px-6 pt-5 pb-3 border-b border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <UserPlus className="w-5 h-5 text-emerald-400" />
+                  <h3 className="text-base font-extrabold text-white">
+                    নতুন কর্মী মেম্বারশিপ নিবন্ধন
+                  </h3>
                 </div>
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">ভোটার আইডি / NID:</label>
-                  <input
-                    type="text"
-                    placeholder="1995xxxxxxxxx"
-                    value={newNid}
-                    onChange={(e) => setNewNid(e.target.value)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">সংগঠন / সহযোগী উইং:</label>
-                <select
-                  value={newWing}
-                  onChange={(e) => setNewWing(e.target.value as PartyWing)}
-                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
-                >
-                  {PARTY_WING_LIST.map((w) => (
-                    <option key={w} value={w}>
-                      {PARTY_WING_LABELS_BN[w]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">সাংগঠনিক স্তর:</label>
-                  <select
-                    value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as UserRole)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="CADRE_VILLAGE">গ্রাম / বুথ কর্মী (L1)</option>
-                    <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব (L2)</option>
-                    <option value="LEADER_UPAZILA">উপজেলা নেতৃত্ব (L3)</option>
-                    <option value="LEADER_DISTRICT">জেলা নেতৃত্ব (L4)</option>
-                    <option value="LEADER_DIVISION">বিভাগীয় সেল (L5)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-slate-300 font-bold block mb-1">রক্তের গ্রুপ:</label>
-                  <select
-                    value={newBloodGroup}
-                    onChange={(e) => setNewBloodGroup(e.target.value)}
-                    className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="A+">A+ (পজিটিভ)</option>
-                    <option value="A-">A- (নেগেটিভ)</option>
-                    <option value="B+">B+ (পজিটিভ)</option>
-                    <option value="B-">B- (নেগেটিভ)</option>
-                    <option value="O+">O+ (পজিটিভ)</option>
-                    <option value="O-">O- (নেগেটিভ)</option>
-                    <option value="AB+">AB+ (পজিটিভ)</option>
-                    <option value="AB-">AB- (নেগেটিভ)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 space-y-2.5">
-                <div className="text-[11px] font-bold text-emerald-400">
-                  📍 সম্পূর্ণ এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)
-                </div>
-                <BdAddressSelect
-                  compact
-                  value={{
-                    division: newDivision,
-                    district: newDistrict,
-                    upazila: newUpazila,
-                    union: newUnion,
-                    village: newVillage
-                  }}
-                  onChange={(next) => {
-                    setNewDivision(next.division);
-                    setNewDistrict(next.district);
-                    setNewUpazila(next.upazila);
-                    setNewUnion(next.union);
-                    setNewVillage(next.village);
-                    setNewUnit([next.village, next.union, next.upazila, next.district].filter(Boolean).join(' • '));
-                  }}
-                />
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">পদবী / দায়িত্ব:</label>
-                <input
-                  type="text"
-                  placeholder="যেমন: সাংগঠনিক সম্পাদক, ওয়ার্ড ৩"
-                  value={newDesignation}
-                  onChange={(e) => setNewDesignation(e.target.value)}
-                  className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setShowNewCadreModal(false)}
-                  className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl"
+                  className="text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
                 >
-                  বাতিল
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {/* 2-Step Indicator */}
+              <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setNewCadreStep(1)}
+                  className={`py-1.5 px-3 rounded-xl border text-left transition-all ${
+                    newCadreStep === 1
+                      ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300'
+                      : 'bg-obsidian-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  ১. পরিচয় ও সংগঠন
                 </button>
                 <button
-                  type="submit"
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md shadow-emerald-600/30"
+                  type="button"
+                  onClick={() => {
+                    if (newFullName.trim() && newPhone.trim()) setNewCadreStep(2);
+                  }}
+                  className={`py-1.5 px-3 rounded-xl border text-left transition-all ${
+                    newCadreStep === 2
+                      ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300'
+                      : 'bg-obsidian-950 border-slate-800 text-slate-400'
+                  }`}
                 >
-                  নিবন্ধন ও স্মার্ট আইডি ইস্যু করুন
+                  ২. সম্পূর্ণ ঠিকানা ও দায়িত্ব
                 </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleCreateNewCadreSubmit} className="flex-1 flex flex-col min-h-0 text-xs">
+              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5">
+                {newCadreStep === 1 ? (
+                  <>
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">কর্মীর পূর্ণ নাম *:</label>
+                      <input
+                        type="text"
+                        placeholder="যেমন: শফিকুল ইসলাম"
+                        value={newFullName}
+                        onChange={(e) => setNewFullName(e.target.value)}
+                        className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-slate-300 font-bold block mb-1">মোবাইল নম্বর *:</label>
+                        <input
+                          type="tel"
+                          placeholder="017xxxxxxxx"
+                          value={newPhone}
+                          onChange={(e) => setNewPhone(e.target.value)}
+                          className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="text-slate-300 font-bold block mb-1">ভোটার আইডি / NID:</label>
+                        <input
+                          type="text"
+                          placeholder="1995xxxxxxxxx"
+                          value={newNid}
+                          onChange={(e) => setNewNid(e.target.value)}
+                          className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">সংগঠন / সহযোগী উইং:</label>
+                      <select
+                        value={newWing}
+                        onChange={(e) => setNewWing(e.target.value as PartyWing)}
+                        className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                      >
+                        {PARTY_WING_LIST.map((w) => (
+                          <option key={w} value={w}>
+                            {PARTY_WING_LABELS_BN[w]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-slate-300 font-bold block mb-1">সাংগঠনিক স্তর:</label>
+                        <select
+                          value={newRole}
+                          onChange={(e) => setNewRole(e.target.value as UserRole)}
+                          className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                        >
+                          <option value="CADRE_VILLAGE">গ্রাম / বুথ কর্মী (L1)</option>
+                          <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব (L2)</option>
+                          <option value="LEADER_UPAZILA">উপজেলা নেতৃত্ব (L3)</option>
+                          <option value="LEADER_DISTRICT">জেলা নেতৃত্ব (L4)</option>
+                          <option value="LEADER_DIVISION">বিভাগীয় সেল (L5)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-slate-300 font-bold block mb-1">রক্তের গ্রুপ:</label>
+                        <select
+                          value={newBloodGroup}
+                          onChange={(e) => setNewBloodGroup(e.target.value)}
+                          className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
+                        >
+                          <option value="A+">A+ (পজিটিভ)</option>
+                          <option value="A-">A- (নেগেটিভ)</option>
+                          <option value="B+">B+ (পজিটিভ)</option>
+                          <option value="B-">B- (নেগেটিভ)</option>
+                          <option value="O+">O+ (পজিটিভ)</option>
+                          <option value="O-">O- (নেগেটিভ)</option>
+                          <option value="AB+">AB+ (পজিটিভ)</option>
+                          <option value="AB-">AB- (নেগেটিভ)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="p-3 rounded-2xl bg-obsidian-950/70 border border-slate-800 space-y-2.5">
+                      <div className="text-[11px] font-bold text-emerald-400">
+                        📍 সম্পূর্ণ এলাকা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম)
+                      </div>
+                      <BdAddressSelect
+                        compact
+                        value={{
+                          division: newDivision,
+                          district: newDistrict,
+                          upazila: newUpazila,
+                          union: newUnion,
+                          village: newVillage
+                        }}
+                        onChange={(next) => {
+                          setNewDivision(next.division);
+                          setNewDistrict(next.district);
+                          setNewUpazila(next.upazila);
+                          setNewUnion(next.union);
+                          setNewVillage(next.village);
+                          setNewUnit([next.village, next.union, next.upazila, next.district].filter(Boolean).join(' • '));
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-slate-300 font-bold block mb-1">পদবী / দায়িত্ব:</label>
+                      <input
+                        type="text"
+                        placeholder="যেমন: সাংগঠনিক সম্পাদক, ওয়ার্ড ৩"
+                        value={newDesignation}
+                        onChange={(e) => setNewDesignation(e.target.value)}
+                        className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="shrink-0 flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-800 bg-obsidian-900">
+                {newCadreStep === 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewCadreModal(false)}
+                      className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-bold"
+                    >
+                      বাতিল
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newFullName.trim() || !newPhone.trim()) {
+                          alert('কর্মীর পূর্ণ নাম ও মোবাইল নম্বর দিন।');
+                          return;
+                        }
+                        setNewCadreStep(2);
+                      }}
+                      className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md shadow-emerald-600/30"
+                    >
+                      পরবর্তী ধাপ (ঠিকানা ও দায়িত্ব) →
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setNewCadreStep(1)}
+                      className="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl font-bold"
+                    >
+                      ← পূর্ববর্তী
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl shadow-md shadow-emerald-600/30"
+                    >
+                      ✅ নিবন্ধন ও স্মার্ট আইডি ইস্যু করুন
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>

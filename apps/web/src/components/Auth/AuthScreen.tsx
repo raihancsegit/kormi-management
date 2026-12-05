@@ -707,8 +707,8 @@ export const AuthScreen: React.FC = () => {
       {/* SUPABASE CLOUD CONFIGURATION MODAL */}
       {/* =================================================================== */}
       {showSupabaseModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-obsidian-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-obsidian-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
               <div className="flex items-center gap-2.5">
                 <Database className="w-5 h-5 text-emerald-400" />

@@ -1233,8 +1233,8 @@ export const PublicMediaShield: React.FC = () => {
 
       {/* Add Public Social Media Post Modal with Smart OpenGraph URL Auto-Fetch */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form onSubmit={handleAddLog} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-lg space-y-3">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleAddLog} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3">
             <h3 className="text-sm font-black text-white">📌 পাবলিক সোশ্যাল মিডিয়া পোস্ট নথিভুক্ত করুন</h3>
 
             {/* Paste URL + Auto-Fetch Button */}

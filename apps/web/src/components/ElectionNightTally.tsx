@@ -185,8 +185,8 @@ export const ElectionNightTally: React.FC<ElectionNightTallyProps> = ({ currentU
       )}
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-md space-y-3">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleSubmit} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-3">
             <h3 className="text-sm font-black text-white">🗳️ ফর্ম E-10 কেন্দ্র ফলাফল যুক্ত করুন</h3>
             <input required value={centerName} onChange={(e) => setCenterName(e.target.value)} placeholder="ভোটকেন্দ্রের নাম *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             <input value={centerCode} onChange={(e) => setCenterCode(e.target.value)} placeholder="কেন্দ্র নম্বর (ঐচ্ছিক)" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />

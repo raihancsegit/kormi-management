@@ -957,8 +957,8 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
       {/* LIVE VOICE CALL & GROUP CONFERENCE OVERLAY MODAL                     */}
       {/* ==================================================================== */}
       {activeCall && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-gradient-to-b from-obsidian-900 to-obsidian-950 border border-emerald-500/40 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-6 text-center">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-gradient-to-b from-obsidian-900 to-obsidian-950 border border-emerald-500/40 rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-6 text-center">
             {/* Call Status Header */}
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold">
@@ -1082,8 +1082,8 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
       {/* ADD / ASSIGN SUBORDINATE UNDER LEADER MODAL                          */}
       {/* ==================================================================== */}
       {showAddMemberModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-obsidian-900 border border-slate-700 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-obsidian-900 border border-slate-700 rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <div>
                 <h3 className="text-base font-black text-white flex items-center gap-2">

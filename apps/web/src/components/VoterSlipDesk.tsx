@@ -128,8 +128,8 @@ export const VoterSlipDesk: React.FC<VoterSlipDeskProps> = ({ currentUser }) => 
       </div>
 
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form onSubmit={handleAdd} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-md space-y-3">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleAdd} className="glass-card rounded-2xl p-5 border border-slate-700 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-3">
             <h3 className="text-sm font-black text-white">🎫 নতুন ভোটার রেকর্ড যোগ করুন</h3>
             <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="ভোটারের পূর্ণ নাম *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
             <input required value={nid} onChange={(e) => setNid(e.target.value)} placeholder="জাতীয় পরিচয়পত্র (NID) *" className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white" />
