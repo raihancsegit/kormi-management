@@ -9,6 +9,8 @@ import {
   Modal,
   Alert,
   Linking,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
 import {
@@ -903,8 +905,11 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       </Modal>
 
       {/* LEADER PENDING APPROVALS MODAL */}
-      <Modal visible={showApprovalModal} transparent animationType="slide">
-        <View style={styles.callOverlay}>
+      <Modal visible={showApprovalModal} transparent animationType="slide" onRequestClose={() => setShowApprovalModal(false)}>
+        <KeyboardAvoidingView
+          style={styles.callOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={[styles.callBox, { maxHeight: '85%' }]}>
             <Text style={[styles.callName, { fontSize: 15, marginBottom: 4 }]}>
               ⏳ নতুন কর্মী অনুমোদন তালিকা ({pendingApplicants.length})
@@ -919,7 +924,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               placeholder="যাচাই নোট (যেমন: পরিচিত ও সক্রিয় কর্মী)"
               placeholderTextColor="#64748b"
             />
-            <ScrollView style={{ maxHeight: 280 }}>
+            <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
               {pendingApplicants.length === 0 ? (
                 <Text style={{ color: '#94a3b8', textAlign: 'center', padding: 20, fontSize: 12 }}>
                   কোনো পেন্ডিং আবেদন বাকি নেই ✓
@@ -989,63 +994,73 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               <Text style={styles.ctrlBtnText}>বন্ধ করুন</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ADD SUBORDINATE MODAL */}
-      <Modal visible={showAddModal} transparent animationType="slide">
-        <View style={styles.callOverlay}>
-          <View style={styles.callBox}>
-            <Text style={[styles.callName, { fontSize: 16, marginBottom: 10 }]}>
-              আমার অধীনে নতুন কর্মী যুক্ত করুন
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              placeholder="কর্মীর নাম *"
-              placeholderTextColor="#64748b"
-              value={subName}
-              onChangeText={setSubName}
-            />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="মোবাইল নম্বর (017...) *"
-              placeholderTextColor="#64748b"
-              keyboardType="phone-pad"
-              value={subPhone}
-              onChangeText={setSubPhone}
-            />
-            <BdAddressPicker
-              value={{
-                division: subDivision,
-                district: subDistrict,
-                upazila: subUpazila,
-                union: subUnion,
-                village: subVillage,
-              }}
-              onChange={(next) => {
-                setSubDivision(next.division);
-                setSubDistrict(next.district);
-                setSubUpazila(next.upazila);
-                setSubUnion(next.union);
-                setSubVillage(next.village);
-              }}
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <TouchableOpacity
-                style={[styles.ctrlBtn, { flex: 1 }]}
-                onPress={() => setShowAddModal(false)}
-              >
-                <Text style={styles.ctrlBtnText}>বাতিল</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.sendBtn, { flex: 1, paddingVertical: 12 }]}
-                onPress={handleAddMember}
-              >
-                <Text style={styles.sendBtnText}>যুক্ত করুন</Text>
-              </TouchableOpacity>
-            </View>
+      <Modal visible={showAddModal} transparent animationType="slide" onRequestClose={() => setShowAddModal(false)}>
+        <KeyboardAvoidingView
+          style={styles.callOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.callBox, { maxHeight: '88%' }]}>
+            <ScrollView
+              style={{ width: '100%' }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+              contentContainerStyle={{ paddingBottom: 12 }}
+            >
+              <Text style={[styles.callName, { fontSize: 16, marginBottom: 10 }]}>
+                আমার অধীনে নতুন কর্মী যুক্ত করুন
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="কর্মীর নাম *"
+                placeholderTextColor="#64748b"
+                value={subName}
+                onChangeText={setSubName}
+              />
+              <TextInput
+                style={styles.modalInput}
+                placeholder="মোবাইল নম্বর (017...) *"
+                placeholderTextColor="#64748b"
+                keyboardType="phone-pad"
+                value={subPhone}
+                onChangeText={setSubPhone}
+              />
+              <BdAddressPicker
+                value={{
+                  division: subDivision,
+                  district: subDistrict,
+                  upazila: subUpazila,
+                  union: subUnion,
+                  village: subVillage,
+                }}
+                onChange={(next) => {
+                  setSubDivision(next.division);
+                  setSubDistrict(next.district);
+                  setSubUpazila(next.upazila);
+                  setSubUnion(next.union);
+                  setSubVillage(next.village);
+                }}
+              />
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                <TouchableOpacity
+                  style={[styles.ctrlBtn, { flex: 1 }]}
+                  onPress={() => setShowAddModal(false)}
+                >
+                  <Text style={styles.ctrlBtnText}>বাতিল</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.sendBtn, { flex: 1, paddingVertical: 12 }]}
+                  onPress={handleAddMember}
+                >
+                  <Text style={styles.sendBtnText}>যুক্ত করুন</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

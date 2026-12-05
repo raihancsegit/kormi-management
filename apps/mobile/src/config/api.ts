@@ -54,7 +54,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-let activeApiBase = 'https://surfaces-marilyn-isp-prefix.trycloudflare.com/api';
+let activeApiBase = 'https://rather-ensemble-louisville-act.trycloudflare.com/api';
 let activeAuthToken: string | null = null;
 
 function getHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -976,6 +976,20 @@ export const mobileApi = {
     }
   },
 
+  getMyComplaints: async (requesterId: string): Promise<any[]> => {
+    try {
+      const qs = new URLSearchParams({ requesterId, mineOnly: 'true' });
+      const res = await fetch(`${activeApiBase}/dossiers?${qs.toString()}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return Array.isArray(json.data) ? json.data : [];
+      }
+    } catch {}
+    return [];
+  },
+
   submitComplaint: async (payload: any): Promise<{ synced: boolean }> => {
     try {
       const res = await fetch(`${activeApiBase}/dossiers`, {
@@ -1782,11 +1796,13 @@ export const mobileApi = {
     requesterId: string;
     status?: string;
     repeatOnly?: boolean;
+    mineOnly?: boolean;
     query?: string;
   }): Promise<{
     items: DetentionRecord[];
     summary: {
       total_records: number;
+      my_submissions: number;
       currently_in_jail: number;
       on_remand: number;
       repeat_detainees: number;
@@ -1798,6 +1814,7 @@ export const mobileApi = {
     qs.set('requesterId', params.requesterId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params.repeatOnly) qs.set('repeatOnly', 'true');
+    if (params.mineOnly) qs.set('mineOnly', 'true');
     if (params.query?.trim()) qs.set('query', params.query.trim());
     try {
       const res = await fetch(`${activeApiBase}/detentions?${qs.toString()}`, {
@@ -1807,13 +1824,14 @@ export const mobileApi = {
         const json = await res.json();
         return {
           items: Array.isArray(json.data) ? json.data : [],
-          summary: json.summary || {
-            total_records: 0,
-            currently_in_jail: 0,
-            on_remand: 0,
-            repeat_detainees: 0,
-            upcoming_hearings_7d: 0,
-            total_legal_fund_bdt: 0,
+          summary: {
+            total_records: json.summary?.total_records ?? 0,
+            my_submissions: json.summary?.my_submissions ?? 0,
+            currently_in_jail: json.summary?.currently_in_jail ?? 0,
+            on_remand: json.summary?.on_remand ?? 0,
+            repeat_detainees: json.summary?.repeat_detainees ?? 0,
+            upcoming_hearings_7d: json.summary?.upcoming_hearings_7d ?? 0,
+            total_legal_fund_bdt: json.summary?.total_legal_fund_bdt ?? 0,
           },
         };
       }
@@ -1822,6 +1840,7 @@ export const mobileApi = {
       items: [],
       summary: {
         total_records: 0,
+        my_submissions: 0,
         currently_in_jail: 0,
         on_remand: 0,
         repeat_detainees: 0,

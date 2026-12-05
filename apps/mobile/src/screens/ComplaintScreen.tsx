@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   Text,
@@ -8,6 +8,8 @@ import {
   TextInput,
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { CadreUser, ComplaintCategory, MobileAppConfig } from '../types';
 import { mobileApi } from '../config/api';
@@ -29,6 +31,15 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
 }) => {
   const theme = useTheme();
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
+  const [myComplaints, setMyComplaints] = useState<any[]>([]);
+  const loadMyComplaints = useCallback(async () => {
+    const items = await mobileApi.getMyComplaints(currentUser.id);
+    setMyComplaints(items);
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    loadMyComplaints();
+  }, [loadMyComplaints]);
   const [category, setCategory] = useState<ComplaintCategory>('FALSE_CASE_OPPRESSION');
   const [division, setDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
   const [district, setDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
@@ -115,6 +126,9 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       setAttachedPhotos([]);
       setVoiceNote(null);
       if (!result.synced && onOfflineQueued) onOfflineQueued();
+      if (result.synced) {
+        loadMyComplaints();
+      }
 
       Alert.alert(
         result.synced ? '🛡️ অভিযোগ সফলভাবে দাখিল হয়েছে' : '📴 অফলাইন কিউতে সংরক্ষিত',
@@ -128,7 +142,15 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+    <ScrollView
+      style={styles.container}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+    >
       <View style={styles.banner}>
         <Text style={styles.bannerTitle}>গ্রাম ও ইউনিয়ন অভিযোগ ও প্রমাণ পোর্টাল</Text>
         <Text style={styles.bannerSub}>
@@ -313,7 +335,64 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* My Submitted Complaints / Dossiers List */}
+      <View style={[styles.card, { marginTop: 14 }]}>
+        <Text style={styles.sectionHeader}>
+          📋 আমার জমাকৃত অভিযোগ ও ডসিয়ার ({myComplaints.length}টি)
+        </Text>
+        {myComplaints.length === 0 ? (
+          <Text style={styles.bannerSub}>
+            আপনি এখনো কোনো অভিযোগ জমা দেননি। উপরে তথ্য দিয়ে জমা দিলে এখানে আপনার তালিকা দেখাবে।
+          </Text>
+        ) : (
+          <View style={{ gap: 10, marginTop: 8 }}>
+            {myComplaints.map((item) => (
+              <View
+                key={item.id}
+                style={{
+                  backgroundColor: theme.isLight ? '#f8fafc' : '#080d1a',
+                  borderRadius: 14,
+                  padding: 12,
+                  borderWidth: 1,
+                  borderColor: theme.isLight ? '#cbd5e1' : '#1e293b',
+                  gap: 4,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '900' }}>
+                    #{item.case_number || item.id}
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#34d399',
+                      fontSize: 10,
+                      fontWeight: '900',
+                      backgroundColor: '#052e16',
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 8,
+                    }}
+                  >
+                    {item.status || 'SUBMITTED'}
+                  </Text>
+                </View>
+                <Text style={{ color: theme.isLight ? '#0f172a' : '#fff', fontSize: 13, fontWeight: '900' }}>
+                  অভিযুক্ত: {item.accused_person_name}
+                </Text>
+                <Text style={{ color: theme.isLight ? '#475569' : '#94a3b8', fontSize: 11 }}>
+                  📍 {item.unit_name_bn || item.incident_location} • {item.incident_date}
+                </Text>
+                <Text style={{ color: theme.isLight ? '#334155' : '#cbd5e1', fontSize: 12 }} numberOfLines={3}>
+                  {item.description}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 

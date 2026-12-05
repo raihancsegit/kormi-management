@@ -1645,7 +1645,7 @@ const server = http.createServer(async (req, res) => {
         if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
           const rank = ROLE_RANK[viewer.role] ?? 0;
           dossiers = dossiers.filter((d) => {
-            if (d.reporter_id === viewer.id) return true;
+            if (d.reporter_id === viewer.id || (d as any).submitted_by_owner_id === viewer.id) return true;
             if (rank === 6) return areaMatches(viewer.division_name_bn, d.division_name_bn);
             if (rank === 5) return areaMatches(viewer.district_name_bn, d.district_name_bn);
             if (rank === 4) {
@@ -1658,7 +1658,19 @@ const server = http.createServer(async (req, res) => {
           });
         }
       }
-      return sendList(res, dossiers, urlObj);
+      const reportedById =
+        urlObj.searchParams.get('reportedById') ||
+        (urlObj.searchParams.get('mineOnly') === 'true' ? requesterId : undefined);
+      if (reportedById) {
+        dossiers = dossiers.filter(
+          (d) => d.reporter_id === reportedById || (d as any).submitted_by_owner_id === reportedById
+        );
+      }
+      const sanitizedDossiers = dossiers.map((d) => {
+        const { submitted_by_owner_id: _omit, ...rest } = d as any;
+        return rest;
+      });
+      return sendList(res, sanitizedDossiers, urlObj);
     }
 
     // 13. Create Adverse Dossier (Village/Union Oppression, False Case & Anti-Party Report)
@@ -1696,10 +1708,11 @@ const server = http.createServer(async (req, res) => {
         severity: body.severity || 'HIGH',
         is_anonymous: body.is_anonymous ?? true,
         reporter_hash: body.is_anonymous ? `HASH-SHA256-${Date.now().toString(16).toUpperCase()}` : undefined,
-        reporter_id: body.is_anonymous ? undefined : body.reporter_id,
+        reporter_id: body.is_anonymous ? undefined : (authToken?.sub || body.reporter_id),
         reporter_name: body.is_anonymous ? undefined : body.reporter_name,
         internal_notes: body.internal_notes || 'তৃণমূল থেকে এনক্রিপ্টেড বাইপাস প্রোটোকলে সরাসরি ইনজেস্ট করা হয়েছে।'
       });
+      (newDossier as any).submitted_by_owner_id = authToken?.sub || body.reporter_id || undefined;
       saveDossiersToDisk();
       saveCadresToDisk();
       savePointsToDisk();
@@ -3336,6 +3349,8 @@ const server = http.createServer(async (req, res) => {
 
       const status = urlObj.searchParams.get('status') || undefined;
       const repeatOnly = urlObj.searchParams.get('repeatOnly') === 'true';
+      const mineOnly = urlObj.searchParams.get('mineOnly') === 'true';
+      const reportedById = urlObj.searchParams.get('reportedById') || (mineOnly ? requesterId : undefined);
       const upcomingHearing = urlObj.searchParams.get('upcomingHearing') === 'true';
       const district = urlObj.searchParams.get('district') || undefined;
       const upazila = urlObj.searchParams.get('upazila') || undefined;
@@ -3346,6 +3361,9 @@ const server = http.createServer(async (req, res) => {
       const sevenDaysMs = todayMs + 7 * 86400 * 1000;
       const summary = {
         total_records: list.length,
+        my_submissions: viewer
+          ? list.filter((r) => r.reported_by_id === viewer.id || r.cadre_id === viewer.id).length
+          : 0,
         currently_in_jail: list.filter((r) => r.current_status === 'IN_JAIL' || r.current_status === 'RE_ARRESTED_AT_GATE' || r.current_status === 'IN_CUSTODY_THANA').length,
         on_remand: list.filter((r) => r.current_status === 'ON_REMAND').length,
         repeat_detainees: list.filter((r) => (r.arrest_count || 1) >= 2).length,
@@ -3359,6 +3377,9 @@ const server = http.createServer(async (req, res) => {
         total_legal_fund_bdt: list.reduce((sum, r) => sum + (Number(r.legal_fund_disbursed_bdt) || 0), 0)
       };
 
+      if (reportedById) {
+        list = list.filter((r) => r.reported_by_id === reportedById || r.cadre_id === reportedById);
+      }
       if (status && status !== 'ALL') {
         list = list.filter((r) => r.current_status === status);
       }

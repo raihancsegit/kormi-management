@@ -10,6 +10,9 @@ import {
   Alert,
   Linking,
   Share,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
 } from 'react-native';
 import { CadreUser, DetentionDocument, DetentionRecord, DetentionStatus } from '../types';
 import { mobileApi, ROLE_RANK } from '../config/api';
@@ -42,13 +45,14 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
   const [records, setRecords] = useState<DetentionRecord[]>([]);
   const [summary, setSummary] = useState({
     total_records: 0,
+    my_submissions: 0,
     currently_in_jail: 0,
     on_remand: 0,
     repeat_detainees: 0,
     upcoming_hearings_7d: 0,
     total_legal_fund_bdt: 0,
   });
-  const [filterMode, setFilterMode] = useState<'ALL' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
+  const [filterMode, setFilterMode] = useState<'ALL' | 'MINE' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
   const [searchQ, setSearchQ] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -134,6 +138,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           ? 'BAIL_GRANTED_RELEASED'
           : 'ALL',
       repeatOnly: filterMode === 'REPEAT',
+      mineOnly: filterMode === 'MINE',
       query: searchQ,
     });
     setRecords(res.items);
@@ -175,10 +180,15 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
       setThana('');
       setFirNo('');
       setJailName('');
+      setHearingDate('');
+      setLawyerName('');
+      setFamilyPhone('');
       setNotes('');
+      setExpandedId(res.item.id);
+      setFilterMode('MINE');
       Alert.alert(
         '✅ সুরক্ষিত রেকর্ডে যুক্ত হয়েছে',
-        `${res.item.full_name}-এর গ্রেপ্তার তথ্য আপনার উর্ধ্বতন নেতা ও কেন্দ্রীয় লিগ্যাল সেলে এনক্রিপ্টেডভাবে পাঠানো হয়েছে।`
+        `${res.item.full_name}-এর গ্রেপ্তার তথ্য আপনার "আমার জমা দেওয়া" তালিকায় যুক্ত হয়েছে এবং উর্ধ্বতন নেতা ও কেন্দ্রীয় লিগ্যাল সেলে পাঠানো হয়েছে।`
       );
       loadData();
     } else {
@@ -273,6 +283,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           {(
             [
               { id: 'ALL', label: `সব (${summary.total_records})` },
+              { id: 'MINE', label: `📝 আমার জমা দেওয়া (${summary.my_submissions})` },
               { id: 'REPEAT', label: `🔴 ২+ বার পুনঃগ্রেপ্তার (${summary.repeat_detainees})` },
               { id: 'REMAND', label: `🚨 রিমান্ডে (${summary.on_remand})` },
               { id: 'JAIL', label: `🏛️ জেলে (${summary.currently_in_jail})` },
@@ -327,6 +338,10 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                     <Text style={styles.nameText}>{rec.full_name}</Text>
                     <Text style={styles.subText}>
                       {rec.designation_bn} • 📍 {rec.unit_name_bn}
+                    </Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 2 }}>
+                      রিপোর্টকারী: {rec.reported_by_name}
+                      {rec.reported_by_id === currentUser.id ? ' • ✅ আপনার জমাকৃত' : ''}
                     </Text>
                   </View>
                   <View
@@ -511,57 +526,88 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
 
       {/* Report New Arrest Modal */}
       <Modal visible={showCreate} animationType="slide" onRequestClose={() => setShowCreate(false)}>
-        <View style={styles.container}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.nameText}>🏛️ নতুন গ্রেপ্তার / কারাবন্দি রিপোর্ট</Text>
-            <TouchableOpacity onPress={() => setShowCreate(false)}>
-              <Text style={{ color: '#e11d48', fontWeight: '900', fontSize: 13 }}>✕ বন্ধ</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 40 }}>
-            <TextInput style={styles.input} placeholder="ভুক্তভোগী কর্মীর পূর্ণ নাম *" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} />
-            <TextInput style={styles.input} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" placeholderTextColor="#64748b" value={designation} onChangeText={setDesignation} />
-            <BdAddressPicker value={geo} onChange={setGeo} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {(
-                [
-                  { id: 'IN_JAIL', label: '🏛️ কারাগারে' },
-                  { id: 'ON_REMAND', label: '🚨 রিমান্ডে' },
-                  { id: 'IN_CUSTODY_THANA', label: '🚔 থানা হেফাজতে' },
-                  { id: 'RE_ARRESTED_AT_GATE', label: '🔴 জেলগেট পুনঃগ্রেপ্তার' },
-                ] as const
-              ).map((s) => (
-                <TouchableOpacity
-                  key={s.id}
-                  style={[styles.chip, status === s.id && styles.chipActive]}
-                  onPress={() => setStatus(s.id)}
-                >
-                  <Text style={[styles.chipText, status === s.id && styles.chipTextActive]}>{s.label}</Text>
-                </TouchableOpacity>
-              ))}
+        <SafeAreaView style={styles.container}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={styles.nameText}>🏛️ নতুন গ্রেপ্তার / কারাবন্দি রিপোর্ট</Text>
+              <TouchableOpacity onPress={() => setShowCreate(false)}>
+                <Text style={{ color: '#e11d48', fontWeight: '900', fontSize: 13 }}>✕ বন্ধ</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView
+              style={{ flex: 1 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+              nestedScrollEnabled={true}
+              contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 120 }}
+            >
+              <Text style={styles.subText}>ভুক্তভোগী কর্মীর পূর্ণ নাম *</Text>
+              <TextInput style={styles.input} placeholder="ভুক্তভোগী কর্মীর পূর্ণ নাম *" placeholderTextColor="#64748b" value={fullName} onChangeText={setFullName} />
+              <Text style={styles.subText}>পদবি</Text>
+              <TextInput style={styles.input} placeholder="পদবি (যেমন: ওয়ার্ড যুবলীগ সম্পাদক)" placeholderTextColor="#64748b" value={designation} onChangeText={setDesignation} />
+              <Text style={styles.subText}>এলাকা (বিভাগ / জেলা / উপজেলা / ইউনিয়ন)</Text>
+              <BdAddressPicker value={geo} onChange={setGeo} />
+              <Text style={styles.subText}>বর্তমান অবস্থা</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {(
+                  [
+                    { id: 'IN_JAIL', label: '🏛️ কারাগারে' },
+                    { id: 'ON_REMAND', label: '🚨 রিমান্ডে' },
+                    { id: 'IN_CUSTODY_THANA', label: '🚔 থানা হেফাজতে' },
+                    { id: 'RE_ARRESTED_AT_GATE', label: '🔴 জেলগেট পুনঃগ্রেপ্তার' },
+                  ] as const
+                ).map((s) => (
+                  <TouchableOpacity
+                    key={s.id}
+                    style={[styles.chip, status === s.id && styles.chipActive]}
+                    onPress={() => setStatus(s.id)}
+                  >
+                    <Text style={[styles.chipText, status === s.id && styles.chipTextActive]}>{s.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              <Text style={styles.subText}>গ্রেপ্তারকারী থানা / সংস্থা *</Text>
+              <TextInput style={styles.input} placeholder="কোন থানা / ডিবি গ্রেপ্তার করেছে *" placeholderTextColor="#64748b" value={thana} onChangeText={setThana} />
+              <Text style={styles.subText}>মামলা / জিআর / এফআইআর নম্বর</Text>
+              <TextInput style={styles.input} placeholder="মামলা / জিআর / এফআইআর নম্বর" placeholderTextColor="#64748b" value={firNo} onChangeText={setFirNo} />
+              <Text style={styles.subText}>বর্তমান কারাগারের নাম</Text>
+              <TextInput style={styles.input} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" placeholderTextColor="#64748b" value={jailName} onChangeText={setJailName} />
+              <Text style={styles.subText}>পরবর্তী কোর্ট হাজিরা</Text>
+              <TextInput style={styles.input} placeholder="পরবর্তী কোর্ট হাজিরা (YYYY-MM-DD)" placeholderTextColor="#64748b" value={hearingDate} onChangeText={setHearingDate} />
+              <Text style={styles.subText}>আইনজীবীর নাম</Text>
+              <TextInput style={styles.input} placeholder="আইনজীবীর নাম (জানা থাকলে)" placeholderTextColor="#64748b" value={lawyerName} onChangeText={setLawyerName} />
+              <Text style={styles.subText}>পরিবারের গোপন যোগাযোগ নম্বর</Text>
+              <TextInput style={styles.input} placeholder="পরিবারের গোপন যোগাযোগ নম্বর" placeholderTextColor="#64748b" keyboardType="phone-pad" value={familyPhone} onChangeText={setFamilyPhone} />
+              <Text style={styles.subText}>ঘটনার বিবরণ বা চিকিৎসার প্রয়োজন</Text>
+              <TextInput style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]} multiline placeholder="ঘটনার বিবরণ বা চিকিৎসার প্রয়োজন..." placeholderTextColor="#64748b" value={notes} onChangeText={setNotes} />
+              <TouchableOpacity style={styles.reportCtaBtn} onPress={handleCreate}>
+                <Text style={styles.reportCtaBtnText}>✅ এনক্রিপ্টেড রেকর্ডে জমা দিন</Text>
+              </TouchableOpacity>
             </ScrollView>
-            <TextInput style={styles.input} placeholder="কোন থানা / ডিবি গ্রেপ্তার করেছে *" placeholderTextColor="#64748b" value={thana} onChangeText={setThana} />
-            <TextInput style={styles.input} placeholder="মামলা / জিআর / এফআইআর নম্বর" placeholderTextColor="#64748b" value={firNo} onChangeText={setFirNo} />
-            <TextInput style={styles.input} placeholder="বর্তমান কারাগারের নাম (যেমন: কেরানীগঞ্জ)" placeholderTextColor="#64748b" value={jailName} onChangeText={setJailName} />
-            <TextInput style={styles.input} placeholder="পরবর্তী কোর্ট হাজিরা (YYYY-MM-DD)" placeholderTextColor="#64748b" value={hearingDate} onChangeText={setHearingDate} />
-            <TextInput style={styles.input} placeholder="আইনজীবীর নাম (জানা থাকলে)" placeholderTextColor="#64748b" value={lawyerName} onChangeText={setLawyerName} />
-            <TextInput style={styles.input} placeholder="পরিবারের গোপন যোগাযোগ নম্বর" placeholderTextColor="#64748b" keyboardType="phone-pad" value={familyPhone} onChangeText={setFamilyPhone} />
-            <TextInput style={[styles.input, { minHeight: 70 }]} multiline placeholder="ঘটনার বিবরণ বা চিকিৎসার প্রয়োজন..." placeholderTextColor="#64748b" value={notes} onChangeText={setNotes} />
-            <TouchableOpacity style={styles.reportCtaBtn} onPress={handleCreate}>
-              <Text style={styles.reportCtaBtnText}>✅ এনক্রিপ্টেড রেকর্ডে জমা দিন</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
       </Modal>
 
       {/* 1-Click Repeat Arrest Modal */}
       <Modal visible={reArrestTarget !== null} transparent animationType="fade" onRequestClose={() => setReArrestTarget(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.75)', justifyContent: 'center', padding: 16 }}>
-          <View style={styles.card}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: 'rgba(2,6,23,0.75)', justifyContent: 'center', padding: 16 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.card, { maxHeight: '88%' }]}>
             <Text style={styles.nameText}>
               🔴 পুনঃগ্রেপ্তার (#{(reArrestTarget?.arrest_count || 1) + 1}ম বার) — {reArrestTarget?.full_name}
             </Text>
-            <View style={{ gap: 8, marginTop: 10 }}>
+            <ScrollView
+              style={{ marginTop: 10 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={true}
+              contentContainerStyle={{ gap: 8, paddingBottom: 16 }}
+            >
               <TextInput style={styles.input} placeholder="পুনঃগ্রেপ্তারকারী থানা / সংস্থা *" placeholderTextColor="#64748b" value={epThana} onChangeText={setEpThana} />
               <TextInput style={styles.input} placeholder="স্থান (যেমন: কাশিমপুর জেলগেট)" placeholderTextColor="#64748b" value={epLocation} onChangeText={setEpLocation} />
               <TextInput style={styles.input} placeholder="নতুন মামলা / শ্যোন অ্যারেস্ট নং" placeholderTextColor="#64748b" value={epFir} onChangeText={setEpFir} />
@@ -583,7 +629,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput style={styles.input} placeholder="সংক্ষিপ্ত বিবরণ..." placeholderTextColor="#64748b" value={epNotes} onChangeText={setEpNotes} />
+              <TextInput style={[styles.input, { minHeight: 60, textAlignVertical: 'top' }]} multiline placeholder="সংক্ষিপ্ত বিবরণ..." placeholderTextColor="#64748b" value={epNotes} onChangeText={setEpNotes} />
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                 <TouchableOpacity style={[styles.smallBtn, { flex: 1, backgroundColor: '#475569' }]} onPress={() => setReArrestTarget(null)}>
                   <Text style={styles.smallBtnText}>বাতিল</Text>
@@ -592,9 +638,9 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                   <Text style={styles.smallBtnText}>🔴 সংরক্ষণ করুন</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

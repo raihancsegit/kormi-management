@@ -10,6 +10,8 @@ import {
   Alert,
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, PartyWing, UserRole } from '../types';
 import {
@@ -757,7 +759,10 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         animationType="slide"
         onRequestClose={() => setSocialProvider(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <ScrollView
             style={styles.modalScroll}
             contentContainerStyle={styles.modalBox}
@@ -915,7 +920,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
               </View>
             )}
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );

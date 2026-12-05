@@ -394,7 +394,7 @@ export const PartyServicesHubScreen: React.FC<PartyServicesHubScreenProps> = ({
         )}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 40 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 14, paddingBottom: 96 }}>
         {/* 1. PARTY FUND & MONTHLY SUBSCRIPTION */}
         {tab === 'fund' && (
           <>

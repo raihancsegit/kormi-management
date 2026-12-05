@@ -10,6 +10,8 @@ import {
   Image,
   Modal,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { CadreUser, PartyWing, PointActivityEntry, RolePermissions } from '../types';
 import {
@@ -696,7 +698,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         animationType="slide"
         onRequestClose={() => setShowEditModal(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <ScrollView
             style={{ width: '100%', maxHeight: '92%' }}
             contentContainerStyle={styles.modalBox}
@@ -869,7 +874,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );

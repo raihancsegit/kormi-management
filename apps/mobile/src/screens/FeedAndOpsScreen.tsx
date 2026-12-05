@@ -611,7 +611,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         )}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 44, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, paddingBottom: 96, gap: 14 }}>
         {/* 0. ULTRA-SIMPLE 1-TAP VISUAL HOME MENU FOR EVERY AWAMI LEAGUE CADRE */}
         {subTab === 'menu' && (
           <>

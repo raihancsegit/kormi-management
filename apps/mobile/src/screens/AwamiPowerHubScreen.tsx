@@ -215,7 +215,7 @@ export const AwamiPowerHubScreen: React.FC<AwamiPowerHubScreenProps> = ({
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 44 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 96 }}>
         {/* 1. DAILY MISSIONS */}
         {subTab === 'missions' && (
           <>

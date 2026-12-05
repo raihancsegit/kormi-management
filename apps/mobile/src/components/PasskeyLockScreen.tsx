@@ -12,6 +12,8 @@ import {
   TextInput,
   ScrollView,
   Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { hashPasskey, PasskeyConfig, savePasskeyConfig } from '../utils/offlineQueue';
@@ -385,9 +387,12 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalBox}>
-          <ScrollView contentContainerStyle={{ gap: 10 }}>
+      <KeyboardAvoidingView
+        style={styles.modalOverlay}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={[styles.modalBox, { maxHeight: '88%' }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 24 }}>
             <Text style={styles.modalTitle}>🔐 পাসকি ও বায়োমেট্রিক অ্যাপ লক</Text>
             <Text style={styles.modalSub}>
               পাসকি চালু রাখলে আপনার ফোন অন্য কারো হাতে গেলেও সে আপনার অনুমতি ছাড়া অ্যাপে ঢুকতে পারবে না।
@@ -538,7 +543,7 @@ export const PasskeySetupModal: React.FC<PasskeySetupModalProps> = ({
             </TouchableOpacity>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
