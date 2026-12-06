@@ -66,7 +66,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [selectedWing, setSelectedWing] = useState<PartyWing | 'ALL'>('ALL');
-  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED' | 'EXPELLED'>('ALL');
+  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED' | 'EXPELLED' | 'INACTIVE_7D'>('ALL');
   const [approvalNoteDraft, setApprovalNoteDraft] = useState('কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন কর্তৃক পরিচয় যাচাই ও অনুমোদিত।');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
   const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
@@ -171,6 +171,9 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           if (acctStatus !== 'DISABLED') return false;
         } else if (approvalFilter === 'EXPELLED') {
           if (acctStatus !== 'EXPELLED') return false;
+        } else if (approvalFilter === 'INACTIVE_7D') {
+          const lastMs = c.last_active_at ? Date.parse(c.last_active_at) : 0;
+          if (lastMs && Date.now() - lastMs < 7 * 86400 * 1000) return false;
         } else if (approvalFilter !== 'ALL' && appStatus !== approvalFilter) {
           return false;
         }
@@ -308,6 +311,48 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       });
     }
     setTimeout(() => setActionSuccessMsg(null), 4000);
+  };
+
+  const handlePrintDirectoryPdf = () => {
+    const win = window.open('', '_blank', 'width=1000,height=750');
+    if (!win) {
+      window.print();
+      return;
+    }
+    const rowsHtml = filteredCadres
+      .map(
+        (c, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><strong>${c.full_name}</strong><br/><small>${c.phone}</small></td>
+        <td>${c.designation_bn || ''} (${PARTY_WING_SHORT_BN[c.wing || 'AWAMI_LEAGUE']})</td>
+        <td>${c.unit_name_bn || ''} (${c.division_name_bn || 'ঢাকা'})</td>
+        <td>${c.account_status === 'DISABLED' ? '⛔ Disabled' : c.is_active ? '✅ সক্রিয়' : '🚫 বহিষ্কৃত'}</td>
+        <td>${c.loyalty_points}</td>
+      </tr>`
+      )
+      .join('');
+    win.document.write(`<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>বাংলাদেশ আওয়ামী লীগ — কর্মী তালিকা রিপোর্ট</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 24px; color: #0f172a; }
+  h2 { color: #006A4E; margin-bottom: 4px; }
+  p { color: #475569; font-size: 12px; margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+  th { background: #006A4E; color: #fff; }
+</style></head>
+<body>
+  <h2>⛵ বাংলাদেশ আওয়ামী লীগ — কর্মী ও নেতৃত্ব রিপোর্ট</h2>
+  <p>মোট কর্মী: ${filteredCadres.length} জন • বিভাগ: ${selectedDivision} • স্ট্যাটাস: ${approvalFilter} • তারিখ: ${new Date().toLocaleDateString('bn-BD')}</p>
+  <table>
+    <thead><tr><th>#</th><th>নাম ও মোবাইল</th><th>পদবি ও সংগঠন</th><th>এলাকা</th><th>স্ট্যাটাস</th><th>পয়েন্ট</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body></html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 350);
   };
 
   const handlePrintCard = () => {
@@ -486,6 +531,15 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             </button>
 
             <button
+              onClick={handlePrintDirectoryPdf}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all whitespace-nowrap"
+              title="ফিল্টার করা কর্মী তালিকার PDF রিপোর্ট প্রিন্ট করুন"
+            >
+              <Printer className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>PDF রিপোর্ট</span>
+            </button>
+
+            <button
               onClick={() => setShowBatchPrintModal(true)}
               className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition-all whitespace-nowrap"
             >
@@ -519,6 +573,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="REJECTED">✕ বাতিলকৃত</option>
             <option value="DISABLED">⛔ নিষ্ক্রিয় (Disabled)</option>
             <option value="EXPELLED">🚫 বহিষ্কৃত (Expelled)</option>
+            <option value="INACTIVE_7D">⏳ ৭+ দিন নিষ্ক্রিয় (Inactive)</option>
           </select>
 
           <select
@@ -704,8 +759,11 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                       </span>
                     </div>
                     <div className="text-[10px] text-slate-400 mt-1">
-                      {ptStat ? `🏅 ${ptStat.count}টি দলীয় কাজ রেকর্ড` : '🏅 দলীয় কাজ ট্র্যাক চালু'}
-                      {cadre.profile_updated_at ? ` • ✏️ আপডেট: ${cadre.profile_updated_at}` : ''}
+                      {ptStat ? `🏅 ${ptStat.count}টি দলীয় কাজ` : '🏅 কাজ ট্র্যাক চালু'}
+                      {cadre.last_active_at
+                        ? ` • 🕒 সক্রিয়: ${new Date(cadre.last_active_at).toLocaleDateString('bn-BD')}`
+                        : ' • 🕒 এখনো লগইন করেনি'}
+                      {cadre.last_device_info ? ` • 📱 ${cadre.last_device_info.slice(0, 22)}` : ''}
                     </div>
                   </td>
 

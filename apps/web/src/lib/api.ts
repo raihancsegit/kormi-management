@@ -1505,5 +1505,30 @@ export const api = {
       return res.ok;
     } catch {}
     return false;
+  },
+
+  broadcastPushNotification: async (payload: {
+    title_bn: string;
+    body_bn: string;
+    target_division_bn?: string;
+    target_district_bn?: string;
+    target_wing?: string;
+  }): Promise<{ ok: boolean; sent_count: number; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/notifications/broadcast`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return {
+        ok: res.ok,
+        sent_count: json.data?.sent_count || 0,
+        message: json.message || json.error
+      };
+    } catch {
+      return { ok: false, sent_count: 0 };
+    }
   }
 };

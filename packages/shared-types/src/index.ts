@@ -168,6 +168,8 @@ export interface CadreUser {
   disappearing_msg_hours?: 0 | 24 | 168;
   session_revoked_at?: number;
   active_device_id?: string;
+  last_active_at?: string;
+  last_device_info?: string;
 }
 
 // 3. Cadre Social Feed & Engagement
@@ -447,6 +449,9 @@ export interface MobileAppConfig {
   require_admin_approval_for_new_users: boolean;
   maintenance_mode: boolean;
   app_announcement_bn: string;
+  min_app_version?: string;
+  apk_download_url?: string;
+  force_update_message_bn?: string;
   role_permissions: Record<UserRole, RolePermissions>;
   updated_at?: string;
 }

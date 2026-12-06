@@ -552,6 +552,48 @@ export default function App() {
     );
   }
 
+  // 3B. Force App Update Guard (controlled remotely from Web Admin)
+  const CURRENT_APP_VERSION = '1.0.0';
+  const isUpdateRequired = (() => {
+    const minVer = (appConfig.min_app_version || '').trim();
+    if (!minVer || minVer === CURRENT_APP_VERSION) return false;
+    const toNums = (v: string) => v.split('.').map((n) => parseInt(n, 10) || 0);
+    const a = toNums(CURRENT_APP_VERSION);
+    const b = toNums(minVer);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) < (b[i] || 0)) return true;
+      if ((a[i] || 0) > (b[i] || 0)) return false;
+    }
+    return false;
+  })();
+
+  if (isUpdateRequired) {
+    const dlUrl =
+      appConfig.apk_download_url ||
+      'https://github.com/raihancsegit/kormi-management/releases/latest/download/AwamiLeague-Kormi-App-v1.0.0.apk';
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" backgroundColor="#080d1a" />
+        <View style={styles.maintenanceBox}>
+          <Text style={{ fontSize: 44 }}>⬆️</Text>
+          <Text style={styles.maintTitle}>অ্যাপের নতুন ভার্সন এসেছে (v{appConfig.min_app_version})</Text>
+          <Text style={styles.maintSub}>
+            সর্বশেষ নিরাপত্তা ও নতুন ফিচার ব্যবহার করতে অনুগ্রহ করে নতুন APK আপডেট ডাউনলোড করে ইনস্টল করুন।
+          </Text>
+          <TouchableOpacity style={styles.maintBtn} onPress={() => Linking.openURL(dlUrl)}>
+            <Text style={styles.maintBtnText}>⬇️ নতুন APK ডাউনলোড করুন</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.maintBtn, { backgroundColor: '#1e293b', marginTop: 4 }]}
+            onPress={() => syncOfflineAndConfig()}
+          >
+            <Text style={[styles.maintBtnText, { color: '#cbd5e1' }]}>🔄 পুনরায় যাচাই করুন</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // 4. Clean 5-Tab Standard Bottom Navigation (Spacious, Uncluttered, Zero Confusion!)
   const allowedTabs: { id: MobileTab; icon: string; label: string }[] = [
     { id: 'home', icon: '🏠', label: 'হোম' },

@@ -1418,6 +1418,15 @@ const server = http.createServer(async (req, res) => {
         error: blockReason
       } as any);
     }
+    if (tokenUser) {
+      const nowIso = new Date().toISOString();
+      const prevMs = tokenUser.last_active_at ? Date.parse(tokenUser.last_active_at) : 0;
+      if (!prevMs || Date.now() - prevMs > 5 * 60 * 1000) {
+        tokenUser.last_active_at = nowIso;
+        const ua = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
+        if (ua) tokenUser.last_device_info = ua;
+      }
+    }
   }
 
   try {
@@ -2174,6 +2183,11 @@ const server = http.createServer(async (req, res) => {
           error: blockReason
         });
       }
+
+      user.last_active_at = new Date().toISOString();
+      const loginUa = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
+      if (loginUa) user.last_device_info = loginUa;
+      saveCadresToDisk();
 
       return sendJson(
         res,
@@ -4860,6 +4874,45 @@ const server = http.createServer(async (req, res) => {
       saveCadresToDisk();
       savePointsToDisk();
       return sendJson(res, 200, { success: true, data: { points_awarded: 10 } });
+    }
+
+    // 42. TARGETED PUSH NOTIFICATION BROADCAST (District / Division / Wing)
+    if (pathname === '/api/notifications/broadcast' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.body_bn) {
+        return sendJson(res, 400, { success: false, error: 'শিরোনাম ও মূল বার্তা আবশ্যক।' });
+      }
+      const targetDiv = body.target_division_bn && body.target_division_bn !== 'ALL' ? String(body.target_division_bn) : '';
+      const targetDist = body.target_district_bn && body.target_district_bn !== 'ALL' ? String(body.target_district_bn) : '';
+      const targetWing = body.target_wing && body.target_wing !== 'ALL' ? String(body.target_wing) : '';
+      const sender = authToken ? dbStore.getUserById(authToken.sub) : undefined;
+
+      const recipients = dbStore.getUsers().filter((u) => {
+        if (!u.is_active || u.account_status === 'DISABLED' || u.account_status === 'EXPELLED') return false;
+        if (targetDiv && !areaMatches(u.division_name_bn, targetDiv)) return false;
+        if (targetDist && !areaMatches(u.district_name_bn, targetDist)) return false;
+        if (targetWing && (u.wing || 'AWAMI_LEAGUE') !== targetWing) return false;
+        return true;
+      });
+
+      for (const u of recipients) {
+        dbStore.addNotification({
+          target_user_id: u.id,
+          title_bn: String(body.title_bn).trim(),
+          body_bn: String(body.body_bn).trim(),
+          category: 'GENERAL',
+          sender_id: sender?.id || 'user-001',
+          sender_name: sender?.full_name || 'কেন্দ্রীয় কমান্ড',
+          link_tab: 'home'
+        });
+        sendExpoPush(u.id, String(body.title_bn).trim(), String(body.body_bn).trim());
+      }
+      saveNotificationsToDisk();
+      return sendJson(res, 201, {
+        success: true,
+        message: `✅ মোট ${recipients.length} জন কর্মীর ফোনে টার্গেটেড নোটিফিকেশন পাঠানো হয়েছে।`,
+        data: { sent_count: recipients.length }
+      });
     }
 
     // Fallthrough 404

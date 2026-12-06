@@ -310,18 +310,51 @@ export const RolePermissionManager: React.FC = () => {
         </div>
 
         {/* Central Announcement Input */}
-        <div className="pt-2">
-          <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 mb-1.5">
-            <Megaphone className="w-3.5 h-3.5 text-amber-400" />
-            <span>মোবাইল অ্যাপ হোম স্ক্রিনে কেন্দ্রীয় ঘোষণা (সকল কর্মী ও নেতা দেখতে পাবেন):</span>
-          </label>
-          <input
-            type="text"
-            value={config.app_announcement_bn}
-            onChange={(e) => setConfig({ ...config, app_announcement_bn: e.target.value })}
-            placeholder="যেমন: আগামীকাল সকাল ৯টায় সকল ইউনিয়নে জরুরি প্রস্তুতি সভা..."
-            className="w-full px-4 py-2.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-500"
-          />
+        <div className="pt-2 space-y-3">
+          <div>
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 mb-1.5">
+              <Megaphone className="w-3.5 h-3.5 text-amber-400" />
+              <span>মোবাইল অ্যাপ হোম স্ক্রিনে কেন্দ্রীয় ঘোষণা (সকল কর্মী ও নেতা দেখতে পাবেন):</span>
+            </label>
+            <input
+              type="text"
+              value={config.app_announcement_bn}
+              onChange={(e) => setConfig({ ...config, app_announcement_bn: e.target.value })}
+              placeholder="যেমন: আগামীকাল সকাল ৯টায় সকল ইউনিয়নে জরুরি প্রস্তুতি সভা..."
+              className="w-full px-4 py-2.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          {/* Force App Update Control */}
+          <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div>
+              <label className="text-slate-300 font-bold block mb-1">
+                ⬆️ মিনিমাম অ্যাপ ভার্সন (Force Update):
+              </label>
+              <input
+                type="text"
+                value={config.min_app_version || '1.0.0'}
+                onChange={(e) => setConfig({ ...config, min_app_version: e.target.value })}
+                placeholder="যেমন: 1.0.0 বা 1.1.0"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="text-slate-300 font-bold block mb-1">
+                ⬇️ নতুন APK ডাউনলোড লিংক:
+              </label>
+              <input
+                type="text"
+                value={
+                  config.apk_download_url ||
+                  'https://github.com/raihancsegit/kormi-management/releases/latest/download/AwamiLeague-Kormi-App-v1.0.0.apk'
+                }
+                onChange={(e) => setConfig({ ...config, apk_download_url: e.target.value })}
+                placeholder="https://.../AwamiLeague-Kormi-App-v1.0.0.apk"
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono"
+              />
+            </div>
+          </div>
         </div>
       </div>
 

@@ -174,6 +174,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
   const filteredPosts = useMemo(
     () =>
       posts.filter((p) => {
+        if (selectedScope === 'PHOTOS') return Boolean(p.media_urls && p.media_urls.length > 0);
         if (selectedScope === 'ALL') return true;
         return p.scope === selectedScope;
       }),
@@ -208,6 +209,7 @@ export const SocialFeed: React.FC<SocialFeedProps> = ({
         <div className="flex items-center gap-1.5 bg-obsidian-950 p-1 rounded-xl border border-slate-800 text-xs">
           {[
             { id: 'ALL', label: 'সকল ফিড' },
+            { id: 'PHOTOS', label: `📸 ফটো গ্যালারি (${posts.filter((p) => Boolean(p.media_urls && p.media_urls.length > 0)).length})` },
             { id: 'NATIONAL_FEATURED', label: 'জাতীয়' },
             { id: 'DISTRICT', label: 'জেলা' },
             { id: 'UNION', label: 'তৃণমূল/বুথ' }

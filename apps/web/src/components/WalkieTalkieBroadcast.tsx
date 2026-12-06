@@ -561,7 +561,27 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
           )}
 
           <input required value={dirTitle} onChange={(e) => setDirTitle(e.target.value)} placeholder="নির্দেশনার শিরোনাম *" className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-4" />
-          <textarea required rows={2} value={dirBody} onChange={(e) => setDirBody(e.target.value)} placeholder="বিস্তারিত নির্দেশনা লিখুন (টার্গেট কর্মীদের ফোনে সাথে সাথে নোটিফিকেশন যাবে)..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-3" />
+          <textarea required rows={2} value={dirBody} onChange={(e) => setDirBody(e.target.value)} placeholder="বিস্তারিত নির্দেশনা লিখুন (টার্গেট কর্মীদের ফোনে সাথে সাথে নোটিফিকেশন যাবে)..." className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white md:col-span-2" />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!dirTitle.trim() || !dirBody.trim()) return;
+              const res = await api.broadcastPushNotification({
+                title_bn: dirTitle.trim(),
+                body_bn: dirBody.trim(),
+                target_division_bn: dirScope === 'GLOBAL' ? 'ALL' : dirDiv,
+                target_district_bn: dirScope === 'GLOBAL' || dirScope === 'DIVISION' ? 'ALL' : dirDist,
+                target_wing: dirWing
+              });
+              if (res.ok) {
+                setDirMsg(res.message || `📲 ${res.sent_count} জন কর্মীর ফোনে লক-স্ক্রিন পুশ পাঠানো হয়েছে!`);
+                setTimeout(() => setDirMsg(null), 5000);
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black"
+          >
+            📲 সরাসরি পুশ অ্যালার্ট
+          </button>
           <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">
             📢 নির্দেশনা পাঠান
           </button>
