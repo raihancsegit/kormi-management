@@ -64,6 +64,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [serverInput, setServerInput] = useState(getApiBase());
   const [pinDraft, setPinDraft] = useState(disguisePin);
+  const [accountLoginPinDraft, setAccountLoginPinDraft] = useState('');
+  const [savingLoginPin, setSavingLoginPin] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   // Paginated Party Work & Points Activity Ledger
@@ -598,6 +600,49 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
           );
         })}
+      </View>
+
+      {/* Account Login PIN Security Card */}
+      <View style={[styles.card, { borderColor: '#10b98155' }]}>
+        <Text style={[styles.cardTitle, { color: '#34d399' }]}>
+          🔐 একাউন্ট লগইন পিন (৪–৬ সংখ্যা)
+        </Text>
+        <Text style={styles.cardSub}>
+          এটি সেট করলে কেউ শুধু আপনার মোবাইল নম্বর জেনে আপনার একাউন্টে লগইন করতে পারবে না।
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <TextInput
+            style={styles.input}
+            value={accountLoginPinDraft}
+            onChangeText={setAccountLoginPinDraft}
+            keyboardType="number-pad"
+            secureTextEntry
+            maxLength={6}
+            placeholder="নতুন ৪–৬ সংখ্যার পিন"
+            placeholderTextColor="#64748b"
+          />
+          <TouchableOpacity
+            style={styles.saveBtn}
+            disabled={savingLoginPin}
+            onPress={async () => {
+              const p = accountLoginPinDraft.trim();
+              if (!/^\d{4,6}$/.test(p)) {
+                Alert.alert('সঠিক পিন দিন', 'পিন অবশ্যই ৪ থেকে ৬ সংখ্যার হতে হবে।');
+                return;
+              }
+              setSavingLoginPin(true);
+              try {
+                const res = await mobileApi.setLoginPin(currentUser.id, p);
+                Alert.alert(res.ok ? '✅ সফল' : 'ব্যর্থ', res.message);
+                if (res.ok) setAccountLoginPinDraft('');
+              } finally {
+                setSavingLoginPin(false);
+              }
+            }}
+          >
+            <Text style={styles.saveBtnText}>{savingLoginPin ? '...' : 'পিন সেট'}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Panic Calculator Disguise & Privacy Security Card */}

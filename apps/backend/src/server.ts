@@ -1,6 +1,7 @@
 import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as nodeCrypto from 'crypto';
 import { dbStore, paginateArray } from '@kormi/database';
 import {
   ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment,
@@ -2184,6 +2185,19 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      const storedPinHash = (user as any).login_pin_hash as string | undefined;
+      if (storedPinHash) {
+        const providedPin = String(body.pin || body.password || '').trim();
+        const providedHash = nodeCrypto.createHash('sha256').update(`kormi-pin:${providedPin}`).digest('hex');
+        if (!providedPin || providedHash !== storedPinHash) {
+          return sendJson(res, 401, {
+            success: false,
+            pin_required: true,
+            error: '🔐 এই একাউন্টে গোপন পিন (PIN) চালু আছে। অনুগ্রহ করে সঠিক ৪–৬ সংখ্যার পিন দিন।'
+          } as any);
+        }
+      }
+
       user.last_active_at = new Date().toISOString();
       const loginUa = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
       if (loginUa) user.last_device_info = loginUa;
@@ -2202,6 +2216,33 @@ const server = http.createServer(async (req, res) => {
         },
         { 'Cache-Control': 'no-store' }
       );
+    }
+
+    if (pathname === '/api/auth/set-pin' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id;
+      const user = userId ? dbStore.getUserById(userId) : undefined;
+      if (!user) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      const newPin = String(body.pin || '').trim();
+      if (!/^\d{4,6}$/.test(newPin)) {
+        return sendJson(res, 400, { success: false, error: 'পিন অবশ্যই ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে।' });
+      }
+      const existingHash = (user as any).login_pin_hash as string | undefined;
+      if (existingHash) {
+        const curHash = nodeCrypto.createHash('sha256').update(`kormi-pin:${String(body.current_pin || '').trim()}`).digest('hex');
+        if (curHash !== existingHash) {
+          return sendJson(res, 401, { success: false, error: 'বর্তমান পিনটি সঠিক নয়।' });
+        }
+      }
+      (user as any).login_pin_hash = nodeCrypto.createHash('sha256').update(`kormi-pin:${newPin}`).digest('hex');
+      (user as any).has_login_pin = true;
+      saveCadresToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: '🔐 আপনার ৪–৬ সংখ্যার লগইন পিন নিরাপদে সংরক্ষণ করা হয়েছে।'
+      });
     }
 
     // 18. Auth Register

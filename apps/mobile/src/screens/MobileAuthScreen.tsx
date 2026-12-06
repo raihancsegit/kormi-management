@@ -18,6 +18,7 @@ import {
   areaMatches,
   FALLBACK_CADRES,
   getApiBase,
+  getLastLoginError,
   mobileApi,
   PARTY_WING_COLORS,
   PARTY_WING_LABELS_BN,
@@ -60,6 +61,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
   // Phone + OTP state
   const [phone, setPhone] = useState('');
+  const [loginPin, setLoginPin] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
 
@@ -176,13 +178,15 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
     }
     setLoading(true);
     try {
-      const user = await mobileApi.loginByPhone(phone);
+      const user = await mobileApi.loginByPhone(phone, loginPin);
       if (user) {
         onAuthenticated(user, true);
       } else {
+        const srvErr = getLastLoginError();
         Alert.alert(
-          'একাউন্ট পাওয়া যায়নি',
-          'এই নম্বরে কোনো নিবন্ধিত একাউন্ট নেই। অনুগ্রহ করে "নতুন কর্মী নিবন্ধন" ট্যাবে গিয়ে আপনার এলাকা দিয়ে রেজিস্ট্রেশন করুন।'
+          srvErr ? 'লগইন অনুমোদিত নয়' : 'একাউন্ট পাওয়া যায়নি',
+          srvErr ||
+            'এই নম্বরে কোনো নিবন্ধিত একাউন্ট নেই। অনুগ্রহ করে "নতুন কর্মী নিবন্ধন" ট্যাবে গিয়ে আপনার এলাকা দিয়ে রেজিস্ট্রেশন করুন।'
         );
       }
     } finally {
@@ -613,6 +617,20 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                   <Text style={styles.otpSendBtnText}>{otpSent ? 'পুনরায়' : 'OTP পাঠান'}</Text>
                 </TouchableOpacity>
               </View>
+
+              <Text style={[styles.inputLabel, { marginTop: 10 }]}>
+                🔐 গোপন লগইন পিন (৪–৬ সংখ্যা, যদি সেট করা থাকে)
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="পিন না থাকলে খালি রাখুন"
+                placeholderTextColor="#64748b"
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={6}
+                value={loginPin}
+                onChangeText={setLoginPin}
+              />
 
               {otpSent && (
                 <View style={{ marginTop: 10 }}>

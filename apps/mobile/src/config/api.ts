@@ -572,6 +572,10 @@ async function safeRequest<T>(path: string, fallback: T, options?: RequestInit):
   }
 }
 
+let lastLoginErrorMessage: string | null = null;
+
+export const getLastLoginError = (): string | null => lastLoginErrorMessage;
+
 export const mobileApi = {
   checkServerHealth: async (): Promise<boolean> => {
     try {
@@ -716,7 +720,8 @@ export const mobileApi = {
     return safeRequest<CadreUser[]>(`/cadres${qs}`, []);
   },
 
-  loginByPhone: async (phone: string): Promise<CadreUser | null> => {
+  loginByPhone: async (phone: string, pin?: string): Promise<CadreUser | null> => {
+    lastLoginErrorMessage = null;
     const cleaned = phone.trim();
     try {
       const controller = new AbortController();
@@ -724,7 +729,7 @@ export const mobileApi = {
       const res = await fetch(`${activeApiBase}/auth/login`, {
         method: 'POST',
         headers: API_HEADERS,
-        body: JSON.stringify({ identifier: cleaned }),
+        body: JSON.stringify({ identifier: cleaned, pin: pin?.trim() || undefined }),
         signal: controller.signal,
       });
       clearTimeout(t);
@@ -733,8 +738,10 @@ export const mobileApi = {
         if (json.data?.token) setAuthToken(json.data.token);
         if (json.data?.user) return json.data.user;
       }
-      // Server was reachable and explicitly rejected unregistered/disabled/expelled user -> DO NOT auto-approve!
+      // Server was reachable and explicitly rejected unregistered/disabled/expelled/PIN-locked user -> DO NOT auto-approve!
       if (res.status === 401 || res.status === 403 || res.status === 404) {
+        const errJson = await res.json().catch(() => ({}));
+        lastLoginErrorMessage = errJson.error || null;
         return null;
       }
     } catch {
@@ -742,6 +749,27 @@ export const mobileApi = {
     }
     const local = FALLBACK_CADRES.find((u) => u.phone === cleaned || u.id === cleaned);
     return local || null;
+  },
+
+  setLoginPin: async (
+    userId: string,
+    pin: string,
+    currentPin?: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/auth/set-pin`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, pin, current_pin: currentPin }),
+      });
+      const json = await res.json().catch(() => ({}));
+      return {
+        ok: res.ok,
+        message: json.message || json.error || 'পিন সেট করা যায়নি।',
+      };
+    } catch {
+      return { ok: false, message: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
   },
 
   lookupCadre: async (

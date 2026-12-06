@@ -41,6 +41,7 @@ import { PaginationControls } from '../components/PaginationControls';
 import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { getLiveLocationSafe } from '../utils/deviceHardware';
 import { AwamiBannerMakerModal, BannerTemplate } from '../components/AwamiBannerMakerModal';
+import { AwamiHeritageAndEmergencyModal } from '../components/AwamiHeritageAndEmergencyModal';
 
 export type HomeSubTab = 'menu' | 'directives' | 'feed' | 'report' | 'voter' | 'e10' | 'legal';
 
@@ -133,12 +134,12 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
     myLeaderRank >= 7
       ? 'GLOBAL'
       : myLeaderRank === 6
-      ? 'DIVISION'
-      : myLeaderRank === 5
-      ? 'DISTRICT'
-      : myLeaderRank === 4
-      ? 'UPAZILA'
-      : 'UNION';
+        ? 'DIVISION'
+        : myLeaderRank === 5
+          ? 'DISTRICT'
+          : myLeaderRank === 4
+            ? 'UPAZILA'
+            : 'UNION';
   const [dirScope, setDirScope] = useState<DirectiveScope>(defaultScope);
   const [dirTargetDivision, setDirTargetDivision] = useState(currentUser.division_name_bn || 'ঢাকা');
   const [dirTargetDistrict, setDirTargetDistrict] = useState(currentUser.district_name_bn || 'ঢাকা');
@@ -158,6 +159,7 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
   const [newVoterBooth, setNewVoterBooth] = useState('');
   const [newVoterPhone, setNewVoterPhone] = useState('');
   const [showBannerMaker, setShowBannerMaker] = useState(false);
+  const [heritageModalMode, setHeritageModalMode] = useState<'heritage' | 'emergency' | null>(null);
   const [dailyBriefing, setDailyBriefing] = useState<{
     id: string;
     title_bn: string;
@@ -372,10 +374,10 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         prev.map((x) =>
           x.id === selectedPost.id
             ? {
-                ...x,
-                comments: [...(x.comments || []), localCmt],
-                comments_count: (x.comments_count || 0) + 1,
-              }
+              ...x,
+              comments: [...(x.comments || []), localCmt],
+              comments_count: (x.comments_count || 0) + 1,
+            }
             : x
         )
       );
@@ -1052,6 +1054,24 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                   border: '#f43f5e66',
                   onPress: () => onQuickNavigate && onQuickNavigate('services', 'blood'),
                 },
+                {
+                  icon: '⛵',
+                  title: 'আওয়ামী লীগ ঐতিহ্য ও ৬-দফা',
+                  desc: '২৩ জুন ১৯৪৯, ৬-দফা ও ঐতিহাসিক দিবস (অফলাইন)',
+                  pts: 'গাইড',
+                  bg: '#03241a',
+                  border: '#fbbf2466',
+                  onPress: () => setHeritageModalMode('heritage'),
+                },
+                {
+                  icon: '📞',
+                  title: 'অফলাইন জরুরি উকিল ও নেতা',
+                  desc: 'নেট না থাকলেও ১-ট্যাপে উকিল ও নেতার নম্বর',
+                  pts: 'অফলাইন',
+                  bg: '#0c1e3a',
+                  border: '#38bdf866',
+                  onPress: () => setHeritageModalMode('emergency'),
+                },
               ].map((tile, idx) => (
                 <TouchableOpacity
                   key={idx}
@@ -1460,12 +1480,12 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                     const areaBadge = isGlobal
                       ? '🌐 গ্লোবাল (সারাদেশ)'
                       : d.scope === 'UNION'
-                      ? `📍 ইউনিয়ন: ${d.target_union_bn || 'ইউনিট'}`
-                      : d.scope === 'UPAZILA'
-                      ? `🏘️ উপজেলা: ${d.target_upazila_bn || 'উপজেলা'}`
-                      : d.scope === 'DISTRICT'
-                      ? `🏙️ জেলা: ${d.target_district_bn || 'জেলা'}`
-                      : `🏛️ বিভাগ: ${d.target_division_bn || 'বিভাগ'}`;
+                        ? `📍 ইউনিয়ন: ${d.target_union_bn || 'ইউনিট'}`
+                        : d.scope === 'UPAZILA'
+                          ? `🏘️ উপজেলা: ${d.target_upazila_bn || 'উপজেলা'}`
+                          : d.scope === 'DISTRICT'
+                            ? `🏙️ জেলা: ${d.target_district_bn || 'জেলা'}`
+                            : `🏛️ বিভাগ: ${d.target_division_bn || 'বিভাগ'}`;
                     const priBg =
                       d.priority === 'CRITICAL' ? '#F42A41' : d.priority === 'URGENT' ? '#d97706' : '#006A4E';
                     const acked = Boolean(d.acknowledged_by_me) || (d.acknowledged_by_ids || []).includes(currentUser.id);
@@ -1708,12 +1728,12 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 {fieldReports
                   .slice((reportsPage - 1) * LIST_PAGE_SIZE, reportsPage * LIST_PAGE_SIZE)
                   .map((r) => (
-                  <View key={r.id} style={styles.voterBox}>
-                    <Text style={styles.voterName}>{r.cadre_name} • উপস্থিতি: {r.attendees_count} জন</Text>
-                    <Text style={styles.voterMeta}>{r.notes}</Text>
-                    <Text style={styles.voterCenter}>📍 {r.unit_name_bn} • {r.timestamp}</Text>
-                  </View>
-                ))}
+                    <View key={r.id} style={styles.voterBox}>
+                      <Text style={styles.voterName}>{r.cadre_name} • উপস্থিতি: {r.attendees_count} জন</Text>
+                      <Text style={styles.voterMeta}>{r.notes}</Text>
+                      <Text style={styles.voterCenter}>📍 {r.unit_name_bn} • {r.timestamp}</Text>
+                    </View>
+                  ))}
                 <PaginationControls
                   currentPage={reportsPage}
                   totalItems={fieldReports.length}
@@ -1790,26 +1810,26 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
               <Text style={styles.voterMeta}>কোনো ভোটার পাওয়া যায়নি। নতুন ভোটার যোগ করুন।</Text>
             ) : (
               <>
-              {filteredVoters
-                .slice((votersPage - 1) * LIST_PAGE_SIZE, votersPage * LIST_PAGE_SIZE)
-                .map((v) => (
-                <View key={v.id} style={styles.voterBox}>
-                  <Text style={styles.voterName}>
-                    {v.voter_no} — {v.name_bn}
-                  </Text>
-                  <Text style={styles.voterMeta}>
-                    NID: {v.nid} {v.ward_bn ? `• ${v.ward_bn}` : ''}
-                  </Text>
-                  <Text style={styles.voterCenter}>🏫 {v.booth_bn}</Text>
-                </View>
-              ))}
-              <PaginationControls
-                currentPage={votersPage}
-                totalItems={filteredVoters.length}
-                pageSize={LIST_PAGE_SIZE}
-                onPageChange={setVotersPage}
-                itemLabelBn="জন ভোটার"
-              />
+                {filteredVoters
+                  .slice((votersPage - 1) * LIST_PAGE_SIZE, votersPage * LIST_PAGE_SIZE)
+                  .map((v) => (
+                    <View key={v.id} style={styles.voterBox}>
+                      <Text style={styles.voterName}>
+                        {v.voter_no} — {v.name_bn}
+                      </Text>
+                      <Text style={styles.voterMeta}>
+                        NID: {v.nid} {v.ward_bn ? `• ${v.ward_bn}` : ''}
+                      </Text>
+                      <Text style={styles.voterCenter}>🏫 {v.booth_bn}</Text>
+                    </View>
+                  ))}
+                <PaginationControls
+                  currentPage={votersPage}
+                  totalItems={filteredVoters.length}
+                  pageSize={LIST_PAGE_SIZE}
+                  onPageChange={setVotersPage}
+                  itemLabelBn="জন ভোটার"
+                />
               </>
             )}
           </View>
@@ -1869,14 +1889,14 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
                 {e10Tallies
                   .slice((e10Page - 1) * LIST_PAGE_SIZE, e10Page * LIST_PAGE_SIZE)
                   .map((t) => (
-                  <View key={t.id} style={styles.voterBox}>
-                    <Text style={styles.voterName}>🏫 {t.center_name_bn}</Text>
-                    <Text style={styles.voterCenter}>
-                      ⛵ নৌকা: {t.boat_votes} • প্রতিদ্বন্দ্বী: {t.opponent_votes} • মোট: {t.total_votes}
-                    </Text>
-                    <Text style={styles.voterMeta}>প্রেরক: {t.cadre_name} • {t.submitted_at}</Text>
-                  </View>
-                ))}
+                    <View key={t.id} style={styles.voterBox}>
+                      <Text style={styles.voterName}>🏫 {t.center_name_bn}</Text>
+                      <Text style={styles.voterCenter}>
+                        ⛵ নৌকা: {t.boat_votes} • প্রতিদ্বন্দ্বী: {t.opponent_votes} • মোট: {t.total_votes}
+                      </Text>
+                      <Text style={styles.voterMeta}>প্রেরক: {t.cadre_name} • {t.submitted_at}</Text>
+                    </View>
+                  ))}
                 <PaginationControls
                   currentPage={e10Page}
                   totalItems={e10Tallies.length}
@@ -2151,6 +2171,13 @@ export const FeedAndOpsScreen: React.FC<FeedAndOpsScreenProps> = ({
         currentUser={currentUser}
         templates={bannerTemplates}
         defaultSlogan={dailyBriefing?.banner_slogan_bn}
+      />
+
+      <AwamiHeritageAndEmergencyModal
+        visible={heritageModalMode !== null}
+        initialMode={heritageModalMode || 'heritage'}
+        onClose={() => setHeritageModalMode(null)}
+        currentUser={currentUser}
       />
     </View>
   );
