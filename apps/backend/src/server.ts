@@ -2,7 +2,8 @@ import * as http from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { dbStore, paginateArray } from '@kormi/database';
-import { ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment,
+import {
+  ReactionType, AdverseDossier, CadreUser, UserRole, PointActivityEntry, DetentionRecord, SecurityAuditEntry, SocialMediaMonitorEntry, SocialPlatform, MonitorSentiment,
   PARTY_WING_LIST,
   PartyWing,
   DirectiveScope,
@@ -44,6 +45,7 @@ const SAFETY_CHECKINS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-safety-ch
 const DIRECTIVES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-directives-store.json');
 const EVENTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-events-store.json');
 const DAILY_HUB_PERSIST_FILE = path.join(__dirname, '..', 'kormi-daily-hub-store.json');
+const LEARNING_PERSIST_FILE = path.join(__dirname, '..', 'kormi-learning-store.json');
 const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
 
 interface DailyBriefingItem {
@@ -154,6 +156,21 @@ try {
 function saveDailyHubToDisk() {
   try {
     fs.writeFileSync(DAILY_HUB_PERSIST_FILE, JSON.stringify(dailyHubState, null, 2), 'utf8');
+  } catch { }
+}
+
+try {
+  if (fs.existsSync(LEARNING_PERSIST_FILE)) {
+    const savedLearning = JSON.parse(fs.readFileSync(LEARNING_PERSIST_FILE, 'utf8'));
+    if (Array.isArray(savedLearning) && savedLearning.length > 0) {
+      dbStore.learningModules = savedLearning;
+    }
+  }
+} catch { }
+
+function saveLearningToDisk() {
+  try {
+    fs.writeFileSync(LEARNING_PERSIST_FILE, JSON.stringify(dbStore.learningModules, null, 2), 'utf8');
   } catch { }
 }
 
@@ -593,7 +610,7 @@ function createEncryptedBackup(label = 'auto'): { filename: string; size_kb: num
     for (const old of files.slice(14)) {
       fs.unlinkSync(path.join(BACKUPS_DIR, old));
     }
-  } catch {}
+  } catch { }
 
   const sizeKb = Math.max(1, Math.round(Buffer.byteLength(encrypted, 'utf8') / 1024));
   return { filename, size_kb: sizeKb, created_at: now.toLocaleString('bn-BD') };
@@ -1671,8 +1688,8 @@ const server = http.createServer(async (req, res) => {
           updated.account_status === 'DISABLED'
             ? '⛔ কর্মীর অ্যাকাউন্ট নিষ্ক্রিয় (Disabled) করা হয়েছে — সব তথ্য সংরক্ষিত থাকবে, তবে আর লগইন করতে পারবে না।'
             : !updated.is_active
-            ? '🚫 কর্মীকে বহিষ্কার / ব্লক করা হয়েছে।'
-            : '✅ কর্মীর অ্যাকাউন্ট সক্রিয় করা হয়েছে।',
+              ? '🚫 কর্মীকে বহিষ্কার / ব্লক করা হয়েছে।'
+              : '✅ কর্মীর অ্যাকাউন্ট সক্রিয় করা হয়েছে।',
         data: updated
       });
     }
@@ -2091,6 +2108,26 @@ const server = http.createServer(async (req, res) => {
         success: true,
         message: 'জরুরি SOS রেড অ্যালার্ট GPS লোকেশনসহ আপনার উর্ধ্বতন নেতা ও কেন্দ্রীয় কমান্ডে পাঠানো হয়েছে!',
         data: created
+      });
+    }
+
+    if (pathname.startsWith('/api/sos/') && (method === 'PATCH' || method === 'POST')) {
+      const sosId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const alert = dbStore.getSosAlerts().find((a) => a.id === sosId);
+      if (!alert) {
+        return sendJson(res, 404, { success: false, error: 'SOS অ্যালার্ট পাওয়া যায়নি।' });
+      }
+      const nextStatus: 'ACTIVE' | 'RESPONDED' | 'RESOLVED' =
+        body.status === 'RESPONDED' || body.status === 'RESOLVED' || body.status === 'ACTIVE'
+          ? body.status
+          : 'RESOLVED';
+      alert.status = nextStatus;
+      saveSosToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: nextStatus === 'RESOLVED' ? '✅ SOS সমাধান হিসেবে চিহ্নিত হয়েছে।' : '📞 SOS রেসপন্স আপডেট হয়েছে।',
+        data: alert
       });
     }
 
@@ -2998,6 +3035,42 @@ const server = http.createServer(async (req, res) => {
     // =========================================================================
     if (pathname === '/api/learning' && method === 'GET') {
       return sendList(res, dbStore.getLearningModules(), urlObj);
+    }
+    if (pathname === '/api/learning' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      if (!body.title_bn || !body.summary_bn || !body.quiz_question_bn) {
+        return sendJson(res, 400, { success: false, error: 'শিরোনাম, সারসংক্ষেপ ও কুইজ প্রশ্ন আবশ্যক।' });
+      }
+      const newMod = {
+        id: `learn-${Date.now()}`,
+        title_bn: String(body.title_bn).trim(),
+        category_bn: String(body.category_bn || 'দলীয় প্রশিক্ষণ').trim(),
+        duration_bn: String(body.duration_bn || '৫ মিনিট').trim(),
+        summary_bn: String(body.summary_bn).trim(),
+        key_points_bn: Array.isArray(body.key_points_bn)
+          ? body.key_points_bn.map((x: any) => String(x).trim()).filter(Boolean)
+          : String(body.key_points_bn || '').split('\n').map((x) => x.trim()).filter(Boolean),
+        quiz_question_bn: String(body.quiz_question_bn).trim(),
+        quiz_options_bn: Array.isArray(body.quiz_options_bn)
+          ? body.quiz_options_bn.map((x: any) => String(x).trim()).filter(Boolean)
+          : ['সঠিক', 'ভুল'],
+        correct_option_idx: Number(body.correct_option_idx) || 0,
+        points_reward: Number(body.points_reward) || 30,
+        completed_by_ids: []
+      };
+      dbStore.learningModules.unshift(newMod);
+      saveLearningToDisk();
+      return sendJson(res, 201, { success: true, data: newMod });
+    }
+    if (pathname.startsWith('/api/learning/') && !pathname.endsWith('/quiz') && method === 'DELETE') {
+      const modId = pathname.split('/')[3];
+      const before = dbStore.learningModules.length;
+      dbStore.learningModules = dbStore.learningModules.filter((m) => m.id !== modId);
+      if (dbStore.learningModules.length === before) {
+        return sendJson(res, 404, { success: false, error: 'মডিউল পাওয়া যায়নি।' });
+      }
+      saveLearningToDisk();
+      return sendJson(res, 200, { success: true, message: 'প্রশিক্ষণ মডিউল মুছে ফেলা হয়েছে।' });
     }
     if (pathname.startsWith('/api/learning/') && pathname.endsWith('/quiz') && method === 'POST') {
       const id = pathname.split('/')[3];
@@ -4462,12 +4535,12 @@ const server = http.createServer(async (req, res) => {
         scope === 'GLOBAL'
           ? '🌐 গ্লোবাল নির্দেশনা'
           : scope === 'UNION'
-          ? `📍 ${targetUni || 'ইউনিয়ন'} নির্দেশনা`
-          : scope === 'UPAZILA'
-          ? `📍 ${targetUpz || 'উপজেলা'} নির্দেশনা`
-          : scope === 'DISTRICT'
-          ? `📍 ${targetDist || 'জেলা'} নির্দেশনা`
-          : `📍 ${targetDiv || 'বিভাগ'} নির্দেশনা`;
+            ? `📍 ${targetUni || 'ইউনিয়ন'} নির্দেশনা`
+            : scope === 'UPAZILA'
+              ? `📍 ${targetUpz || 'উপজেলা'} নির্দেশনা`
+              : scope === 'DISTRICT'
+                ? `📍 ${targetDist || 'জেলা'} নির্দেশনা`
+                : `📍 ${targetDiv || 'বিভাগ'} নির্দেশনা`;
 
       const priEmoji = priority === 'CRITICAL' ? '🚨' : priority === 'URGENT' ? '⚡' : '📢';
       for (const u of targets) {
@@ -4654,12 +4727,28 @@ const server = http.createServer(async (req, res) => {
           my_vote_option_id: requesterId ? p.votes_by_user?.[requesterId] || null : null
         };
       });
+      const themeMap: Record<string, DailyBannerTemplate['theme_id']> = {
+        emerald: 'victory_green',
+        crimson: 'struggle_red',
+        gold: 'royal_gold',
+        obsidian: 'briefing_white'
+      };
+      const adminPosterTemplates: DailyBannerTemplate[] = dbStore
+        .getPosterTemplates()
+        .filter((p) => p.is_active !== false)
+        .map((p) => ({
+          id: p.id,
+          title_bn: `📌 ${p.title_bn}`,
+          headline_bn: p.title_bn,
+          subline_bn: p.slogan_bn,
+          theme_id: themeMap[(p as any).theme_color] || 'victory_green'
+        }));
       return sendJson(res, 200, {
         success: true,
         data: {
           briefing: dailyHubState.briefing,
           polls: pollsWithMine,
-          banner_templates: dailyHubState.banner_templates
+          banner_templates: [...adminPosterTemplates, ...dailyHubState.banner_templates]
         }
       });
     }

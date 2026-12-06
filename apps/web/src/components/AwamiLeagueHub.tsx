@@ -19,6 +19,7 @@ import {
   CadreUser,
   DailyMissionItem,
   FactCheckItem,
+  LearningModuleItem,
   PARTY_WING_COLORS,
   PARTY_WING_LABELS_BN,
   PartyWing,
@@ -33,12 +34,19 @@ interface AwamiLeagueHubProps {
 }
 
 export const AwamiLeagueHub: React.FC<AwamiLeagueHubProps> = ({ currentUser, cadres }) => {
-  const [subTab, setSubTab] = useState<'missions' | 'factcheck' | 'welfare' | 'booth' | 'wings'>('missions');
+  const [subTab, setSubTab] = useState<'missions' | 'factcheck' | 'welfare' | 'booth' | 'wings' | 'learning'>('missions');
 
   const [missions, setMissions] = useState<DailyMissionItem[]>([]);
   const [factChecks, setFactChecks] = useState<FactCheckItem[]>([]);
   const [welfareCases, setWelfareCases] = useState<WelfareCaseItem[]>([]);
   const [boothFamilies, setBoothFamilies] = useState<BoothVoterFamily[]>([]);
+  const [learningModules, setLearningModules] = useState<LearningModuleItem[]>([]);
+  const [lTitle, setLTitle] = useState('');
+  const [lSummary, setLSummary] = useState('');
+  const [lQuestion, setLQuestion] = useState('');
+  const [lOpt1, setLOpt1] = useState('');
+  const [lOpt2, setLOpt2] = useState('');
+  const [lCorrectIdx, setLCorrectIdx] = useState(0);
 
   // Pagination states
   const [mPage, setMPage] = useState(1);
@@ -180,6 +188,7 @@ export const AwamiLeagueHub: React.FC<AwamiLeagueHubProps> = ({ currentUser, cad
           { id: 'factcheck' as const, label: `গুজব যাচাই / Fact-Check (${factChecks.length})`, icon: ShieldCheck },
           { id: 'welfare' as const, label: `কারাবন্দি ও পরিবার কল্যাণ (${welfareCases.length})`, icon: HeartHandshake },
           { id: 'booth' as const, label: `পরিবার ও বুথ টার্নআউট (${boothFamilies.length})`, icon: Vote },
+          { id: 'learning' as const, label: `📚 প্রশিক্ষণ ও কুইজ (${learningModules.length})`, icon: Calendar },
           { id: 'wings' as const, label: '১১টি সহযোগী ও প্রবাসী উইং', icon: Users }
         ].map((t) => {
           const Icon = t.icon;
@@ -570,6 +579,124 @@ export const AwamiLeagueHub: React.FC<AwamiLeagueHubProps> = ({ currentUser, cad
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 6. LEARNING & QUIZ MANAGEMENT */}
+      {subTab === 'learning' && (
+        <div className="space-y-4 text-xs">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-black text-white">📚 কর্মী প্রশিক্ষণ ও কুইজ মডিউল</h3>
+            <button
+              type="button"
+              onClick={async () => setLearningModules(await api.getLearningModules())}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 text-emerald-300 font-bold"
+            >
+              🔄 লোড করুন
+            </button>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const created = await api.createLearningModule({
+                title_bn: lTitle,
+                summary_bn: lSummary,
+                quiz_question_bn: lQuestion,
+                quiz_options_bn: [lOpt1, lOpt2].filter((x) => x.trim()),
+                correct_option_idx: lCorrectIdx,
+                points_reward: 30
+              });
+              if (created) {
+                setLearningModules((prev) => [created, ...prev]);
+                setLTitle('');
+                setLSummary('');
+                setLQuestion('');
+                setLOpt1('');
+                setLOpt2('');
+              }
+            }}
+            className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-3"
+          >
+            <h4 className="font-black text-emerald-300">+ নতুন প্রশিক্ষণ ও কুইজ যোগ করুন</h4>
+            <input
+              required
+              value={lTitle}
+              onChange={(e) => setLTitle(e.target.value)}
+              placeholder="প্রশিক্ষণের শিরোনাম *"
+              className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+            />
+            <textarea
+              required
+              rows={2}
+              value={lSummary}
+              onChange={(e) => setLSummary(e.target.value)}
+              placeholder="মূল পাঠ ও সারসংক্ষেপ *"
+              className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+            />
+            <input
+              required
+              value={lQuestion}
+              onChange={(e) => setLQuestion(e.target.value)}
+              placeholder="কুইজ প্রশ্ন *"
+              className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+            />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input
+                required
+                value={lOpt1}
+                onChange={(e) => setLOpt1(e.target.value)}
+                placeholder="অপশন ১ *"
+                className="px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <input
+                required
+                value={lOpt2}
+                onChange={(e) => setLOpt2(e.target.value)}
+                placeholder="অপশন ২ *"
+                className="px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              />
+              <select
+                value={lCorrectIdx}
+                onChange={(e) => setLCorrectIdx(Number(e.target.value))}
+                className="px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-white"
+              >
+                <option value={0}>সঠিক উত্তর: অপশন ১</option>
+                <option value={1}>সঠিক উত্তর: অপশন ২</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black"
+            >
+              ✅ প্রশিক্ষণ প্রকাশ করুন
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {learningModules.map((m) => (
+              <div key={m.id} className="p-4 rounded-2xl bg-obsidian-900 border border-slate-800 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-black text-white">{m.title_bn}</div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (await api.deleteLearningModule(m.id)) {
+                        setLearningModules((prev) => prev.filter((x) => x.id !== m.id));
+                      }
+                    }}
+                    className="text-rose-400 hover:text-rose-300 text-[11px] font-bold shrink-0"
+                  >
+                    ✕ মুছুন
+                  </button>
+                </div>
+                <p className="text-slate-300">{m.summary_bn}</p>
+                <div className="text-[11px] text-emerald-400">
+                  ❓ {m.quiz_question_bn} • 🏆 +{m.points_reward} পয়েন্ট • সম্পন্ন: {m.completed_by_ids?.length || 0} জন
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>

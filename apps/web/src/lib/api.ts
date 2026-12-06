@@ -1443,5 +1443,67 @@ export const api = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  updateSosStatus: async (
+    id: string,
+    status: 'ACTIVE' | 'RESPONDED' | 'RESOLVED'
+  ): Promise<EmergencySOSAlert | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/sos/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getLearningModules: async (): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/learning`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createLearningModule: async (payload: {
+    title_bn: string;
+    category_bn?: string;
+    duration_bn?: string;
+    summary_bn: string;
+    key_points_bn?: string[];
+    quiz_question_bn: string;
+    quiz_options_bn: string[];
+    correct_option_idx: number;
+    points_reward?: number;
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/learning`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  deleteLearningModule: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/learning/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
   }
 };

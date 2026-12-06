@@ -414,9 +414,26 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
             <div className="space-y-3">
               <div className="space-y-2.5">
                 {sosAlerts.slice((sosPage - 1) * SOS_PAGE_SIZE, sosPage * SOS_PAGE_SIZE).map((s) => (
-                  <div key={s.id} className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1 text-xs">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-white">🆘 {s.cadre_name}</strong>
+                  <div key={s.id} className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <strong className="text-white">🆘 {s.cadre_name}</strong>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                            s.status === 'RESOLVED'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : s.status === 'RESPONDED'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : 'bg-rose-500/25 text-rose-300'
+                          }`}
+                        >
+                          {s.status === 'RESOLVED'
+                            ? '✅ সমাধান'
+                            : s.status === 'RESPONDED'
+                            ? '📞 রেসপন্সড'
+                            : '🚨 সক্রিয়'}
+                        </span>
+                      </div>
                       <span className="text-[10px] text-rose-300 font-bold">{s.created_at}</span>
                     </div>
                     <p className="text-slate-300">{s.message_bn}</p>
@@ -431,6 +448,36 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                         </span>
                       )}
                     </p>
+                    {s.status !== 'RESOLVED' && (
+                      <div className="flex items-center gap-2 pt-1">
+                        {s.status !== 'RESPONDED' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const upd = await api.updateSosStatus(s.id, 'RESPONDED');
+                              if (upd) {
+                                setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? upd : x)));
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold"
+                          >
+                            📞 রেসপন্স করুন
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const upd = await api.updateSosStatus(s.id, 'RESOLVED');
+                            if (upd) {
+                              setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? upd : x)));
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold"
+                        >
+                          ✅ সমাধান হয়েছে
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
