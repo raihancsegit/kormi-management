@@ -25,7 +25,17 @@ import {
   Plus,
   Megaphone
 } from 'lucide-react';
-import { CadreUser, CallLogEntry, TeamMessage, UserRole } from '@kormi/shared-types';
+import {
+  CadreUser,
+  CallLogEntry,
+  CommunityGroup,
+  GroupMessageItem,
+  PARTY_WING_LABELS_BN,
+  PARTY_WING_LIST,
+  PartyWing,
+  TeamMessage,
+  UserRole
+} from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { PaginationBar } from './PaginationBar';
 
@@ -91,6 +101,39 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
 
   // Messages & Call Logs state
   const [messages, setMessages] = useState<TeamMessage[]>([]);
+  const [groupViewMode, setGroupViewMode] = useState<'DIRECT' | 'GROUPS'>('DIRECT');
+  const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [groupMessages, setGroupMessages] = useState<GroupMessageItem[]>([]);
+  const [groupMsgInput, setGroupMsgInput] = useState('');
+  const [newGrpName, setNewGrpName] = useState('');
+  const [newGrpDesc, setNewGrpDesc] = useState('');
+  const [newGrpWing, setNewGrpWing] = useState<PartyWing | 'ALL'>('AWAMI_LEAGUE');
+  const [newGrpMemberIds, setNewGrpMemberIds] = useState<string[]>([]);
+  const [showCreateGrpForm, setShowCreateGrpForm] = useState(false);
+
+  const loadGroups = async () => {
+    const list = await api.getGroups(currentUser.id);
+    setGroups(list);
+    if (!selectedGroupId && list.length > 0) {
+      setSelectedGroupId(list[0].id);
+    }
+  };
+
+  useEffect(() => {
+    if (groupViewMode === 'GROUPS') {
+      loadGroups();
+    }
+  }, [groupViewMode, currentUser.id]);
+
+  useEffect(() => {
+    if (groupViewMode === 'GROUPS' && selectedGroupId) {
+      api.getGroupMessages(selectedGroupId).then(setGroupMessages);
+    }
+  }, [groupViewMode, selectedGroupId]);
+
+  const activeGroup = groups.find((g) => g.id === selectedGroupId) || null;
+
   const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
   const [teamPage, setTeamPage] = useState(1);
   const [callPage, setCallPage] = useState(1);
@@ -500,6 +543,319 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
         </div>
       </div>
 
+      {/* Mode Switcher: 1-to-1 Chat/Call vs Facebook-Style Party Groups */}
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl bg-obsidian-900 border border-slate-800 text-xs font-bold">
+        <button
+          onClick={() => setGroupViewMode('DIRECT')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-2 transition-all ${
+            groupViewMode === 'DIRECT'
+              ? 'bg-emerald-600/25 text-emerald-300 border border-emerald-500/40'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>💬 টিম চ্যাট ও ভয়েস কল</span>
+        </button>
+        <button
+          onClick={() => setGroupViewMode('GROUPS')}
+          className={`px-4 py-2 rounded-xl flex items-center gap-2 transition-all ${
+            groupViewMode === 'GROUPS'
+              ? 'bg-cyan-600/25 text-cyan-300 border border-cyan-500/40'
+              : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>👥 গ্রুপ সিস্টেম (গ্রুপ ভিত্তিক কর্মী যোগ ও আলোচনা)</span>
+        </button>
+      </div>
+
+      {groupViewMode === 'GROUPS' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[580px]">
+          {/* Left: Groups List + Create Group */}
+          <div className="lg:col-span-4 rounded-3xl bg-obsidian-900/90 border border-slate-800 p-4 space-y-3 flex flex-col">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-white">👥 দলীয় গ্রুপসমূহ ({groups.length})</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateGrpForm((v) => !v)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black"
+              >
+                {showCreateGrpForm ? '✕ বন্ধ' : '+ নতুন গ্রুপ'}
+              </button>
+            </div>
+
+            {showCreateGrpForm && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const created = await api.createGroup({
+                    name_bn: newGrpName,
+                    description_bn: newGrpDesc,
+                    wing: newGrpWing,
+                    created_by_id: currentUser.id,
+                    created_by_name: currentUser.full_name,
+                    member_ids: newGrpMemberIds
+                  });
+                  if (created) {
+                    setGroups((prev) => [created, ...prev]);
+                    setSelectedGroupId(created.id);
+                    setNewGrpName('');
+                    setNewGrpDesc('');
+                    setNewGrpMemberIds([]);
+                    setShowCreateGrpForm(false);
+                  }
+                }}
+                className="p-3 rounded-2xl bg-obsidian-950 border border-emerald-500/30 space-y-2.5 text-xs"
+              >
+                <input
+                  required
+                  value={newGrpName}
+                  onChange={(e) => setNewGrpName(e.target.value)}
+                  placeholder="গ্রুপের নাম (যেমন: সাভার যুবলীগ সমন্বয়) *"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+                <input
+                  value={newGrpDesc}
+                  onChange={(e) => setNewGrpDesc(e.target.value)}
+                  placeholder="গ্রুপের উদ্দেশ্য / বিবরণ"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+                <select
+                  value={newGrpWing}
+                  onChange={(e) => setNewGrpWing(e.target.value as PartyWing | 'ALL')}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                >
+                  <option value="ALL">সকল সহযোগী সংগঠন</option>
+                  {PARTY_WING_LIST.map((w) => (
+                    <option key={w} value={w}>
+                      {PARTY_WING_LABELS_BN[w]}
+                    </option>
+                  ))}
+                </select>
+                <div className="max-h-36 overflow-y-auto space-y-1 p-2 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-[11px] font-bold text-emerald-300 mb-1">
+                    কর্মী নির্বাচন করুন ({newGrpMemberIds.length} জন):
+                  </div>
+                  {cadres
+                    .filter((c) => c.id !== currentUser.id && c.is_active && c.account_status !== 'DISABLED')
+                    .map((c) => {
+                      const checked = newGrpMemberIds.includes(c.id);
+                      return (
+                        <label key={c.id} className="flex items-center gap-2 text-[11px] text-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setNewGrpMemberIds((prev) =>
+                                checked ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                              )
+                            }
+                          />
+                          <span>
+                            {c.full_name} ({c.unit_name_bn || c.district_name_bn})
+                          </span>
+                        </label>
+                      );
+                    })}
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black"
+                >
+                  ✅ গ্রুপ তৈরি করুন
+                </button>
+              </form>
+            )}
+
+            <div className="space-y-2 overflow-y-auto flex-1">
+              {groups.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => setSelectedGroupId(g.id)}
+                  className={`w-full text-left p-3 rounded-2xl border transition-all text-xs space-y-1 ${
+                    selectedGroupId === g.id
+                      ? 'bg-cyan-500/15 border-cyan-500/40'
+                      : 'bg-obsidian-950 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-white">{g.name_bn}</span>
+                    {!g.is_active && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300">বন্ধ</span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    👥 {g.member_ids.length} জন সদস্য • তৈরি: {g.created_by_name}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Right: Group Chat + Member Add/Remove Controls */}
+          <div className="lg:col-span-8 rounded-3xl bg-obsidian-900/90 border border-slate-800 p-4 flex flex-col gap-3">
+            {!activeGroup ? (
+              <div className="flex-1 flex items-center justify-center text-slate-400 text-xs">
+                বাম পাশ থেকে একটি গ্রুপ নির্বাচন করুন অথবা নতুন গ্রুপ তৈরি করুন।
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                  <div>
+                    <h3 className="text-sm font-black text-white">{activeGroup.name_bn}</h3>
+                    <p className="text-[11px] text-slate-400">{activeGroup.description_bn}</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const upd = await api.toggleGroupActive(activeGroup.id, !activeGroup.is_active);
+                        if (upd) setGroups((prev) => prev.map((x) => (x.id === activeGroup.id ? upd : x)));
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-amber-300 font-bold"
+                    >
+                      {activeGroup.is_active ? '⛔ বন্ধ করুন' : '✅ চালু করুন'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (await api.deleteGroup(activeGroup.id)) {
+                          setGroups((prev) => prev.filter((x) => x.id !== activeGroup.id));
+                          setSelectedGroupId(null);
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 font-bold"
+                    >
+                      🗑️ মুছুন
+                    </button>
+                  </div>
+                </div>
+
+                {/* Add/Remove Members Strip */}
+                <div className="p-2.5 rounded-2xl bg-obsidian-950 border border-slate-800 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-300">
+                      👥 গ্রুপের সদস্য ({activeGroup.member_ids.length} জন):
+                    </span>
+                    <select
+                      value=""
+                      onChange={async (e) => {
+                        const mid = e.target.value;
+                        if (!mid) return;
+                        const upd = await api.updateGroupMembers(activeGroup.id, {
+                          actor_id: currentUser.id,
+                          add_member_ids: [mid]
+                        });
+                        if (upd) setGroups((prev) => prev.map((x) => (x.id === activeGroup.id ? upd : x)));
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                    >
+                      <option value="">+ কর্মী যোগ করুন...</option>
+                      {cadres
+                        .filter(
+                          (c) =>
+                            !activeGroup.member_ids.includes(c.id) &&
+                            c.is_active &&
+                            c.account_status !== 'DISABLED'
+                        )
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.full_name} ({c.unit_name_bn || c.district_name_bn})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeGroup.member_ids.map((mid) => {
+                      const u = cadres.find((c) => c.id === mid);
+                      return (
+                        <span
+                          key={mid}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 text-[11px]"
+                        >
+                          <span>{u?.full_name || mid}</span>
+                          {mid !== activeGroup.created_by_id && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const upd = await api.updateGroupMembers(activeGroup.id, {
+                                  actor_id: currentUser.id,
+                                  remove_member_id: mid
+                                });
+                                if (upd) setGroups((prev) => prev.map((x) => (x.id === activeGroup.id ? upd : x)));
+                              }}
+                              className="text-rose-400 hover:text-rose-300 font-bold"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Group Discussion Messages */}
+                <div className="flex-1 overflow-y-auto space-y-2.5 p-3 rounded-2xl bg-obsidian-950 border border-slate-800 max-h-[340px]">
+                  {groupMessages.length === 0 ? (
+                    <div className="text-center text-slate-400 text-xs py-8">
+                      এই গ্রুপে এখনো কোনো আলোচনা হয়নি। প্রথম বার্তা পাঠান!
+                    </div>
+                  ) : (
+                    groupMessages.map((m) => (
+                      <div
+                        key={m.id}
+                        className={`p-3 rounded-2xl text-xs max-w-[85%] ${
+                          m.sender_id === currentUser.id
+                            ? 'ml-auto bg-emerald-600/25 border border-emerald-500/40 text-white'
+                            : 'bg-slate-900 border border-slate-800 text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3 text-[10px] text-emerald-300 font-bold mb-1">
+                          <span>{m.sender_name}</span>
+                          <span className="text-slate-400">{m.created_at}</span>
+                        </div>
+                        <div>{m.content_bn}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!groupMsgInput.trim()) return;
+                    const sent = await api.sendGroupMessage(activeGroup.id, {
+                      sender_id: currentUser.id,
+                      sender_name: currentUser.full_name,
+                      content_bn: groupMsgInput.trim()
+                    });
+                    if (sent) {
+                      setGroupMessages((prev) => [...prev, sent]);
+                      setGroupMsgInput('');
+                    }
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    value={groupMsgInput}
+                    onChange={(e) => setGroupMsgInput(e.target.value)}
+                    placeholder="গ্রুপে সবার সাথে কথা বলুন / নির্দেশনা দিন..."
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black"
+                  >
+                    পাঠান
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Main 2-Pane Command Messenger Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[600px]">
         {/* LEFT PANE (4 Cols): Subordinate Tree & Contacts */}
@@ -952,6 +1308,8 @@ export const TeamCommandComms: React.FC<TeamCommandCommsProps> = ({
           </form>
         </div>
       </div>
+      </>
+      )}
 
       {/* ==================================================================== */}
       {/* LIVE VOICE CALL & GROUP CONFERENCE OVERLAY MODAL                     */}

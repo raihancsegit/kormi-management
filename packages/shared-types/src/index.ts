@@ -976,3 +976,31 @@ export interface PartyDirectiveItem {
   acknowledged_by_ids: string[];
   created_at: string;
 }
+
+// 35. Facebook-Style Party Groups & Group Chat
+export interface CommunityGroup {
+  id: string;
+  name_bn: string;
+  description_bn: string;
+  wing?: PartyWing | 'ALL';
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  created_by_id: string;
+  created_by_name: string;
+  admin_ids: string[];
+  member_ids: string[];
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface GroupMessageItem {
+  id: string;
+  group_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role_bn?: string;
+  content_bn: string;
+  created_at: string;
+}

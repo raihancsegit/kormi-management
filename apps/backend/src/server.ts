@@ -47,6 +47,7 @@ const DIRECTIVES_PERSIST_FILE = path.join(__dirname, '..', 'kormi-directives-sto
 const EVENTS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-events-store.json');
 const DAILY_HUB_PERSIST_FILE = path.join(__dirname, '..', 'kormi-daily-hub-store.json');
 const LEARNING_PERSIST_FILE = path.join(__dirname, '..', 'kormi-learning-store.json');
+const GROUPS_PERSIST_FILE = path.join(__dirname, '..', 'kormi-groups-store.json');
 const BACKUPS_DIR = path.join(__dirname, '..', 'backups');
 
 interface DailyBriefingItem {
@@ -172,6 +173,79 @@ try {
 function saveLearningToDisk() {
   try {
     fs.writeFileSync(LEARNING_PERSIST_FILE, JSON.stringify(dbStore.learningModules, null, 2), 'utf8');
+  } catch { }
+}
+
+interface CommunityGroupRecord {
+  id: string;
+  name_bn: string;
+  description_bn: string;
+  wing?: PartyWing | 'ALL';
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  created_by_id: string;
+  created_by_name: string;
+  admin_ids: string[];
+  member_ids: string[];
+  is_active: boolean;
+  created_at: string;
+}
+
+interface GroupMessageRecord {
+  id: string;
+  group_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role_bn?: string;
+  content_bn: string;
+  created_at: string;
+}
+
+let groupsStore: { groups: CommunityGroupRecord[]; messages: GroupMessageRecord[] } = {
+  groups: [
+    {
+      id: 'grp-central-01',
+      name_bn: 'বাংলাদেশ আওয়ামী লীগ • কেন্দ্রীয় ও মাঠ সমন্বয় গ্রুপ',
+      description_bn: 'সারাদেশের নেতা ও সক্রিয় কর্মীদের দলীয় আলোচনা, দিকনির্দেশনা ও তাৎক্ষণিক সমন্বয় গ্রুপ।',
+      wing: 'AWAMI_LEAGUE',
+      created_by_id: 'user-001',
+      created_by_name: 'কেন্দ্রীয় সমন্বয় সেল',
+      admin_ids: ['user-001'],
+      member_ids: ['user-001', 'user-002', 'user-003', 'user-004', 'user-005', 'user-006', 'user-007'],
+      is_active: true,
+      created_at: new Date().toISOString().split('T')[0]
+    }
+  ],
+  messages: [
+    {
+      id: 'gmsg-001',
+      group_id: 'grp-central-01',
+      sender_id: 'user-001',
+      sender_name: 'কেন্দ্রীয় সমন্বয় সেল',
+      sender_role_bn: 'কেন্দ্রীয় কমান্ড',
+      content_bn: 'স্বাগতম! এই গ্রুপে আপনার ইউনিটের কর্মীরা সবাই একসাথে সাংগঠনিক আলোচনা করতে পারবেন।',
+      created_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+    }
+  ]
+};
+
+try {
+  if (fs.existsSync(GROUPS_PERSIST_FILE)) {
+    const rawGrp = JSON.parse(fs.readFileSync(GROUPS_PERSIST_FILE, 'utf8'));
+    if (rawGrp && Array.isArray(rawGrp.groups)) {
+      groupsStore = {
+        groups: rawGrp.groups,
+        messages: Array.isArray(rawGrp.messages) ? rawGrp.messages : []
+      };
+    }
+  }
+} catch { }
+
+function saveGroupsToDisk() {
+  try {
+    fs.writeFileSync(GROUPS_PERSIST_FILE, JSON.stringify(groupsStore, null, 2), 'utf8');
   } catch { }
 }
 
@@ -4954,6 +5028,169 @@ const server = http.createServer(async (req, res) => {
         message: `✅ মোট ${recipients.length} জন কর্মীর ফোনে টার্গেটেড নোটিফিকেশন পাঠানো হয়েছে।`,
         data: { sent_count: recipients.length }
       });
+    }
+
+    // =========================================================================
+    // 43. FACEBOOK-STYLE PARTY GROUPS & GROUP DISCUSSION (Admin + Leader CRUD)
+    // =========================================================================
+    if (pathname === '/api/groups' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || '';
+      const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
+      const isCentral = viewer?.role === 'HIGH_COMMAND_CENTRAL';
+      const list = groupsStore.groups.filter((g) => {
+        if (isCentral || !requesterId) return true;
+        return (
+          g.is_active &&
+          (g.member_ids.includes(requesterId) || g.admin_ids.includes(requesterId) || g.created_by_id === requesterId)
+        );
+      });
+      return sendJson(res, 200, { success: true, data: list });
+    }
+
+    if (pathname === '/api/groups' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const creatorId = authToken?.sub || body.created_by_id || 'user-001';
+      const creator = dbStore.getUserById(creatorId);
+      const creatorRank = creator ? (ROLE_RANK[creator.role] ?? 0) : 7;
+      if (creator && creatorRank < 2) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র নেতা ও অ্যাডমিনিস্ট্রেশন নতুন গ্রুপ তৈরি করতে পারবেন।' });
+      }
+      if (!body.name_bn || !String(body.name_bn).trim()) {
+        return sendJson(res, 400, { success: false, error: 'গ্রুপের নাম আবশ্যক।' });
+      }
+      const initialMembers = Array.isArray(body.member_ids) ? body.member_ids.map(String) : [];
+      const memberSet = Array.from(new Set([creatorId, ...initialMembers]));
+      const newGroup: CommunityGroupRecord = {
+        id: `grp-${Date.now()}`,
+        name_bn: String(body.name_bn).trim(),
+        description_bn: String(body.description_bn || 'দলীয় সমন্বয় ও আলোচনা গ্রুপ').trim(),
+        wing: body.wing || creator?.wing || 'AWAMI_LEAGUE',
+        division_name_bn: body.division_name_bn || creator?.division_name_bn,
+        district_name_bn: body.district_name_bn || creator?.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn || creator?.upazila_name_bn,
+        union_name_bn: body.union_name_bn || creator?.union_name_bn,
+        created_by_id: creatorId,
+        created_by_name: creator?.full_name || body.created_by_name || 'নেতা',
+        admin_ids: [creatorId],
+        member_ids: memberSet,
+        is_active: true,
+        created_at: new Date().toISOString().split('T')[0]
+      };
+      groupsStore.groups.unshift(newGroup);
+      saveGroupsToDisk();
+      for (const mid of memberSet) {
+        if (mid === creatorId) continue;
+        dbStore.addNotification({
+          target_user_id: mid,
+          title_bn: `👥 নতুন গ্রুপে যুক্ত হয়েছেন: ${newGroup.name_bn}`,
+          body_bn: `${newGroup.created_by_name} আপনাকে এই গ্রুপে যুক্ত করেছেন।`,
+          category: 'MESSAGE',
+          sender_id: creatorId,
+          sender_name: newGroup.created_by_name,
+          link_tab: 'comms'
+        });
+        sendExpoPush(mid, `👥 নতুন গ্রুপ: ${newGroup.name_bn}`, `${newGroup.created_by_name} আপনাকে যুক্ত করেছেন।`);
+      }
+      saveNotificationsToDisk();
+      return sendJson(res, 201, { success: true, data: newGroup });
+    }
+
+    if (pathname.startsWith('/api/groups/') && pathname.endsWith('/members') && method === 'POST') {
+      const groupId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const actorId = authToken?.sub || body.actor_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      const grp = groupsStore.groups.find((g) => g.id === groupId);
+      if (!grp) return sendJson(res, 404, { success: false, error: 'গ্রুপ পাওয়া যায়নি।' });
+      const canManage =
+        !actor ||
+        actor.role === 'HIGH_COMMAND_CENTRAL' ||
+        (ROLE_RANK[actor.role] ?? 0) >= 5 ||
+        grp.admin_ids.includes(actorId) ||
+        grp.created_by_id === actorId;
+      if (!canManage) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র গ্রুপের নেতা বা অ্যাডমিন সদস্য যোগ/বাদ দিতে পারবেন।' });
+      }
+      const toAdd: string[] = Array.isArray(body.add_member_ids) ? body.add_member_ids.map(String) : [];
+      const toRemove: string = body.remove_member_id ? String(body.remove_member_id) : '';
+      const newlyAdded: string[] = [];
+      for (const mid of toAdd) {
+        if (!grp.member_ids.includes(mid)) {
+          grp.member_ids.push(mid);
+          newlyAdded.push(mid);
+        }
+      }
+      if (toRemove && toRemove !== grp.created_by_id) {
+        grp.member_ids = grp.member_ids.filter((id) => id !== toRemove);
+      }
+      saveGroupsToDisk();
+      for (const mid of newlyAdded) {
+        dbStore.addNotification({
+          target_user_id: mid,
+          title_bn: `👥 গ্রুপে যুক্ত হয়েছেন: ${grp.name_bn}`,
+          body_bn: `${actor?.full_name || 'নেতা'} আপনাকে গ্রুপে যোগ করেছেন।`,
+          category: 'MESSAGE',
+          sender_id: actorId,
+          sender_name: actor?.full_name || 'নেতা',
+          link_tab: 'comms'
+        });
+      }
+      if (newlyAdded.length > 0) saveNotificationsToDisk();
+      return sendJson(res, 200, { success: true, data: grp });
+    }
+
+    if (pathname.startsWith('/api/groups/') && pathname.endsWith('/messages') && method === 'GET') {
+      const groupId = pathname.split('/')[3];
+      const msgs = groupsStore.messages.filter((m) => m.group_id === groupId);
+      return sendJson(res, 200, { success: true, data: msgs });
+    }
+
+    if (pathname.startsWith('/api/groups/') && pathname.endsWith('/messages') && method === 'POST') {
+      const groupId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const grp = groupsStore.groups.find((g) => g.id === groupId);
+      if (!grp) return sendJson(res, 404, { success: false, error: 'গ্রুপ পাওয়া যায়নি।' });
+      if (!grp.is_active) {
+        return sendJson(res, 403, { success: false, error: 'এই গ্রুপটি অ্যাডমিন কর্তৃক সাময়িকভাবে বন্ধ রাখা হয়েছে।' });
+      }
+      const senderId = authToken?.sub || body.sender_id || 'user-007';
+      const sender = dbStore.getUserById(senderId);
+      const content = String(body.content_bn || body.content || '').trim();
+      if (!content) return sendJson(res, 400, { success: false, error: 'বার্তা লিখুন।' });
+      const msg: GroupMessageRecord = {
+        id: `gmsg-${Date.now()}`,
+        group_id: groupId,
+        sender_id: senderId,
+        sender_name: sender?.full_name || body.sender_name || 'কর্মী',
+        sender_role_bn: sender?.designation_bn || '',
+        content_bn: content,
+        created_at: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+      };
+      groupsStore.messages.push(msg);
+      if (groupsStore.messages.length > 1000) {
+        groupsStore.messages = groupsStore.messages.slice(-1000);
+      }
+      saveGroupsToDisk();
+      return sendJson(res, 201, { success: true, data: msg });
+    }
+
+    if (pathname.startsWith('/api/groups/') && !pathname.endsWith('/members') && !pathname.endsWith('/messages')) {
+      const groupId = pathname.split('/')[3];
+      if (method === 'PATCH') {
+        const body = await parseJsonBody(req);
+        const grp = groupsStore.groups.find((g) => g.id === groupId);
+        if (!grp) return sendJson(res, 404, { success: false, error: 'গ্রুপ পাওয়া যায়নি।' });
+        if (typeof body.is_active === 'boolean') grp.is_active = body.is_active;
+        if (body.name_bn) grp.name_bn = String(body.name_bn).trim();
+        saveGroupsToDisk();
+        return sendJson(res, 200, { success: true, data: grp });
+      }
+      if (method === 'DELETE') {
+        groupsStore.groups = groupsStore.groups.filter((g) => g.id !== groupId);
+        groupsStore.messages = groupsStore.messages.filter((m) => m.group_id !== groupId);
+        saveGroupsToDisk();
+        return sendJson(res, 200, { success: true, message: 'গ্রুপ মুছে ফেলা হয়েছে।' });
+      }
     }
 
     // Fallthrough 404

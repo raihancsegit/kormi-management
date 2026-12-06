@@ -12,7 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { CadreUser, CallLogEntry, RolePermissions, TeamMessage } from '../types';
+import { CadreUser, CallLogEntry, CommunityGroup, GroupMessageItem, RolePermissions, TeamMessage } from '../types';
 import {
   areaMatches,
   canCommunicateLocal,
@@ -50,7 +50,38 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
   const isLight = theme.isLight;
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, isLight), [isLight]);
 
-  const [commsView, setCommsView] = useState<'chat' | 'calls'>(initialView);
+  const [commsView, setCommsView] = useState<'chat' | 'calls' | 'groups'>(initialView);
+  const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [activeGroup, setActiveGroup] = useState<CommunityGroup | null>(null);
+  const [groupMessages, setGroupMessages] = useState<GroupMessageItem[]>([]);
+  const [groupDraft, setGroupDraft] = useState('');
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [newGrpName, setNewGrpName] = useState('');
+  const [newGrpDesc, setNewGrpDesc] = useState('');
+  const [newGrpMembers, setNewGrpMembers] = useState<string[]>([]);
+  const [showAddGrpMemberModal, setShowAddGrpMemberModal] = useState(false);
+  const isLeader = (ROLE_RANK[currentUser.role] ?? 1) >= 2;
+
+  const refreshGroups = async () => {
+    const list = await mobileApi.getGroups(currentUser.id);
+    setGroups(list);
+    if (activeGroup) {
+      const found = list.find((g: CommunityGroup) => g.id === activeGroup.id);
+      if (found) setActiveGroup(found);
+    }
+  };
+
+  useEffect(() => {
+    if (commsView === 'groups') {
+      refreshGroups();
+    }
+  }, [commsView, currentUser.id]);
+
+  useEffect(() => {
+    if (activeGroup) {
+      mobileApi.getGroupMessages(activeGroup.id).then(setGroupMessages);
+    }
+  }, [activeGroup?.id]);
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [callLogs, setCallLogs] = useState<CallLogEntry[]>([]);
   const [teamPage, setTeamPage] = useState(1);
@@ -510,10 +541,214 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
               fontWeight: '900',
             }}
           >
-            📞 কল ও হিস্ট্রি ({callLogs.length})
+            📞 কল ({callLogs.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => {
+            setCommsView('groups');
+            refreshGroups();
+          }}
+          style={{
+            flex: 1,
+            paddingVertical: 8,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: commsView === 'groups' ? '#052e16' : '#0f172a',
+            borderWidth: 1,
+            borderColor: commsView === 'groups' ? '#10b981' : '#1e293b',
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color: commsView === 'groups' ? '#34d399' : '#94a3b8',
+              fontSize: 11.5,
+              fontWeight: '900',
+            }}
+          >
+            👥 গ্রুপ ({groups.length})
           </Text>
         </TouchableOpacity>
       </View>
+
+      {commsView === 'groups' ? (
+        <View style={{ flex: 1 }}>
+          {activeGroup ? (
+            <KeyboardAvoidingView
+              style={{ flex: 1 }}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 12,
+                  backgroundColor: '#0f172a',
+                  borderBottomWidth: 1,
+                  borderBottomColor: '#1e293b',
+                  gap: 8,
+                }}
+              >
+                <TouchableOpacity
+                  onPress={() => setActiveGroup(null)}
+                  style={{ backgroundColor: '#1e293b', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '900' }}>← গ্রুপ</Text>
+                </TouchableOpacity>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 13.5, fontWeight: '900' }} numberOfLines={1}>
+                    {activeGroup.name_bn}
+                  </Text>
+                  <Text style={{ color: '#34d399', fontSize: 10.5 }}>
+                    👥 {activeGroup.member_ids.length} জন সদস্য
+                  </Text>
+                </View>
+                {isLeader && (
+                  <TouchableOpacity
+                    onPress={() => setShowAddGrpMemberModal(true)}
+                    style={{ backgroundColor: '#006A4E', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>+ কর্মী</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={{ padding: 12, gap: 8, paddingBottom: 20 }}
+              >
+                {groupMessages.length === 0 ? (
+                  <Text style={{ color: '#94a3b8', textAlign: 'center', marginTop: 24, fontSize: 12 }}>
+                    এই গ্রুপে এখনো কোনো আলোচনা হয়নি। প্রথম বার্তা পাঠান!
+                  </Text>
+                ) : (
+                  groupMessages.map((m) => {
+                    const isMine = m.sender_id === currentUser.id;
+                    return (
+                      <View
+                        key={m.id}
+                        style={{
+                          alignSelf: isMine ? 'flex-end' : 'flex-start',
+                          maxWidth: '84%',
+                          backgroundColor: isMine ? '#052e16' : '#0f172a',
+                          borderWidth: 1,
+                          borderColor: isMine ? '#10b98166' : '#1e293b',
+                          borderRadius: 14,
+                          padding: 10,
+                        }}
+                      >
+                        <Text style={{ color: '#34d399', fontSize: 10.5, fontWeight: '900' }}>
+                          {m.sender_name} • {m.created_at}
+                        </Text>
+                        <Text style={{ color: '#f8fafc', fontSize: 13, marginTop: 3 }}>
+                          {m.content_bn}
+                        </Text>
+                      </View>
+                    );
+                  })
+                )}
+              </ScrollView>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 8,
+                  padding: 10,
+                  borderTopWidth: 1,
+                  borderTopColor: '#1e293b',
+                  backgroundColor: '#0b1224',
+                }}
+              >
+                <TextInput
+                  style={[styles.modalInput, { flex: 1, marginBottom: 0 }]}
+                  placeholder="গ্রুপে কথা বলুন / মতামত দিন..."
+                  placeholderTextColor="#64748b"
+                  value={groupDraft}
+                  onChangeText={setGroupDraft}
+                />
+                <TouchableOpacity
+                  style={[styles.sendBtn, { paddingHorizontal: 14, justifyContent: 'center' }]}
+                  onPress={async () => {
+                    if (!groupDraft.trim()) return;
+                    const sent = await mobileApi.sendGroupMessage(activeGroup.id, {
+                      sender_id: currentUser.id,
+                      sender_name: currentUser.full_name,
+                      content_bn: groupDraft.trim(),
+                    });
+                    if (sent) {
+                      setGroupMessages((prev) => [...prev, sent]);
+                      setGroupDraft('');
+                    }
+                  }}
+                >
+                  <Text style={styles.sendBtnText}>পাঠান</Text>
+                </TouchableOpacity>
+              </View>
+            </KeyboardAvoidingView>
+          ) : (
+            <ScrollView contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 40 }}>
+              {isLeader && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setNewGrpName('');
+                    setNewGrpDesc('');
+                    setNewGrpMembers([]);
+                    setShowCreateGroupModal(true);
+                  }}
+                  style={{
+                    backgroundColor: '#006A4E',
+                    borderRadius: 14,
+                    paddingVertical: 12,
+                    alignItems: 'center',
+                    borderWidth: 1,
+                    borderColor: '#34d399',
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>
+                    ➕ নতুন দলীয় গ্রুপ তৈরি করুন ও কর্মী যোগ করুন
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {groups.length === 0 ? (
+                <View style={{ backgroundColor: '#0f172a', padding: 16, borderRadius: 14 }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 12, textAlign: 'center' }}>
+                    আপনি এখনো কোনো গ্রুপে যুক্ত নন। আপনার নেতা গ্রুপ তৈরি করে যুক্ত করলে এখানে দেখাবে।
+                  </Text>
+                </View>
+              ) : (
+                groups.map((g) => (
+                  <TouchableOpacity
+                    key={g.id}
+                    onPress={() => setActiveGroup(g)}
+                    style={{
+                      backgroundColor: '#0f172a',
+                      borderRadius: 16,
+                      padding: 14,
+                      borderWidth: 1,
+                      borderColor: '#1e293b',
+                      gap: 4,
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 14, fontWeight: '900' }}>{g.name_bn}</Text>
+                    <Text style={{ color: '#cbd5e1', fontSize: 11.5 }}>{g.description_bn}</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                      <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '800' }}>
+                        👥 {g.member_ids.length} জন সদস্য • তৈরি: {g.created_by_name}
+                      </Text>
+                      <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '900' }}>প্রবেশ করুন →</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          )}
+        </View>
+      ) : (
+      <>
 
       {/* Leader Pending Approvals Banner */}
       {permissions.can_view_subordinates && pendingApplicants.length > 0 && (
@@ -828,6 +1063,8 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
           </View>
         </>
       )}
+      </>
+      )}
 
       {/* LIVE CALL MODAL — Mute + Speaker + Instant SIM Switch + Signaling */}
       <Modal visible={callState !== null} transparent animationType="fade">
@@ -1059,6 +1296,151 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
                 </TouchableOpacity>
               </View>
             </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* CREATE GROUP MODAL (Leaders) */}
+      <Modal visible={showCreateGroupModal} transparent animationType="slide" onRequestClose={() => setShowCreateGroupModal(false)}>
+        <KeyboardAvoidingView style={styles.callOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.callBox, { maxHeight: '88%' }]}>
+            <ScrollView style={{ width: '100%' }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+              <Text style={[styles.callName, { fontSize: 15, marginBottom: 10 }]}>
+                👥 নতুন দলীয় গ্রুপ তৈরি করুন
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="গ্রুপের নাম *"
+                placeholderTextColor="#64748b"
+                value={newGrpName}
+                onChangeText={setNewGrpName}
+              />
+              <TextInput
+                style={styles.modalInput}
+                placeholder="গ্রুপের বিবরণ (ঐচ্ছিক)"
+                placeholderTextColor="#64748b"
+                value={newGrpDesc}
+                onChangeText={setNewGrpDesc}
+              />
+              <Text style={{ color: '#34d399', fontSize: 11.5, fontWeight: '800', marginBottom: 6 }}>
+                কর্মী নির্বাচন করুন ({newGrpMembers.length} জন):
+              </Text>
+              {cadres
+                .filter((c) => c.id !== currentUser.id && c.is_active && c.account_status !== 'DISABLED')
+                .slice(0, 30)
+                .map((c) => {
+                  const picked = newGrpMembers.includes(c.id);
+                  return (
+                    <TouchableOpacity
+                      key={c.id}
+                      onPress={() =>
+                        setNewGrpMembers((prev) =>
+                          picked ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                        )
+                      }
+                      style={{
+                        paddingVertical: 8,
+                        paddingHorizontal: 10,
+                        borderRadius: 10,
+                        backgroundColor: picked ? '#052e16' : '#080d1a',
+                        borderWidth: 1,
+                        borderColor: picked ? '#10b981' : '#1e293b',
+                        marginBottom: 6,
+                      }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 12 }}>
+                        {picked ? '✅ ' : '⬜ '} {c.full_name} ({c.unit_name_bn || c.district_name_bn})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                <TouchableOpacity style={[styles.ctrlBtn, { flex: 1 }]} onPress={() => setShowCreateGroupModal(false)}>
+                  <Text style={styles.ctrlBtnText}>বাতিল</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.sendBtn, { flex: 1, paddingVertical: 12 }]}
+                  onPress={async () => {
+                    if (!newGrpName.trim()) {
+                      Alert.alert('নাম দিন', 'গ্রুপের নাম লিখুন।');
+                      return;
+                    }
+                    const res = await mobileApi.createGroup({
+                      name_bn: newGrpName.trim(),
+                      description_bn: newGrpDesc.trim(),
+                      created_by_id: currentUser.id,
+                      created_by_name: currentUser.full_name,
+                      member_ids: newGrpMembers,
+                    });
+                    if (res.group) {
+                      setShowCreateGroupModal(false);
+                      setGroups((prev) => [res.group, ...prev]);
+                      setActiveGroup(res.group);
+                    } else {
+                      Alert.alert('ব্যর্থ', res.error || 'গ্রুপ তৈরি করা যায়নি।');
+                    }
+                  }}
+                >
+                  <Text style={styles.sendBtnText}>তৈরি করুন</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ADD MEMBER TO GROUP MODAL */}
+      <Modal visible={showAddGrpMemberModal} transparent animationType="slide" onRequestClose={() => setShowAddGrpMemberModal(false)}>
+        <KeyboardAvoidingView style={styles.callOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <View style={[styles.callBox, { maxHeight: '80%' }]}>
+            <Text style={[styles.callName, { fontSize: 15, marginBottom: 10 }]}>
+              + গ্রুপে কর্মী যোগ করুন
+            </Text>
+            <ScrollView style={{ width: '100%' }}>
+              {cadres
+                .filter(
+                  (c) =>
+                    activeGroup &&
+                    !activeGroup.member_ids.includes(c.id) &&
+                    c.is_active &&
+                    c.account_status !== 'DISABLED'
+                )
+                .slice(0, 30)
+                .map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    onPress={async () => {
+                      if (!activeGroup) return;
+                      const upd = await mobileApi.updateGroupMembers(activeGroup.id, {
+                        actor_id: currentUser.id,
+                        add_member_ids: [c.id],
+                      });
+                      if (upd) {
+                        setActiveGroup(upd);
+                        setGroups((prev) => prev.map((x) => (x.id === upd.id ? upd : x)));
+                      }
+                    }}
+                    style={{
+                      padding: 10,
+                      borderRadius: 10,
+                      backgroundColor: '#080d1a',
+                      borderWidth: 1,
+                      borderColor: '#1e293b',
+                      marginBottom: 6,
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 12 }}>
+                      {c.full_name} ({c.unit_name_bn || c.district_name_bn})
+                    </Text>
+                    <Text style={{ color: '#34d399', fontSize: 11.5, fontWeight: '900' }}>+ যোগ</Text>
+                  </TouchableOpacity>
+                ))}
+            </ScrollView>
+            <TouchableOpacity style={[styles.ctrlBtn, { marginTop: 10 }]} onPress={() => setShowAddGrpMemberModal(false)}>
+              <Text style={styles.ctrlBtnText}>বন্ধ করুন</Text>
+            </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
       </Modal>

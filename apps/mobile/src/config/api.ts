@@ -2132,4 +2132,76 @@ export const mobileApi = {
     } catch {}
     return 0;
   },
+
+  getGroups: async (requesterId: string): Promise<any[]> => {
+    try {
+      const res = await fetch(
+        `${activeApiBase}/groups?requesterId=${encodeURIComponent(requesterId)}`,
+        { headers: getHeaders() }
+      );
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createGroup: async (payload: {
+    name_bn: string;
+    description_bn?: string;
+    created_by_id: string;
+    created_by_name?: string;
+    member_ids?: string[];
+  }): Promise<{ group: any | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/groups`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { group: json.data };
+      return { group: null, error: json.error || 'গ্রুপ তৈরি করা যায়নি।' };
+    } catch {
+      return { group: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+    }
+  },
+
+  updateGroupMembers: async (
+    groupId: string,
+    payload: { actor_id: string; add_member_ids?: string[]; remove_member_id?: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/groups/${encodeURIComponent(groupId)}/members`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getGroupMessages: async (groupId: string): Promise<any[]> => {
+    try {
+      const res = await fetch(`${activeApiBase}/groups/${encodeURIComponent(groupId)}/messages`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  sendGroupMessage: async (
+    groupId: string,
+    payload: { sender_id: string; sender_name: string; content_bn: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/groups/${encodeURIComponent(groupId)}/messages`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
 };

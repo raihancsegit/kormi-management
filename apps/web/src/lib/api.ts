@@ -1530,5 +1530,104 @@ export const api = {
     } catch {
       return { ok: false, sent_count: 0 };
     }
+  },
+
+  getGroups: async (requesterId: string): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups?requesterId=${encodeURIComponent(requesterId)}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createGroup: async (payload: {
+    name_bn: string;
+    description_bn?: string;
+    wing?: string;
+    created_by_id: string;
+    created_by_name?: string;
+    member_ids?: string[];
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  updateGroupMembers: async (
+    groupId: string,
+    payload: { actor_id: string; add_member_ids?: string[]; remove_member_id?: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups/${encodeURIComponent(groupId)}/members`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  toggleGroupActive: async (groupId: string, isActive: boolean): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups/${encodeURIComponent(groupId)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ is_active: isActive }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  deleteGroup: async (groupId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups/${encodeURIComponent(groupId)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  getGroupMessages: async (groupId: string): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups/${encodeURIComponent(groupId)}/messages`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  sendGroupMessage: async (
+    groupId: string,
+    payload: { sender_id: string; sender_name: string; content_bn: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/groups/${encodeURIComponent(groupId)}/messages`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
   }
 };
