@@ -278,15 +278,65 @@ function sendExpoPush(targetUserId: string, title: string, body: string) {
 }
 
 const ROLE_RANK: Record<UserRole, number> = {
-  HIGH_COMMAND_CENTRAL: 7,
-  LEADER_DIVISION: 6,
-  LEADER_DISTRICT: 5,
+  PRIME_MINISTER: 9,
+  HIGH_COMMAND_CENTRAL: 8,
+  LEADER_DIVISION: 7,
+  LEADER_DISTRICT: 6,
+  MP_CONSTITUENCY: 5,
   LEADER_UPAZILA: 4,
   LEADER_UNION: 3,
   PAGE_PRAMUKH: 2,
   CADRE_VILLAGE: 1,
   PUBLIC_CITIZEN: 0
 };
+
+function isTopCommand(role?: UserRole): boolean {
+  return role === 'PRIME_MINISTER' || role === 'HIGH_COMMAND_CENTRAL';
+}
+
+function matchesMpConstituency(
+  mp: CadreUser,
+  target: { district_name_bn?: string; upazila_name_bn?: string }
+): boolean {
+  const distOk = !mp.district_name_bn || !target.district_name_bn || areaMatches(mp.district_name_bn, target.district_name_bn);
+  if (!distOk) return false;
+  if (Array.isArray(mp.constituency_upazilas) && mp.constituency_upazilas.length > 0) {
+    return mp.constituency_upazilas.some((u) => areaMatches(u, target.upazila_name_bn));
+  }
+  if (mp.upazila_name_bn) {
+    return areaMatches(mp.upazila_name_bn, target.upazila_name_bn);
+  }
+  return Boolean(mp.district_name_bn && target.district_name_bn && areaMatches(mp.district_name_bn, target.district_name_bn));
+}
+
+function matchesLeaderJurisdiction(
+  viewer: CadreUser,
+  item: {
+    division_name_bn?: string;
+    district_name_bn?: string;
+    upazila_name_bn?: string;
+    union_name_bn?: string;
+  }
+): boolean {
+  const rank = ROLE_RANK[viewer.role] ?? 0;
+  if (rank >= 8) return true;
+  if (rank === 7) return areaMatches(viewer.division_name_bn, item.division_name_bn);
+  if (rank === 6) return areaMatches(viewer.district_name_bn, item.district_name_bn);
+  if (rank === 5) return matchesMpConstituency(viewer, item);
+  if (rank === 4) {
+    return (
+      (!viewer.district_name_bn || !item.district_name_bn || areaMatches(viewer.district_name_bn, item.district_name_bn)) &&
+      areaMatches(viewer.upazila_name_bn, item.upazila_name_bn)
+    );
+  }
+  if (rank === 3) {
+    return (
+      (!viewer.upazila_name_bn || !item.upazila_name_bn || areaMatches(viewer.upazila_name_bn, item.upazila_name_bn)) &&
+      areaMatches(viewer.union_name_bn, item.union_name_bn)
+    );
+  }
+  return false;
+}
 
 // Normalize Bengali Unicode (NFC + ড়/ড়, ঢ়/ঢ়, য়/য়) and strip generic unit suffixes
 function normalizeBnArea(s?: string): string {
@@ -341,8 +391,8 @@ function canCommunicate(
     };
   }
 
-  // Central High Command has nationwide authority
-  if (actorRank >= 7) {
+  // Prime Minister & Central High Command have nationwide authority
+  if (actorRank >= 8) {
     return { allowed: true };
   }
 
@@ -356,34 +406,43 @@ function canCommunicate(
   const sameUpz = Boolean(actor.upazila_name_bn && target.upazila_name_bn && areaMatches(actor.upazila_name_bn, target.upazila_name_bn));
   const sameUni = Boolean(actor.union_name_bn && target.union_name_bn && areaMatches(actor.union_name_bn, target.union_name_bn));
 
-  // Division Leader (rank 6): same division OR Central Command
-  if (actorRank === 6) {
-    if (sameDiv || targetRank >= 7) return { allowed: true };
+  // Division Leader (rank 7): same division OR Central/PM
+  if (actorRank === 7) {
+    if (sameDiv || targetRank >= 8) return { allowed: true };
     return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার বিভাগের নেতাকর্মী ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ করতে পারবেন।' };
   }
 
-  // District Leader (rank 5): same district OR own Division Leader OR Central Command
-  if (actorRank === 5) {
-    if (sameDist || (targetRank === 6 && sameDiv) || targetRank >= 7) return { allowed: true };
+  // District Leader (rank 6): same district OR own Division Leader OR Central/PM
+  if (actorRank === 6) {
+    if (sameDist || (targetRank === 7 && sameDiv) || targetRank >= 8) return { allowed: true };
     return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার জেলার নেতাকর্মী, বিভাগীয় নেতা ও কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ করতে পারবেন।' };
   }
 
-  // Upazila Leader (rank 4): same upazila (within district) OR own District Leader
-  if (actorRank === 4) {
-    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) return { allowed: true };
-    if (targetRank === 5 && sameDist) return { allowed: true };
-    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার উপজেলার নেতাকর্মী এবং আপনার জেলা নেতার সাথেই কল/মেসেজ করতে পারবেন।' };
+  // MP Constituency (rank 5): all cadres/leaders in constituency upazilas OR District/Division/Central/PM
+  if (actorRank === 5) {
+    if (matchesMpConstituency(actor, target) || (targetRank >= 6 && sameDist) || (targetRank === 7 && sameDiv) || targetRank >= 8) {
+      return { allowed: true };
+    }
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার নির্বাচনী আসনের নেতাকর্মী এবং জেলা/বিভাগীয়/কেন্দ্রীয় কমান্ডের সাথে যোগাযোগ করতে পারবেন।' };
   }
 
-  // Union Leader (rank 3): same union OR own Upazila Leader / peer union leaders in same upazila
+  // Upazila Leader (rank 4): same upazila OR own MP / District Leader
+  if (actorRank === 4) {
+    if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) return { allowed: true };
+    if (targetRank === 5 && matchesMpConstituency(target, actor)) return { allowed: true };
+    if (targetRank === 6 && sameDist) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার উপজেলার নেতাকর্মী, এমপি এবং জেলা নেতার সাথেই কল/মেসেজ করতে পারবেন।' };
+  }
+
+  // Union Leader (rank 3): same union OR own Upazila Leader / MP
   if (actorRank === 3) {
     if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz)) return { allowed: true };
     if (sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist) && targetRank <= 4) return { allowed: true };
-    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার নিজ ইউনিয়ন ও উপজেলার অনুমোদিত টিমের সাথেই কল/মেসেজ করতে পারবেন।' };
+    if (targetRank === 5 && matchesMpConstituency(target, actor)) return { allowed: true };
+    return { allowed: false, reason: '🔒 নিরাপত্তা নীতি: আপনি শুধুমাত্র আপনার নিজ ইউনিয়ন, উপজেলা ও আসনের এমপির সাথেই কল/মেসেজ করতে পারবেন।' };
   }
 
   // Village Cadre / Page Pramukh (rank 1-2):
-  // STRICTLY own Union teammates/Union Leader OR own Upazila Leader (never other unions/upazilas/districts or Central!)
   if (sameUni && (!actor.upazila_name_bn || !target.upazila_name_bn || sameUpz) && targetRank <= 3) {
     return { allowed: true };
   }
@@ -391,6 +450,9 @@ function canCommunicate(
     return { allowed: true };
   }
   if (targetRank === 4 && sameUpz && (!actor.district_name_bn || !target.district_name_bn || sameDist)) {
+    return { allowed: true };
+  }
+  if (targetRank === 5 && matchesMpConstituency(target, actor)) {
     return { allowed: true };
   }
 
@@ -418,24 +480,9 @@ function maskCadreForViewer(viewer: CadreUser, target: CadreUser): CadreUser {
 
 function canViewDetentionRecord(viewer: CadreUser, rec: DetentionRecord): boolean {
   const rank = ROLE_RANK[viewer.role] ?? 0;
-  if (rank >= 7) return true;
+  if (rank >= 8) return true;
   if (rec.reported_by_id === viewer.id || rec.cadre_id === viewer.id) return true;
-  if (rank === 6) return areaMatches(viewer.division_name_bn, rec.division_name_bn);
-  if (rank === 5) return areaMatches(viewer.district_name_bn, rec.district_name_bn);
-  if (rank === 4) {
-    return (
-      areaMatches(viewer.district_name_bn, rec.district_name_bn) &&
-      areaMatches(viewer.upazila_name_bn, rec.upazila_name_bn)
-    );
-  }
-  if (rank === 3) {
-    return (
-      areaMatches(viewer.district_name_bn, rec.district_name_bn) &&
-      areaMatches(viewer.upazila_name_bn, rec.upazila_name_bn) &&
-      (!rec.union_name_bn || areaMatches(viewer.union_name_bn, rec.union_name_bn))
-    );
-  }
-  return false;
+  return matchesLeaderJurisdiction(viewer, rec);
 }
 
 function sanitizeDetentionForViewer(viewer: CadreUser | undefined, rec: DetentionRecord): DetentionRecord {
@@ -1333,6 +1380,13 @@ function findAreaSuperiorLeader(applicant: {
     );
     if (upzMatch) return { id: upzMatch.id, name: `${upzMatch.full_name} (${upzMatch.designation_bn || 'উপজেলা/থানা নেতা'})` };
   }
+  // 2.5 Exact MP Constituency match
+  if (applicant.upazila_name_bn || applicant.district_name_bn) {
+    const mpMatch = approvedLeaders.find(
+      (l) => l.role === 'MP_CONSTITUENCY' && matchesMpConstituency(l, applicant)
+    );
+    if (mpMatch) return { id: mpMatch.id, name: `${mpMatch.full_name} (${mpMatch.designation_bn || 'সংসদ সদস্য'})` };
+  }
   // 3. Exact District match
   if (applicant.district_name_bn) {
     const distMatch = approvedLeaders.find(
@@ -1347,8 +1401,10 @@ function findAreaSuperiorLeader(applicant: {
     );
     if (divMatch) return { id: divMatch.id, name: `${divMatch.full_name} (${divMatch.designation_bn || 'বিভাগীয় নেতা'})` };
   }
-  // 5. Fallback to Central Administration
-  const central = dbStore.users.find((u) => u.role === 'HIGH_COMMAND_CENTRAL');
+  // 5. Fallback to Central Administration / Prime Minister
+  const central =
+    dbStore.users.find((u) => u.role === 'HIGH_COMMAND_CENTRAL') ||
+    dbStore.users.find((u) => u.role === 'PRIME_MINISTER');
   return {
     id: central?.id || 'user-001',
     name: `${central?.full_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'} (কেন্দ্রীয় হাই-কমান্ড)`
@@ -1565,7 +1621,7 @@ const server = http.createServer(async (req, res) => {
       const unitId = urlObj.searchParams.get('unitId') || undefined;
       const approvalStatus = urlObj.searchParams.get('approvalStatus') || undefined;
       const wing = urlObj.searchParams.get('wing') || undefined;
-      const requesterId = urlObj.searchParams.get('requesterId') || (authToken && (ROLE_RANK[authToken.role] ?? 0) < 7 ? authToken.sub : undefined);
+      const requesterId = urlObj.searchParams.get('requesterId') || (authToken && (ROLE_RANK[authToken.role] ?? 0) < 8 ? authToken.sub : undefined);
       let cadres = dbStore.getUsers({ role, query, unitId });
       if (approvalStatus && approvalStatus !== 'ALL') {
         cadres = cadres.filter((c) => (c.approval_status || 'APPROVED') === approvalStatus);
@@ -1575,25 +1631,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (requesterId) {
         const viewer = dbStore.getUserById(requesterId);
-        if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
-          const viewerRank = ROLE_RANK[viewer.role] ?? 0;
+        if (viewer && !isTopCommand(viewer.role)) {
           cadres = cadres
             .filter((c) => {
               if (c.id === viewer.id) return true;
               if ((c.approval_status || 'APPROVED') === 'PENDING') {
                 if (c.requested_leader_id === viewer.id) return true;
-                if (viewerRank === 6 && areaMatches(viewer.division_name_bn, c.division_name_bn)) return true;
-                if (viewerRank === 5 && areaMatches(viewer.district_name_bn, c.district_name_bn)) return true;
-                if (
-                  viewerRank === 4 &&
-                  areaMatches(viewer.district_name_bn, c.district_name_bn) &&
-                  areaMatches(viewer.upazila_name_bn, c.upazila_name_bn)
-                ) return true;
-                if (
-                  viewerRank === 3 &&
-                  areaMatches(viewer.upazila_name_bn, c.upazila_name_bn) &&
-                  areaMatches(viewer.union_name_bn, c.union_name_bn)
-                ) return true;
+                if (matchesLeaderJurisdiction(viewer, c)) return true;
               }
               return canCommunicate(viewer, c).allowed;
             })
@@ -1689,7 +1733,7 @@ const server = http.createServer(async (req, res) => {
       if (approverUser) {
         const approverRank = ROLE_RANK[approverUser.role] ?? 0;
         const applicantRank = ROLE_RANK[applicant.role] ?? 1;
-        if (approverUser.role !== 'HIGH_COMMAND_CENTRAL' && approverRank <= applicantRank) {
+        if (!isTopCommand(approverUser.role) && approverRank <= applicantRank) {
           return sendJson(res, 403, {
             success: false,
             error: 'শুধুমাত্র ঊর্ধ্বতন পর্যায়ের নেতা অথবা কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন এই আবেদন অনুমোদন করতে পারবেন।'
@@ -1905,19 +1949,10 @@ const server = http.createServer(async (req, res) => {
       let dossiers = dbStore.getDossiers(status);
       if (requesterId) {
         const viewer = dbStore.getUserById(requesterId);
-        if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
-          const rank = ROLE_RANK[viewer.role] ?? 0;
+        if (viewer && !isTopCommand(viewer.role)) {
           dossiers = dossiers.filter((d) => {
             if (d.reporter_id === viewer.id || (d as any).submitted_by_owner_id === viewer.id) return true;
-            if (rank === 6) return areaMatches(viewer.division_name_bn, d.division_name_bn);
-            if (rank === 5) return areaMatches(viewer.district_name_bn, d.district_name_bn);
-            if (rank === 4) {
-              return (
-                areaMatches(viewer.district_name_bn, d.district_name_bn) &&
-                areaMatches(viewer.upazila_name_bn, d.upazila_name_bn)
-              );
-            }
-            return false;
+            return matchesLeaderJurisdiction(viewer, d);
           });
         }
       }
@@ -1986,15 +2021,25 @@ const server = http.createServer(async (req, res) => {
       saveDossiersToDisk();
       saveCadresToDisk();
       savePointsToDisk();
-      dbStore.addNotification({
-        target_user_id: 'user-001',
-        title_bn: `🚨 নতুন অভিযোগ জমা (#${newDossier.case_number})`,
-        body_bn: `${newDossier.accused_person_name} — ${newDossier.incident_location} (${newDossier.severity})`,
-        category: 'EMERGENCY',
-        sender_id: body.is_anonymous ? undefined : body.reporter_id,
-        sender_name: body.is_anonymous ? 'গোপন তথ্যদাতা' : (body.reporter_name || 'মাঠ কর্মী'),
-        link_tab: 'dossiers',
-        link_id: newDossier.id
+      const notifiedTargets = new Set<string>(['user-001']);
+      for (const u of dbStore.getUsers()) {
+        if ((u.approval_status || 'APPROVED') !== 'APPROVED' || u.is_active === false) continue;
+        const r = ROLE_RANK[u.role] ?? 0;
+        if (r >= 8 || (r >= 3 && matchesLeaderJurisdiction(u, newDossier))) {
+          notifiedTargets.add(u.id);
+        }
+      }
+      notifiedTargets.forEach((targetId) => {
+        dbStore.addNotification({
+          target_user_id: targetId,
+          title_bn: `🚨 নতুন অভিযোগ / ব্যক্তি-তথ্য (#${newDossier.case_number})`,
+          body_bn: `${newDossier.accused_person_name} — ${newDossier.incident_location} (${newDossier.severity})`,
+          category: 'EMERGENCY',
+          sender_id: body.is_anonymous ? undefined : body.reporter_id,
+          sender_name: body.is_anonymous ? 'গোপন তথ্যদাতা' : (body.reporter_name || 'মাঠ কর্মী'),
+          link_tab: 'dossiers',
+          link_id: newDossier.id
+        });
       });
       saveNotificationsToDisk();
       return sendJson(res, 201, {
@@ -2485,7 +2530,7 @@ const server = http.createServer(async (req, res) => {
       if (requesterId) {
         const viewer = dbStore.getUserById(requesterId);
         // Never leak other people's private 1-to-1 DMs!
-        if (!viewer || viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+        if (!viewer || !isTopCommand(viewer.role)) {
           msgs = msgs.filter(
             (m) =>
               m.is_broadcast ||
@@ -2581,7 +2626,7 @@ const server = http.createServer(async (req, res) => {
       let logs = dbStore.getCallLogs();
       if (requesterId) {
         const viewer = dbStore.getUserById(requesterId);
-        if (!viewer || viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+        if (!viewer || !isTopCommand(viewer.role)) {
           logs = logs.filter(
             (l) => l.caller_id === requesterId || (Array.isArray(l.target_ids) && l.target_ids.includes(requesterId))
           );
@@ -4562,7 +4607,7 @@ const server = http.createServer(async (req, res) => {
       const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
       let list = dbStore.getDirectives();
 
-      if (viewer && viewer.role !== 'HIGH_COMMAND_CENTRAL') {
+      if (viewer && !isTopCommand(viewer.role)) {
         list = list.filter((d) => d.sender_id === viewer.id || doesCadreMatchDirective(viewer, d));
       }
       if (filter === 'GLOBAL') {
@@ -5043,7 +5088,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/groups' && method === 'GET') {
       const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || '';
       const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
-      const isCentral = viewer?.role === 'HIGH_COMMAND_CENTRAL';
+      const isCentral = isTopCommand(viewer?.role);
       const list = groupsStore.groups.filter((g) => {
         if (isCentral || !requesterId) return true;
         return (

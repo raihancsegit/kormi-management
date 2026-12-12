@@ -29,9 +29,37 @@ export type UserRole =
   | 'PAGE_PRAMUKH'
   | 'LEADER_UNION'
   | 'LEADER_UPAZILA'
+  | 'MP_CONSTITUENCY'
   | 'LEADER_DISTRICT'
   | 'LEADER_DIVISION'
-  | 'HIGH_COMMAND_CENTRAL';
+  | 'HIGH_COMMAND_CENTRAL'
+  | 'PRIME_MINISTER';
+
+export const ROLE_LABELS_BN: Record<UserRole, string> = {
+  PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
+  HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
+  LEADER_DIVISION: 'বিভাগীয় নেতা / সমন্বয়ক',
+  LEADER_DISTRICT: 'জেলা নেতা',
+  MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
+  LEADER_UPAZILA: 'উপজেলা পর্যায়ের সর্বোচ্চ নেতা',
+  LEADER_UNION: 'ইউনিয়ন / ওয়ার্ড নেতা',
+  PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
+  CADRE_VILLAGE: 'গ্রাম / বুথ কর্মী',
+  PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
+};
+
+export const ROLE_RANK_MAP: Record<UserRole, number> = {
+  PRIME_MINISTER: 9,
+  HIGH_COMMAND_CENTRAL: 8,
+  LEADER_DIVISION: 7,
+  LEADER_DISTRICT: 6,
+  MP_CONSTITUENCY: 5,
+  LEADER_UPAZILA: 4,
+  LEADER_UNION: 3,
+  PAGE_PRAMUKH: 2,
+  CADRE_VILLAGE: 1,
+  PUBLIC_CITIZEN: 0,
+};
 
 export type PartyWing =
   | 'AWAMI_LEAGUE'
@@ -141,6 +169,8 @@ export interface CadreUser {
   upazila_name_bn?: string;
   union_name_bn?: string;
   village_name_bn?: string;
+  constituency_name_bn?: string;
+  constituency_upazilas?: string[];
   supervisor_id?: string;
   auth_provider?: 'phone' | 'google' | 'facebook';
   approval_status?: 'PENDING' | 'APPROVED' | 'REJECTED';

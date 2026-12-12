@@ -29,9 +29,11 @@ export type UserRole =
   | 'PAGE_PRAMUKH'
   | 'LEADER_UNION'
   | 'LEADER_UPAZILA'
+  | 'MP_CONSTITUENCY'
   | 'LEADER_DISTRICT'
   | 'LEADER_DIVISION'
-  | 'HIGH_COMMAND_CENTRAL';
+  | 'HIGH_COMMAND_CENTRAL'
+  | 'PRIME_MINISTER';
 
 export type PartyWing =
   | 'AWAMI_LEAGUE'
@@ -141,6 +143,8 @@ export interface CadreUser {
   upazila_name_bn?: string;
   union_name_bn?: string;
   village_name_bn?: string;
+  constituency_name_bn?: string;
+  constituency_upazilas?: string[];
   supervisor_id?: string;
   auth_provider?: 'phone' | 'google' | 'facebook';
   approval_status?: 'PENDING' | 'APPROVED' | 'REJECTED';

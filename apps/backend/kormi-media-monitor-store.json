@@ -40,6 +40,44 @@
   {
     "date_iso": "2026-12-11",
     "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE8zZGotbTdkRm9RZGFsbHlSQVJvWWR2M2dXNEh3YmI2MnlrY1lJWVJRTzVOYzRoSGRYY0JSSjR3RFRJRUg3WDBfdUVTOEY3N1liYlhLQjlmUk9aeGpPSnhjQzhBdzEzSEk?oc=5",
+    "title_or_excerpt": "‘বর্ডার টু বর্ডার’ অস্থির করার জন্য উঠে পড়ে লেগেছে আওয়ামী লীগ: এ্যানি - bdnews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797054071363-663",
+    "created_at": "১১:৪১ AM"
+  },
+  {
+    "date_iso": "2026-12-11",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTE55aUlBU2FEeEJUb2ljcHVHazZrQmJxS3V5dGxkZjhJR1M1TUwzZTE2djhkNnB5eG02RlRzVW1BbDVlcElWLU51N2k0X1RwajVHbEpObHdSS2VGZU9USUE?oc=5",
+    "title_or_excerpt": "অভিযান: ঢাকায় একদিনে গ্রেপ্তার ৫৪৭, ‘আওয়ামী লীগের’ ৫৭ - bdnews24.com",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "মামলা ও গ্রেপ্তার"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797054071353-728",
+    "created_at": "১১:৪১ AM"
+  },
+  {
+    "date_iso": "2026-12-11",
+    "platform": "NEWS_PORTAL",
     "source_name": "SAMAKAL",
     "post_url": "https://news.google.com/rss/articles/CBMi_gRBVV95cUxPY0pTMm5RZXBNcGNiVWFOaVIxNU1tTUNnNVlNOXM5MHJ0NjhNbXhacEtaci1XSzFiSG5fcnl0RFliUWZ0cjFkQ2c2aER5UzZQajNOY3hCZ2tSekpuTER6YzVBR085R3psV05DVDVrbkdRNjZqUkdGaWRLOXMzdUtIR2JfNzZwejAybVBpZmUzUV8xY3hmUFQxa3V0Q2lRXzZPbHFFZThlYlhWQmh6RlNyVnpjV0xial9pRDFuMG1DMVBFMDdMblFxZmduY2lpa1V6V0UzczlwU2FyNU9JN1dPZmFvb0M0alcyNVBibFpwT0ZnMmdsNlJDR25XNmo1blZCUFE4NXN0QlJCd0dKUmVScDJ5WW9JOE41d1l0M1pVdkI0aVA5RV8xMGZJSU5MWkl6X0FwY3FUVVg5OWVZdXRuV3BfTzlfeTF0QkgyazQ3VHhtekp6R09HTEQwNUdGU2RkTWNGcmF0X0NyMGZuOS1fc25lcXVNc1dXTFdRSUZUOUY3WTNvRmROMzd4U0ZlSEhWUkpza2plWVJ5a3VsRG1JWUxDekVzQW1EVHcyU2QwU3liNlVuSTZreko2akZ5M1VhajMxOVBJbUJRX2FtWjNHeEdwXzJmV1JWUlB0WXFIRTZuVDdTWVNLbTU3SjNLY3RBWG84ei1wQ2N1eFZoaUNZQWl6dEF5OXkyTngyaTNrVU9HNjI2WENkd0hmMUNEZHRIUW5IcnFoTno3WC1vcVYzWjFPeGcxOFZ4YllwOHJOWlB2U1F1ZzU1czBCRlpJRFZ0d2tnNXVXVHFZX0VqRFI3VXVXMWNydmVyWDFZTEhGQUtGc1J4djdWeVJyVmdUUQ?oc=5",
     "title_or_excerpt": "রাজধানীতে আওয়ামী লীগের ৫৭ নেতাকর্মীসহ গ্রেপ্তার ৫৪৭ - SAMAKAL",
@@ -169,6 +207,44 @@
     "logged_by_name": "লাইভ অটো-স্ক্যানার",
     "id": "sm-1796967077019-555",
     "created_at": "১১:৩১ AM"
+  },
+  {
+    "date_iso": "2026-12-10",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE5OMVRacmgyNGg1VDBGMkI2NDJOUTVnUzlSYS1CaDdVa0pYRUJqaUxEMHNOZWZ4UWI1LVJLcEVGVDlITGxZSVUtcTBwRGZrdWpFNEQzRkxqYWFFbEFzX05KMWlEd0FCSXpN0gF2QVVfeXFMUDYxQkpZejg1NUdXUllLdmZxMnlGVFoydEo3d19kZEE4c3UzdXROVWxsOE1WYnhndTQxUzEtLUUxNk9zcElYR2d0enM1ZlkyX1lVTWY1MWRxdFo2NFE5Q0o2Qlpob1BPNkdxXzJnNmF0Tk9TSHg2Zw?oc=5",
+    "title_or_excerpt": "গত আট মাসে বিএনপির একটি অংশ আওয়ামী লীগকে নানাভাবে প্রশ্রয় দিয়েছে: নাহিদ - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797054071360-89",
+    "created_at": "১১:৪১ AM"
+  },
+  {
+    "date_iso": "2026-12-10",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5sNDhwSDBGLXBoRkZEazdnT2FDbzhJS0dBQVhVMHhYQkh5cENKQVhfUzJVeVpkMVVRSk9sNjZJU3p2VHNGRmkwMXJZV3lCdnpiT3VZbHRST1cxUdIBZ0FVX3lxTE12UmV1clZfMDJ1Z0VYaF9RNHhSRDdMY3IxaUk5bm9ESjdVQm1xajNwZlU3YWxvT2pPOTlCVU1oY2JnemNlX3lNY0FuR3lCZTRWdmxOSFRPNEd6NzBUenQ0bEloM3JEZ28?oc=5",
+    "title_or_excerpt": "মাদারীপুর জেলা মহিলা আওয়ামী লীগের সাধারণ সম্পাদক গ্রেপ্তার - প্রথম আলো",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "মামলা ও গ্রেপ্তার"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797054071357-575",
+    "created_at": "১১:৪১ AM"
   },
   {
     "date_iso": "2026-12-10",

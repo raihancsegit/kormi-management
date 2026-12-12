@@ -32,10 +32,12 @@ const ROLE_META: { role: UserRole; labelBn: string; tierBn: string; badge: strin
   { role: 'CADRE_VILLAGE', labelBn: 'গ্রাম / তৃণমূল মাঠ কর্মী', tierBn: 'লেভেল-১ (মোবাইল অ্যাপ)', badge: 'bg-emerald-500/20 text-emerald-300' },
   { role: 'PAGE_PRAMUKH', labelBn: 'পাতা প্রমুখ / বুথ এজেন্ট', tierBn: 'লেভেল-২ (মোবাইল অ্যাপ)', badge: 'bg-teal-500/20 text-teal-300' },
   { role: 'LEADER_UNION', labelBn: 'ইউনিয়ন / ওয়ার্ড নেতা', tierBn: 'লেভেল-৩ (মোবাইল অ্যাপ)', badge: 'bg-cyan-500/20 text-cyan-300' },
-  { role: 'LEADER_UPAZILA', labelBn: 'উপজেলা / থানা অ্যাডমিন', tierBn: 'লেভেল-৪ (অ্যাপ + ওয়েব)', badge: 'bg-blue-500/20 text-blue-300' },
-  { role: 'LEADER_DISTRICT', labelBn: 'জেলা অ্যাডমিন কমান্ড', tierBn: 'লেভেল-৫ (অ্যাপ + ওয়েব)', badge: 'bg-amber-500/20 text-amber-300' },
-  { role: 'LEADER_DIVISION', labelBn: 'বিভাগীয় অ্যাডমিন', tierBn: 'লেভেল-৬ (অ্যাপ + ওয়েব)', badge: 'bg-purple-500/20 text-purple-300' },
-  { role: 'HIGH_COMMAND_CENTRAL', labelBn: 'কেন্দ্রীয় হাই-কমান্ড', tierBn: 'লেভেল-৭ (সুপার অ্যাডমিন)', badge: 'bg-rose-500/20 text-rose-300' },
+  { role: 'LEADER_UPAZILA', labelBn: 'উপজেলা / থানা সর্বোচ্চ নেতা', tierBn: 'লেভেল-৪ (অ্যাপ + ওয়েব)', badge: 'bg-blue-500/20 text-blue-300' },
+  { role: 'MP_CONSTITUENCY', labelBn: 'সংসদ সদস্য (MP / আসন প্রধান)', tierBn: 'লেভেল-৫ (অ্যাপ + ওয়েব)', badge: 'bg-indigo-500/20 text-indigo-300' },
+  { role: 'LEADER_DISTRICT', labelBn: 'জেলা অ্যাডমিন কমান্ড', tierBn: 'লেভেল-৬ (অ্যাপ + ওয়েব)', badge: 'bg-amber-500/20 text-amber-300' },
+  { role: 'LEADER_DIVISION', labelBn: 'বিভাগীয় অ্যাডমিন', tierBn: 'লেভেল-৭ (অ্যাপ + ওয়েব)', badge: 'bg-purple-500/20 text-purple-300' },
+  { role: 'HIGH_COMMAND_CENTRAL', labelBn: 'কেন্দ্রীয় হাই-কমান্ড', tierBn: 'লেভেল-৮ (সুপার অ্যাডমিন)', badge: 'bg-rose-500/20 text-rose-300' },
+  { role: 'PRIME_MINISTER', labelBn: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান', tierBn: 'লেভেল-৯ (সর্বোচ্চ কমান্ড)', badge: 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' },
   { role: 'PUBLIC_CITIZEN', labelBn: 'সাধারণ সমর্থক / ভোটার', tierBn: 'পাবলিক (মোবাইল অ্যাপ)', badge: 'bg-slate-700 text-slate-300' },
 ];
 
@@ -100,8 +102,8 @@ export const RolePermissionManager: React.FC = () => {
   }, []);
 
   const toggleRolePermission = (permKey: keyof RolePermissions) => {
-    // Prevent locking Central High Command out of Web Admin
-    if (selectedRole === 'HIGH_COMMAND_CENTRAL' && permKey === 'can_access_web_admin') {
+    // Prevent locking Prime Minister or Central High Command out of Web Admin
+    if ((selectedRole === 'HIGH_COMMAND_CENTRAL' || selectedRole === 'PRIME_MINISTER') && permKey === 'can_access_web_admin') {
       return;
     }
     setConfig((prev) => ({

@@ -68,7 +68,7 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
   const [directives, setDirectives] = useState<PartyDirectiveItem[]>([]);
   const [dirPage, setDirPage] = useState(1);
   const [dirScope, setDirScope] = useState<DirectiveScope>(
-    currentUser.role === 'HIGH_COMMAND_CENTRAL' ? 'GLOBAL' : 'UPAZILA'
+    currentUser.role === 'HIGH_COMMAND_CENTRAL' || currentUser.role === 'PRIME_MINISTER' ? 'GLOBAL' : 'UPAZILA'
   );
   const [dirPriority, setDirPriority] = useState<DirectivePriority>('NORMAL');
   const [dirWing, setDirWing] = useState<PartyWing | 'ALL'>('ALL');
@@ -252,11 +252,10 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-black text-white">{camp.title_bn}</span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            camp.status === 'ACTIVE'
-                              ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
-                              : 'bg-slate-700 text-slate-300'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${camp.status === 'ACTIVE'
+                            ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-slate-700 text-slate-300'
+                            }`}
                         >
                           {camp.status === 'ACTIVE' ? '🟢 সক্রিয়' : 'বন্ধ'}
                         </span>
@@ -348,11 +347,10 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                           camp.responses.map((r) => (
                             <div
                               key={r.cadre_id}
-                              className={`p-2 rounded-lg border ${
-                                r.status === 'NEED_HELP'
-                                  ? 'bg-rose-950/40 border-rose-500/40'
-                                  : 'bg-slate-950 border-slate-800'
-                              }`}
+                              className={`p-2 rounded-lg border ${r.status === 'NEED_HELP'
+                                ? 'bg-rose-950/40 border-rose-500/40'
+                                : 'bg-slate-950 border-slate-800'
+                                }`}
                             >
                               <div className="flex justify-between font-bold">
                                 <span className="text-white">
@@ -419,19 +417,18 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                       <div className="flex items-center gap-2">
                         <strong className="text-white">🆘 {s.cadre_name}</strong>
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                            s.status === 'RESOLVED'
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : s.status === 'RESPONDED'
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-black ${s.status === 'RESOLVED'
+                            ? 'bg-emerald-500/20 text-emerald-300'
+                            : s.status === 'RESPONDED'
                               ? 'bg-amber-500/20 text-amber-300'
                               : 'bg-rose-500/25 text-rose-300'
-                          }`}
+                            }`}
                         >
                           {s.status === 'RESOLVED'
                             ? '✅ সমাধান'
                             : s.status === 'RESPONDED'
-                            ? '📞 রেসপন্সড'
-                            : '🚨 সক্রিয়'}
+                              ? '📞 রেসপন্সড'
+                              : '🚨 সক্রিয়'}
                         </span>
                       </div>
                       <span className="text-[10px] text-rose-300 font-bold">{s.created_at}</span>
