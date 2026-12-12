@@ -242,3 +242,91 @@ export function exportSmartIdCardPdf(cadre: {
   win.document.write(html);
   win.document.close();
 }
+
+export function exportAppointmentLetterPdf(cadre: {
+  full_name: string;
+  designation_bn?: string;
+  role: string;
+  wing?: PartyWing;
+  unit_name_bn?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  ward_name_bn?: string;
+  city_corporation_bn?: string;
+  village_name_bn?: string;
+  phone?: string;
+  blood_group?: string;
+  loyalty_points?: number;
+  qr_code_token?: string;
+  approved_by_name?: string;
+  approved_by_role?: string;
+  approved_at?: string;
+  joined_at?: string;
+}) {
+  if (typeof window === 'undefined') return;
+  const win = window.open('', '_blank', 'width=820,height=900');
+  if (!win) return;
+  const wingLabel = PARTY_WING_LABELS_BN[cadre.wing || 'AWAMI_LEAGUE'] || 'বাংলাদেশ আওয়ামী লীগ (মূল দল)';
+  const originUrl = window.location.origin;
+  const fullLoc =
+    [
+      cadre.village_name_bn,
+      cadre.ward_name_bn,
+      cadre.union_name_bn,
+      cadre.upazila_name_bn,
+      cadre.city_corporation_bn || cadre.district_name_bn,
+      cadre.division_name_bn,
+    ]
+      .filter(Boolean)
+      .join(' • ') ||
+    cadre.unit_name_bn ||
+    'বাংলাদেশ';
+
+  const html = `<!DOCTYPE html>
+<html lang="bn"><head><meta charset="UTF-8" /><title>ডিজিটাল দায়িত্বপত্র — ${escapeHtml(cadre.full_name)}</title>
+<style>
+  body { font-family: 'Noto Sans Bengali', 'Segoe UI', Arial, sans-serif; background:#f1f5f9; margin:0; padding:24px; color:#0f172a; }
+  .sheet { max-width:740px; margin:0 auto; background:#fff; border:2px solid #006A4E; border-radius:16px; padding:30px; box-shadow:0 10px 30px rgba(0,0,0,.08); }
+  .hdr { text-align:center; border-bottom:3px solid #F42A41; padding-bottom:14px; margin-bottom:18px; }
+  .logo { width:56px; height:56px; border-radius:50%; background:#fff; padding:2px; border:2px solid #F42A41; object-fit:contain; }
+  .hdr h1 { margin:8px 0 0; font-size:20px; color:#006A4E; }
+  .hdr p { margin:4px 0 0; font-size:12px; color:#475569; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:13px; margin:16px 0; }
+  .box { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; }
+  .lbl { font-size:11px; color:#64748b; font-weight:700; }
+  .val { font-size:13px; font-weight:700; margin-top:3px; }
+  .note { background:#f0fdf4; border-left:4px solid #006A4E; padding:14px; font-size:13px; line-height:1.7; margin:18px 0; }
+  .sig { display:flex; justify-content:space-between; margin-top:32px; padding-top:14px; border-top:1px dashed #cbd5e1; font-size:12px; }
+  .btn { display:block; margin:0 auto 16px; background:#006A4E; color:#fff; border:none; padding:10px 22px; border-radius:10px; font-weight:700; cursor:pointer; }
+  @media print { .btn { display:none; } body { background:#fff; padding:0; } .sheet { box-shadow:none; } }
+</style></head><body>
+  <button class="btn" onclick="window.print()">🖨️ দায়িত্বপত্র PDF সেভ / প্রিন্ট করুন</button>
+  <div class="sheet">
+    <div class="hdr">
+      <img class="logo" src="${originUrl}/al-logo.png" alt="আওয়ামী লীগ" />
+      <h1>বাংলাদেশ আওয়ামী লীগ — ডিজিটাল নিযুক্তি ও দায়িত্বপত্র</h1>
+      <p>${escapeHtml(wingLabel)} • অফিশিয়াল সাংগঠনিক সনদ</p>
+    </div>
+    <div class="grid">
+      <div class="box"><div class="lbl">কর্মী / নেতার নাম</div><div class="val">${escapeHtml(cadre.full_name)}</div></div>
+      <div class="box"><div class="lbl">মোবাইল ও রক্তের গ্রুপ</div><div class="val">${escapeHtml(cadre.phone)} • ${escapeHtml(cadre.blood_group || 'O+')}</div></div>
+      <div class="box"><div class="lbl">সাংগঠনিক পদবি ও রোল</div><div class="val">${escapeHtml(cadre.designation_bn || cadre.role)}</div></div>
+      <div class="box"><div class="lbl">QR আইডি টোকেন</div><div class="val" style="font-family:monospace;color:#006A4E">${escapeHtml(cadre.qr_code_token || 'AL-VERIFIED')}</div></div>
+      <div class="box" style="grid-column:1/-1"><div class="lbl">দায়িত্বপ্রাপ্ত এলাকা (৫-স্তর)</div><div class="val">${escapeHtml(fullLoc)}</div></div>
+    </div>
+    <div class="note">
+      এতদ্বারা প্রত্যয়ন করা যাচ্ছে যে, <strong>${escapeHtml(cadre.full_name)}</strong>-কে বাংলাদেশ আওয়ামী লীগের সাংগঠনিক নিয়ম অনুযায়ী <strong>${escapeHtml(fullLoc)}</strong> এলাকায় <strong>${escapeHtml(cadre.designation_bn || cadre.role)}</strong> হিসেবে দায়িত্ব প্রদান করা হলো। এই ডিজিটাল দায়িত্বপত্রটি কেন্দ্রীয় ডাটাবেজ ও QR কোডের মাধ্যমে তাৎক্ষণিক যাচাইযোগ্য।
+    </div>
+    <div class="sig">
+      <div><div><strong>অনুমোদনকারী:</strong> ${escapeHtml(cadre.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন')}</div><div>${escapeHtml(cadre.approved_by_role || 'হাই-কমান্ড')}</div></div>
+      <div style="text-align:right"><div><strong>অনুমোদনের তারিখ:</strong> ${escapeHtml(cadre.approved_at || cadre.joined_at || new Date().toISOString().split('T')[0])}</div><div>অবদান পয়েন্ট: ${cadre.loyalty_points ?? 0}</div></div>
+    </div>
+  </div>
+  <script>setTimeout(() => { window.print(); }, 350);</script>
+</body></html>`;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}

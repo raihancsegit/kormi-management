@@ -2096,8 +2096,78 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 7C. Printable Digital Appointment Letter & Smart ID (for Mobile & Web 1-Tap PDF)
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/appointment-letter') && method === 'GET') {
+      const id = pathname.split('/')[3];
+      const u = dbStore.getUserById(id);
+      if (!u) {
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<h3>কর্মী পাওয়া যায়নি।</h3>');
+        return;
+      }
+      const esc = (s: any) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      const fullLoc =
+        [u.village_name_bn, u.ward_name_bn, u.union_name_bn, u.upazila_name_bn, u.city_corporation_bn || u.district_name_bn, u.division_name_bn]
+          .filter(Boolean)
+          .join(' • ') || u.unit_name_bn || 'বাংলাদেশ';
+      const statusText =
+        u.is_active === false || u.account_status === 'EXPELLED'
+          ? '🚫 বহিষ্কৃত (বাতিল)'
+          : u.account_status === 'DISABLED'
+            ? '⛔ নিষ্ক্রিয়'
+            : (u.approval_status || 'APPROVED') === 'PENDING'
+              ? '⏳ অনুমোদন অপেক্ষমাণ'
+              : '✅ সক্রিয় ও অনুমোদিত';
+      const html = `<!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>দায়িত্বপত্র — ${esc(u.full_name)}</title>
+        <style>
+          body{font-family:'Noto Sans Bengali',Arial,sans-serif;background:#f1f5f9;margin:0;padding:24px;color:#0f172a}
+          .sheet{max-width:740px;margin:0 auto;background:#fff;border:2px solid #006A4E;border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+          .hdr{text-align:center;border-bottom:3px solid #F42A41;padding-bottom:14px;margin-bottom:18px}
+          .hdr h1{margin:0;font-size:20px;color:#006A4E}
+          .hdr p{margin:4px 0 0;font-size:12px;color:#475569}
+          .badge{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:99px;background:#ecfdf5;border:1px solid #10b981;color:#047857;font-size:12px;font-weight:700}
+          .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:13px;margin:16px 0}
+          .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px}
+          .lbl{font-size:11px;color:#64748b;font-weight:700}
+          .val{font-size:13px;font-weight:700;margin-top:3px}
+          .note{background:#f0fdf4;border-left:4px solid #006A4E;padding:12px;font-size:13px;line-height:1.6;margin:16px 0}
+          .sig{display:flex;justify-content:space-between;margin-top:28px;padding-top:14px;border-top:1px dashed #cbd5e1;font-size:12px}
+          .btn{display:block;margin:0 auto 16px;background:#006A4E;color:#fff;border:none;padding:10px 22px;border-radius:10px;font-weight:700;cursor:pointer}
+          @media print{.btn{display:none}body{background:#fff;padding:0}.sheet{box-shadow:none}}
+        </style></head><body>
+        <button class="btn" onclick="window.print()">🖨️ PDF সেভ / প্রিন্ট করুন</button>
+        <div class="sheet">
+          <div class="hdr">
+            <h1>বাংলাদেশ আওয়ামী লীগ — ডিজিটাল নিযুক্তি ও দায়িত্বপত্র</h1>
+            <p>অফিশিয়াল সাংগঠনিক পরিচয় ও দায়িত্ব সনদ (KormiShakti OS)</p>
+            <div class="badge">${statusText}</div>
+          </div>
+          <div class="grid">
+            <div class="box"><div class="lbl">নাম</div><div class="val">${esc(u.full_name)}</div></div>
+            <div class="box"><div class="lbl">মোবাইল ও রক্তের গ্রুপ</div><div class="val">${esc(u.phone)} • ${esc(u.blood_group || 'O+')}</div></div>
+            <div class="box"><div class="lbl">সাংগঠনিক পদবি ও রোল</div><div class="val">${esc(u.designation_bn || u.role)} (${esc(u.role)})</div></div>
+            <div class="box"><div class="lbl">QR আইডি টোকেন</div><div class="val" style="font-family:monospace;color:#006A4E">${esc(u.qr_code_token || u.id)}</div></div>
+            <div class="box" style="grid-column:1/-1"><div class="lbl">দায়িত্বপ্রাপ্ত এলাকা (৫-স্তর)</div><div class="val">${esc(fullLoc)}</div></div>
+          </div>
+          <div class="note">
+            এতদ্বারা প্রত্যয়ন করা যাচ্ছে যে, <strong>${esc(u.full_name)}</strong>-কে বাংলাদেশ আওয়ামী লীগের সাংগঠনিক নিয়ম অনুযায়ী <strong>${esc(fullLoc)}</strong> এলাকায় <strong>${esc(u.designation_bn || u.role)}</strong> হিসেবে দায়িত্ব প্রদান করা হলো। এই ডিজিটাল দায়িত্বপত্রটি কেন্দ্রীয় ডাটাবেজ ও QR কোডের মাধ্যমে যাচাইযোগ্য।
+          </div>
+          <div class="sig">
+            <div><div><strong>অনুমোদনকারী:</strong> ${esc(u.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন')}</div><div>${esc(u.approved_by_role || 'হাই-কমান্ড')}</div></div>
+            <div style="text-align:right"><div><strong>অনুমোদনের তারিখ:</strong> ${esc(u.approved_at || u.joined_at || new Date().toISOString().split('T')[0])}</div><div>অবদান পয়েন্ট: ${u.loyalty_points || 0}</div></div>
+          </div>
+        </div></body></html>`;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(html);
+      return;
+    }
+
     // 7. Cadre Single
-    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && !pathname.endsWith('/role') && method === 'GET') {
+    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && !pathname.endsWith('/role') && !pathname.endsWith('/appointment-letter') && method === 'GET') {
       const id = pathname.replace('/api/cadres/', '');
       const cadre = dbStore.getUserById(id);
       if (!cadre) {
@@ -2834,12 +2904,31 @@ const server = http.createServer(async (req, res) => {
       const uid = authToken?.sub || body.user_id;
       if (!uid) return sendJson(res, 400, { success: false, error: 'user_id missing' });
       const u = dbStore.getUserById(uid);
-      if (u) {
+      const loginAtMs = Number(body.login_at_ms) || 0;
+      const isDisabledOrExpelled = Boolean(
+        u && (u.is_active === false || u.account_status === 'DISABLED' || u.account_status === 'EXPELLED')
+      );
+      const isSessionRevoked = Boolean(u?.session_revoked_at && loginAtMs && u.session_revoked_at > loginAtMs);
+      const revoked = isDisabledOrExpelled || isSessionRevoked;
+      if (u && !revoked) {
         u.last_active_at = new Date().toISOString();
         const ua = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
         if (ua) u.last_device_info = ua;
       }
-      return sendJson(res, 200, { success: true, data: { online: true, last_active_at: u?.last_active_at } });
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          online: !revoked,
+          revoked,
+          reason_bn: isDisabledOrExpelled
+            ? 'আপনার একাউন্ট অ্যাডমিন কর্তৃক নিষ্ক্রিয় বা বহিষ্কৃত করা হয়েছে।'
+            : isSessionRevoked
+              ? 'অ্যাডমিনিস্ট্রেশন থেকে আপনার ডিভাইসের সেশন বাতিল করা হয়েছে।'
+              : undefined,
+          last_active_at: u?.last_active_at,
+          session_revoked_at: u?.session_revoked_at
+        }
+      });
     }
 
     if (pathname === '/api/auth/set-pin' && method === 'POST') {

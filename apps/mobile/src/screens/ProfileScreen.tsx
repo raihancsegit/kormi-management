@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { CadreUser, PartyWing, PointActivityEntry, RolePermissions } from '../types';
 import {
@@ -360,6 +361,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         <TouchableOpacity style={styles.editProfileBtn} onPress={openEditProfile}>
           <Text style={styles.editProfileBtnText}>✏️ প্রোফাইল তথ্য ও ছবি পরিবর্তন করুন</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.editProfileBtn, { marginTop: 8, backgroundColor: '#065f46', borderColor: '#10b981' }]}
+          onPress={() => {
+            const url = `${getApiBase()}/cadres/${encodeURIComponent(currentUser.id)}/appointment-letter`;
+            Linking.openURL(url).catch(() => {
+              Alert.alert('দায়িত্বপত্র', 'ব্রাউজার খোলা যায়নি। লিংক: ' + url);
+            });
+          }}
+        >
+          <Text style={styles.editProfileBtnText}>📜 ১-ট্যাপ ডিজিটাল দায়িত্বপত্র ও স্মার্ট আইডি PDF</Text>
         </TouchableOpacity>
       </View>
 

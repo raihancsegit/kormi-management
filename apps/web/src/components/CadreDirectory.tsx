@@ -36,7 +36,7 @@ import {
   UserRole,
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
-import { exportSmartIdCardPdf } from '@/lib/pdfExport';
+import { exportAppointmentLetterPdf, exportSmartIdCardPdf } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
 import { BdAddressSelect } from './BdAddressSelect';
 
@@ -1533,9 +1533,33 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   className="flex-1 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-600/30"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>প্রিন্ট / PDF ডাউনলোড</span>
+                  <span>স্মার্ট কার্ড PDF</span>
+                </button>
+
+                <button
+                  onClick={() => exportAppointmentLetterPdf(activeCadreForModal)}
+                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/30"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>📜 দায়িত্বপত্র PDF</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await api.revokeCadreDevice({
+                    target_user_id: activeCadreForModal.id,
+                    actor_id: currentUser?.id || 'user-001',
+                    reason_bn: 'অ্যাডমিন প্যানেল থেকে তাৎক্ষণিক রিমোট লগআউট / সেশন বাতিল',
+                  });
+                  setActionSuccessMsg(res.message || 'ডিভাইস সেশন বাতিল করা হয়েছে — মোবাইল অ্যাপ স্বয়ংক্রিয়ভাবে লগআউট হবে।');
+                  setTimeout(() => setActionSuccessMsg(null), 5000);
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-xs font-bold transition-all"
+              >
+                🔒 রিমোট লগআউট (ফোন হারালে / সেশন বাতিল করুন)
+              </button>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button

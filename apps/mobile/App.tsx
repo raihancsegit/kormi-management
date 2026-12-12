@@ -115,6 +115,7 @@ export default function App() {
   const [liveToast, setLiveToast] = useState<AppNotificationItem | null>(null);
   const seenNotiIdsRef = useRef<Set<string>>(new Set());
   const firstNotiLoadRef = useRef(true);
+  const loginAtMsRef = useRef<number>(Date.now());
 
   const pollAlertsAndInbox = useCallback(async (uid: string) => {
     const [notis, inbox] = await Promise.all([
@@ -191,14 +192,25 @@ export default function App() {
     }
     firstNotiLoadRef.current = true;
     seenNotiIdsRef.current = new Set();
+    loginAtMsRef.current = Date.now();
     pollAlertsAndInbox(currentUser.id);
-    mobileApi.sendHeartbeat(currentUser.id);
+    const runHeartbeatCheck = async () => {
+      const hb = await mobileApi.sendHeartbeat(currentUser.id, loginAtMsRef.current);
+      if (hb.revoked) {
+        setAuthToken(null);
+        await wipeAllSensitiveLocalData();
+        setCurrentUser(null);
+        Alert.alert(
+          '🔒 সেশন বাতিল করা হয়েছে',
+          hb.reason_bn || 'অ্যাডমিন থেকে আপনার ডিভাইসের সেশন বাতিল করা হয়েছে।'
+        );
+      }
+    };
+    runHeartbeatCheck();
     const interval = setInterval(() => {
       pollAlertsAndInbox(currentUser.id);
     }, 8000);
-    const heartbeatTimer = setInterval(() => {
-      mobileApi.sendHeartbeat(currentUser.id);
-    }, 4 * 60 * 1000);
+    const heartbeatTimer = setInterval(runHeartbeatCheck, 15 * 1000);
     return () => {
       clearInterval(interval);
       clearInterval(heartbeatTimer);

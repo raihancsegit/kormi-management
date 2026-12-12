@@ -2460,14 +2460,25 @@ export const mobileApi = {
     return { count: 0 };
   },
 
-  sendHeartbeat: async (userId: string): Promise<void> => {
+  sendHeartbeat: async (
+    userId: string,
+    loginAtMs?: number
+  ): Promise<{ revoked: boolean; reason_bn?: string }> => {
     try {
-      await fetch(`${activeApiBase}/auth/heartbeat`, {
+      const res = await fetch(`${activeApiBase}/auth/heartbeat`, {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ user_id: userId }),
+        body: JSON.stringify({ user_id: userId, login_at_ms: loginAtMs }),
       });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          revoked: Boolean(json.data?.revoked),
+          reason_bn: json.data?.reason_bn,
+        };
+      }
     } catch { }
+    return { revoked: false };
   },
 
   getDailyBriefing: async (requesterId: string): Promise<{
