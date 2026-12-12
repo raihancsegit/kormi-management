@@ -162,6 +162,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [promoConstituencyDraft, setPromoConstituencyDraft] = useState('');
   const [promoUpazilasDraft, setPromoUpazilasDraft] = useState('');
   const [promoSaving, setPromoSaving] = useState(false);
+  const [showQrVerifyModal, setShowQrVerifyModal] = useState(false);
+  const [qrInputToken, setQrInputToken] = useState('');
+  const [qrVerifyResult, setQrVerifyResult] = useState<Awaited<ReturnType<typeof api.verifyCadreQr>>>(null);
+  const [qrVerifying, setQrVerifying] = useState(false);
 
   useEffect(() => {
     if (activeCadreForModal) {
@@ -754,6 +758,19 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             >
               <Printer className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span>ব্যাচ পিভিসি প্রিন্ট</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setQrInputToken('');
+                setQrVerifyResult(null);
+                setShowQrVerifyModal(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 text-xs font-bold border border-indigo-500/40 transition-all whitespace-nowrap"
+              title="QR কোড বা মোবাইল নম্বর দিয়ে কর্মীর পরিচয় যাচাই করুন"
+            >
+              <QrCode className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+              <span>QR যাচাই</span>
             </button>
 
             <button
@@ -1850,6 +1867,71 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 )}
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Instant QR / Token / Phone Cadre Verification Modal */}
+      {showQrVerifyModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-obsidian-900 border border-slate-700 w-full max-w-md rounded-3xl p-6 shadow-2xl relative space-y-4">
+            <button
+              onClick={() => setShowQrVerifyModal(false)}
+              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-xl bg-slate-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-indigo-400" />
+              <h3 className="text-sm font-black text-white">🔍 QR টোকেন / মোবাইল দিয়ে কর্মী যাচাই</h3>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={qrInputToken}
+                onChange={(e) => setQrInputToken(e.target.value)}
+                placeholder="QR-AL-... অথবা মোবাইল নম্বর লিখুন"
+                className="flex-1 bg-obsidian-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
+              />
+              <button
+                type="button"
+                disabled={qrVerifying || !qrInputToken.trim()}
+                onClick={async () => {
+                  setQrVerifying(true);
+                  try {
+                    const res = await api.verifyCadreQr(qrInputToken.trim());
+                    setQrVerifyResult(res);
+                  } finally {
+                    setQrVerifying(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {qrVerifying ? 'যাচাই হচ্ছে...' : 'যাচাই করুন'}
+              </button>
+            </div>
+
+            {qrVerifyResult && (
+              <div
+                className={`rounded-2xl p-4 border text-xs space-y-2 ${
+                  qrVerifyResult.valid
+                    ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
+                    : 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+                }`}
+              >
+                <div className="font-black text-sm">{qrVerifyResult.status_bn}</div>
+                {qrVerifyResult.cadre && (
+                  <div className="space-y-1 pt-2 border-t border-slate-700/60 text-slate-200">
+                    <div className="font-bold text-white">{qrVerifyResult.cadre.full_name} ({qrVerifyResult.cadre.phone})</div>
+                    <div className="text-emerald-300">{qrVerifyResult.cadre.designation_bn || qrVerifyResult.cadre.role}</div>
+                    <div className="text-slate-300">📍 {qrVerifyResult.cadre.location_label_bn}</div>
+                    <div className="text-amber-300 font-mono text-[11px]">
+                      QR: {qrVerifyResult.cadre.qr_code_token} • পয়েন্ট: {qrVerifyResult.cadre.loyalty_points}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

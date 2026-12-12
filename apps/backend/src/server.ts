@@ -1949,6 +1949,153 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 6D. Daily Morning Briefing for Leaders & Administration (Scoped by Role & Location)
+    if (pathname === '/api/briefing/daily' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || 'user-001';
+      const viewer = dbStore.getUserById(requesterId);
+      if (!viewer) {
+        return sendJson(res, 404, { success: false, error: 'ব্যবহারকারী পাওয়া যায়নি।' });
+      }
+      const viewerRank = ROLE_RANK[viewer.role] ?? 0;
+      const nowMs = Date.now();
+      const dayAgoMs = nowMs - 24 * 60 * 60 * 1000;
+      const tenMinMs = nowMs - 10 * 60 * 1000;
+
+      const scopedCadres = dbStore.getUsers().filter((u) => {
+        if (u.id === viewer.id || u.is_active === false) return false;
+        if ((ROLE_RANK[u.role] ?? 0) >= viewerRank) return false;
+        return viewerRank >= 9 || matchesLeaderJurisdiction(viewer, u);
+      });
+      const newCadres24h = scopedCadres.filter((u) => {
+        const ms = u.joined_at ? Date.parse(u.joined_at) : 0;
+        return ms >= dayAgoMs;
+      }).length;
+      const onlineNow = scopedCadres.filter((u) => {
+        const ms = u.last_active_at ? Date.parse(u.last_active_at) : 0;
+        return ms >= tenMinMs;
+      }).length;
+      const pendingApprovals = scopedCadres.filter((u) => (u.approval_status || 'APPROVED') === 'PENDING').length;
+
+      const scopedDossiers = dbStore.getDossiers().filter((d) => viewerRank >= 9 || matchesLeaderJurisdiction(viewer, d));
+      const newDossiers24h = scopedDossiers.filter((d) => {
+        const ms = d.created_at ? Date.parse(d.created_at) : 0;
+        return ms >= dayAgoMs;
+      }).length;
+
+      const subIds = new Set(scopedCadres.map((s) => s.id));
+      const scopedTasks = dbStore.fieldTasks.filter((t) => viewerRank >= 9 || subIds.has(t.cadre_id));
+      const newTasks24h = scopedTasks.filter((t) => {
+        const ms = t.timestamp ? Date.parse(t.timestamp) : 0;
+        return ms >= dayAgoMs;
+      }).length;
+
+      const areaCounts = new Map<string, number>();
+      for (const d of scopedDossiers) {
+        const area = d.union_name_bn || d.upazila_name_bn || d.district_name_bn || 'অনির্ধারিত';
+        areaCounts.set(area, (areaCounts.get(area) || 0) + 1);
+      }
+      const topAlertArea = Array.from(areaCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'কোনো জরুরি এলাকা নেই';
+
+      const topPerformer = [...scopedCadres]
+        .filter((u) => (u.approval_status || 'APPROVED') === 'APPROVED')
+        .sort((a, b) => (b.loyalty_points || 0) - (a.loyalty_points || 0))[0];
+
+      const areaLabel =
+        viewerRank >= 9
+          ? 'সারা বাংলাদেশ'
+          : [viewer.ward_name_bn, viewer.union_name_bn, viewer.upazila_name_bn, viewer.city_corporation_bn || viewer.district_name_bn, viewer.division_name_bn]
+              .filter(Boolean)
+              .join(' • ') || viewer.unit_name_bn;
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          area_label_bn: areaLabel,
+          total_cadres: scopedCadres.filter((u) => (u.approval_status || 'APPROVED') === 'APPROVED').length,
+          new_cadres_24h: newCadres24h,
+          online_now: onlineNow,
+          pending_approvals: pendingApprovals,
+          total_dossiers: scopedDossiers.length,
+          new_dossiers_24h: newDossiers24h,
+          new_tasks_24h: newTasks24h,
+          top_alert_area: topAlertArea,
+          top_performer: topPerformer
+            ? { full_name: topPerformer.full_name, loyalty_points: topPerformer.loyalty_points }
+            : null
+        }
+      });
+    }
+
+    // 6E. Instant QR / Token / Phone Verification
+    if (pathname === '/api/cadres/verify-qr' && method === 'GET') {
+      const q = (urlObj.searchParams.get('token') || '').trim();
+      if (!q) {
+        return sendJson(res, 400, { success: false, error: 'QR টোকেন বা মোবাইল নম্বর দিন।' });
+      }
+      const qLower = q.toLowerCase();
+      const found = dbStore.getUsers().find(
+        (u) =>
+          (u.qr_code_token && u.qr_code_token.toLowerCase() === qLower) ||
+          u.phone === q ||
+          u.id.toLowerCase() === qLower
+      );
+      if (!found) {
+        return sendJson(res, 200, {
+          success: true,
+          data: {
+            valid: false,
+            status_code: 'NOT_FOUND',
+            status_bn: '❌ কোনো নিবন্ধিত কর্মী পাওয়া যায়নি (ভুয়া বা অকার্যকর QR)।'
+          }
+        });
+      }
+      const acct = found.account_status || (found.is_active ? 'ACTIVE' : 'EXPELLED');
+      const appr = found.approval_status || 'APPROVED';
+      let status_code = 'VALID';
+      let status_bn = '✅ আসল ও অনুমোদিত কর্মী';
+      let valid = true;
+      if (acct === 'EXPELLED' || found.is_active === false) {
+        status_code = 'EXPELLED';
+        status_bn = '🚫 সতর্কতা: এই কর্মী দল থেকে বহিষ্কৃত!';
+        valid = false;
+      } else if (acct === 'DISABLED') {
+        status_code = 'DISABLED';
+        status_bn = '⛔ সতর্কতা: এই একাউন্ট সাময়িকভাবে নিষ্ক্রিয়!';
+        valid = false;
+      } else if (appr === 'PENDING') {
+        status_code = 'PENDING';
+        status_bn = '⏳ আবেদন এখনো অনুমোদনের অপেক্ষায়';
+        valid = false;
+      } else if (appr === 'REJECTED') {
+        status_code = 'REJECTED';
+        status_bn = '✕ নিবন্ধন আবেদন বাতিলকৃত';
+        valid = false;
+      }
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          valid,
+          status_code,
+          status_bn,
+          cadre: {
+            id: found.id,
+            full_name: found.full_name,
+            phone: found.phone,
+            role: found.role,
+            designation_bn: found.designation_bn,
+            wing: found.wing || 'AWAMI_LEAGUE',
+            avatar_url: found.avatar_url,
+            qr_code_token: found.qr_code_token,
+            loyalty_points: found.loyalty_points,
+            location_label_bn: [found.village_name_bn, found.ward_name_bn, found.union_name_bn, found.upazila_name_bn, found.city_corporation_bn || found.district_name_bn, found.division_name_bn]
+              .filter(Boolean)
+              .join(' • ') || found.unit_name_bn
+          }
+        }
+      });
+    }
+
     // 7. Cadre Single
     if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && !pathname.endsWith('/role') && method === 'GET') {
       const id = pathname.replace('/api/cadres/', '');

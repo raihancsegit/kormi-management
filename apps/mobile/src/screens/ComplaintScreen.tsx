@@ -507,6 +507,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
             <VoiceNoteRecorder
               value={voiceNote}
               onChange={setVoiceNote}
+              onTranscriptBn={(txt) => setDescription(txt)}
               labelBn="🎙️ মুখে বলে ঘটনার বিবরণ রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
             />
 

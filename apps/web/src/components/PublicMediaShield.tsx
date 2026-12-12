@@ -1166,9 +1166,20 @@ export const PublicMediaShield: React.FC = () => {
               <div key={fc.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-1.5">
                 <p className="text-xs font-black text-rose-300">🔴 গুজব: {fc.rumor_claim_bn}</p>
                 <p className="text-xs font-bold text-emerald-300">🟢 প্রকৃত সত্য: {fc.truth_explanation_bn}</p>
-                <p className="text-[11px] text-slate-400">
-                  শেয়ার হয়েছে: {fc.share_count} বার • {fc.created_at}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <p className="text-[11px] text-slate-400">
+                    শেয়ার হয়েছে: {fc.share_count} বার • {fc.created_at}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(fc.share_reply_bn || `🔴 গুজব: ${fc.rumor_claim_bn}\n🟢 প্রকৃত সত্য: ${fc.truth_explanation_bn}`);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold"
+                  >
+                    📋 শেয়ার প্যাক কপি
+                  </button>
+                </div>
               </div>
             ))}
             <div className="glass-card rounded-2xl overflow-hidden border border-slate-800">

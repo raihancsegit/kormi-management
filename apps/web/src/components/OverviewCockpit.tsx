@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   Activity,
@@ -14,7 +14,8 @@ import {
   Clock,
   ExternalLink,
 } from 'lucide-react';
-import { DashboardKPIs, GeoUnit, AdverseDossier, FieldTaskReport } from '@kormi/shared-types';
+import { DashboardKPIs, GeoUnit, AdverseDossier, FieldTaskReport, CadreUser } from '@kormi/shared-types';
+import { api } from '@/lib/api';
 import { PaginationBar } from './PaginationBar';
 
 interface OverviewCockpitProps {
@@ -23,6 +24,7 @@ interface OverviewCockpitProps {
   recentDossiers: AdverseDossier[];
   fieldTasks: FieldTaskReport[];
   pendingApprovalCount?: number;
+  currentUser?: CadreUser;
   onNavigateToDossier: (dossierId: string) => void;
   onNavigateToCadres: () => void;
 }
@@ -33,11 +35,19 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
   recentDossiers,
   fieldTasks,
   pendingApprovalCount = 0,
+  currentUser,
   onNavigateToDossier,
   onNavigateToCadres,
 }) => {
   const [dossierPage, setDossierPage] = useState(1);
   const [taskPage, setTaskPage] = useState(1);
+  const [briefing, setBriefing] = useState<Awaited<ReturnType<typeof api.getDailyBriefing>>>(null);
+
+  useEffect(() => {
+    api.getDailyBriefing(currentUser?.id || 'user-001').then((res) => {
+      if (res) setBriefing(res);
+    });
+  }, [currentUser?.id, pendingApprovalCount]);
   const DOSSIER_PAGE_SIZE = 4;
   const TASK_PAGE_SIZE = 4;
 
@@ -52,6 +62,50 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Daily Morning Briefing Card */}
+      {briefing && (
+        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-950/70 via-obsidian-900 to-amber-950/30 border border-emerald-500/35 shadow-xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-black text-white">
+                ☀️ আজকের দৈনিক সারসংক্ষেপ (Daily Briefing)
+              </h2>
+              <p className="text-xs text-emerald-300 font-semibold">
+                📍 এখতিয়ারভুক্ত এলাকা: {briefing.area_label_bn}
+              </p>
+            </div>
+            {briefing.top_performer && (
+              <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200 font-bold">
+                🏆 শীর্ষ কর্মী: {briefing.top_performer.full_name} ({briefing.top_performer.loyalty_points} পয়েন্ট)
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+              <div className="text-[10px] text-slate-400 font-bold">🟢 এখন অনলাইনে</div>
+              <div className="text-lg font-black text-emerald-400 mt-0.5">{briefing.online_now} জন</div>
+            </div>
+            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+              <div className="text-[10px] text-slate-400 font-bold">🆕 ২৪ ঘণ্টায় নতুন কর্মী</div>
+              <div className="text-lg font-black text-cyan-300 mt-0.5">+{briefing.new_cadres_24h} জন</div>
+            </div>
+            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+              <div className="text-[10px] text-slate-400 font-bold">⏳ অনুমোদন বাকি</div>
+              <div className="text-lg font-black text-amber-300 mt-0.5">{briefing.pending_approvals} জন</div>
+            </div>
+            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+              <div className="text-[10px] text-slate-400 font-bold">🚨 ২৪ ঘণ্টায় নতুন রিপোর্ট</div>
+              <div className="text-lg font-black text-rose-400 mt-0.5">{briefing.new_dossiers_24h}টি</div>
+            </div>
+            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3 col-span-2 sm:col-span-1">
+              <div className="text-[10px] text-slate-400 font-bold">⚠️ সর্বাধিক রিপোর্টেড এলাকা</div>
+              <div className="text-xs font-black text-orange-300 mt-1 truncate">{briefing.top_alert_area}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Live Pending Cadre Signup Requests Banner */}
       {pendingApprovalCount > 0 && (
         <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-slate-900 border border-amber-500/50 flex flex-wrap items-center justify-between gap-3 shadow-xl shadow-amber-950/20">

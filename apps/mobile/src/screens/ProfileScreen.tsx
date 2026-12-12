@@ -75,12 +75,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [ptsTotalPages, setPtsTotalPages] = useState(1);
   const [loadingPts, setLoadingPts] = useState(false);
   const [hierarchyStats, setHierarchyStats] = useState<Awaited<ReturnType<typeof mobileApi.getHierarchyStats>>>(null);
+  const [dailyBriefing, setDailyBriefing] = useState<Awaited<ReturnType<typeof mobileApi.getDailyBriefing>>>(null);
+  const [qrTokenInput, setQrTokenInput] = useState('');
+  const [qrVerifyResult, setQrVerifyResult] = useState<Awaited<ReturnType<typeof mobileApi.verifyCadreQr>>>(null);
+  const [verifyingQr, setVerifyingQr] = useState(false);
   const [activeHierarchyPanel, setActiveHierarchyPanel] = useState<'NONE' | 'PERF' | 'ONLINE' | 'PENDING'>('NONE');
   const [approvingId, setApprovingId] = useState<string | null>(null);
 
   const reloadHierarchyStats = useCallback(() => {
     mobileApi.getHierarchyStats(currentUser.id).then((res) => {
       if (res) setHierarchyStats(res);
+    });
+    mobileApi.getDailyBriefing(currentUser.id).then((res) => {
+      if (res) setDailyBriefing(res);
     });
   }, [currentUser.id]);
 
@@ -498,6 +505,94 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </View>
               </View>
             ))}
+          </View>
+        )}
+      </View>
+
+      {/* Leader Daily Morning Briefing Card (only for rank >= 3) */}
+      {dailyBriefing && hierarchyStats && hierarchyStats.viewer.rank >= 3 && (
+        <View style={[styles.card, { borderColor: '#38bdf844' }]}>
+          <Text style={[styles.cardTitle, { color: '#38bdf8' }]}>
+            ☀️ আজকের দৈনিক সারসংক্ষেপ
+          </Text>
+          <Text style={styles.cardSub}>📍 {dailyBriefing.area_label_bn}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 10, padding: 8, borderWidth: 1, borderColor: '#1e293b', alignItems: 'center' }}>
+              <Text style={{ color: '#38bdf8', fontSize: 14, fontWeight: '900' }}>+{dailyBriefing.new_cadres_24h}</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 9.5 }}>🆕 ২৪ঘঃ নতুন</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 10, padding: 8, borderWidth: 1, borderColor: '#1e293b', alignItems: 'center' }}>
+              <Text style={{ color: '#fda4af', fontSize: 14, fontWeight: '900' }}>{dailyBriefing.new_dossiers_24h}</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 9.5 }}>🚨 নতুন রিপোর্ট</Text>
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 10, padding: 8, borderWidth: 1, borderColor: '#1e293b', alignItems: 'center' }}>
+              <Text style={{ color: '#34d399', fontSize: 14, fontWeight: '900' }}>{dailyBriefing.new_tasks_24h}</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 9.5 }}>📋 মাঠের কাজ</Text>
+            </View>
+          </View>
+          {dailyBriefing.top_performer && (
+            <Text style={{ color: '#fcd34d', fontSize: 10.5, fontWeight: '800', marginTop: 8 }}>
+              🏆 শীর্ষ কর্মী: {dailyBriefing.top_performer.full_name} ({dailyBriefing.top_performer.loyalty_points} পয়েন্ট)
+            </Text>
+          )}
+        </View>
+      )}
+
+      {/* Instant QR / Token / Phone Verification Card */}
+      <View style={[styles.card, { borderColor: '#818cf844' }]}>
+        <Text style={[styles.cardTitle, { color: '#a5b4fc' }]}>
+          🔍 QR / আইডি টোকেন দিয়ে কর্মী যাচাই
+        </Text>
+        <Text style={styles.cardSub}>
+          যেকোনো কর্মীর QR টোকেন (QR-AL-...) বা মোবাইল নম্বর দিয়ে আসল/বহিষ্কৃত যাচাই করুন
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <TextInput
+            style={[styles.input, { flex: 1, marginTop: 0 }]}
+            value={qrTokenInput}
+            onChangeText={setQrTokenInput}
+            placeholder="QR-AL-... বা মোবাইল নম্বর"
+            placeholderTextColor="#64748b"
+            autoCapitalize="none"
+          />
+          <TouchableOpacity
+            disabled={verifyingQr || !qrTokenInput.trim()}
+            onPress={async () => {
+              setVerifyingQr(true);
+              try {
+                const res = await mobileApi.verifyCadreQr(qrTokenInput.trim());
+                setQrVerifyResult(res);
+              } finally {
+                setVerifyingQr(false);
+              }
+            }}
+            style={{ backgroundColor: '#4f46e5', paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center' }}
+          >
+            <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '900' }}>
+              {verifyingQr ? '...' : 'যাচাই'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {qrVerifyResult && (
+          <View
+            style={{
+              marginTop: 8,
+              padding: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: qrVerifyResult.valid ? '#10b98166' : '#e11d4866',
+              backgroundColor: qrVerifyResult.valid ? '#052e16' : '#4c0519',
+            }}
+          >
+            <Text style={{ color: qrVerifyResult.valid ? '#6ee7b7' : '#fda4af', fontSize: 12, fontWeight: '900' }}>
+              {qrVerifyResult.status_bn}
+            </Text>
+            {qrVerifyResult.cadre && (
+              <Text style={{ color: '#e2e8f0', fontSize: 11, marginTop: 4 }}>
+                {qrVerifyResult.cadre.full_name} ({qrVerifyResult.cadre.phone}) • {qrVerifyResult.cadre.designation_bn || qrVerifyResult.cadre.role}{'\n'}
+                📍 {qrVerifyResult.cadre.location_label_bn}
+              </Text>
+            )}
           </View>
         )}
       </View>

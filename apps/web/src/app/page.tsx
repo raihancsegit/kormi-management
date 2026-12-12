@@ -513,6 +513,7 @@ function DashboardInner() {
               recentDossiers={dossiers}
               fieldTasks={fieldTasks}
               pendingApprovalCount={pendingApprovalCount}
+              currentUser={user}
               onNavigateToDossier={handleNavigateToDossier}
               onNavigateToCadres={() => setActiveTab('cadres')}
             />

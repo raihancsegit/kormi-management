@@ -2469,4 +2469,51 @@ export const mobileApi = {
       });
     } catch { }
   },
+
+  getDailyBriefing: async (requesterId: string): Promise<{
+    area_label_bn: string;
+    total_cadres: number;
+    new_cadres_24h: number;
+    online_now: number;
+    pending_approvals: number;
+    total_dossiers: number;
+    new_dossiers_24h: number;
+    new_tasks_24h: number;
+    top_alert_area: string;
+    top_performer: { full_name: string; loyalty_points: number } | null;
+  } | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/briefing/daily?requesterId=${encodeURIComponent(requesterId)}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch { }
+    return null;
+  },
+
+  verifyCadreQr: async (token: string): Promise<{
+    valid: boolean;
+    status_code: string;
+    status_bn: string;
+    cadre?: {
+      id: string;
+      full_name: string;
+      phone: string;
+      role: string;
+      designation_bn?: string;
+      wing?: string;
+      avatar_url?: string;
+      qr_code_token?: string;
+      loyalty_points: number;
+      location_label_bn: string;
+    };
+  } | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/cadres/verify-qr?token=${encodeURIComponent(token)}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch { }
+    return null;
+  },
 };
