@@ -223,7 +223,11 @@ export interface PostComment {
 // 4. Counter-Intelligence, Oppression / False Case & Adverse Dossiers
 export type AdverseSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL_EMERGENCY';
 
-export type ComplaintCategory = 'FALSE_CASE_OPPRESSION' | 'ANTI_PARTY_SABOTAGE';
+export type ComplaintCategory =
+  | 'FALSE_CASE_OPPRESSION'
+  | 'ANTI_PARTY_SABOTAGE'
+  | 'ANTI_PARTY_SPEECH'
+  | 'PERSON_ACTIVITY_LOG';
 
 export interface EvidenceFile {
   name: string;
@@ -255,6 +259,9 @@ export interface AdverseDossier {
   victim_name?: string;
   accused_person_name: string;
   accused_person_role?: string;
+  accused_phone?: string;
+  social_profile_or_link?: string;
+  exact_statement_or_action?: string;
   perpetrator_identity?: string;
   fir_or_gd_number?: string;
   incident_type: string;

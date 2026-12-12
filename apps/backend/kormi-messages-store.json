@@ -12,7 +12,9 @@
     "read_count": 14,
     "read_by_ids": [
       "user-001",
-      "user-google-1796108413853"
+      "user-google-1796108413853",
+      "user-google-1796285386634",
+      "user-1796552963534"
     ]
   },
   {
@@ -25,7 +27,11 @@
     "is_broadcast": false,
     "text": "স্যার, সাভারের তেঁতুলঝোড়া ইউনিয়নের ঝাউচর গ্রামের কর্মীদের ওপর মিথ্যা মামলার এজাহার ও হামলার ছবি অভিযোগ সেলে আপলোড করেছি।",
     "created_at": "সকাল ০৯:১২",
-    "read_count": 1
+    "read_count": 2,
+    "read_by_ids": [
+      "user-004",
+      "user-001"
+    ]
   },
   {
     "id": "msg-103",
@@ -37,7 +43,11 @@
     "is_broadcast": false,
     "text": "বগুড়ার শিবগঞ্জ ও দেউলি ইউনিয়নের সকল ওয়ার্ড কর্মীরা অনলাইনে আছেন। সন্ধ্যা ৭টায় টিম ভয়েস কনফারেন্সের জন্য সবাই প্রস্তুত।",
     "created_at": "সকাল ০৯:২৫",
-    "read_count": 1
+    "read_count": 2,
+    "read_by_ids": [
+      "user-003",
+      "user-001"
+    ]
   },
   {
     "sender_id": "user-007",
@@ -100,5 +110,22 @@
     ],
     "id": "msg-1796254253128-700",
     "created_at": "০৫:৩০ AM"
+  },
+  {
+    "sender_id": "user-1796552963534",
+    "sender_name": "মো. আব্দুল করিম (হুজুরী পাড়া নেতা)",
+    "sender_role": "হুজুরী পাড়া ইউনিয়ন আওয়ামী লীগ সভাপতি",
+    "sender_avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
+    "receiver_id": "GROUP_ALL",
+    "receiver_name": "সকল অধীনস্থ (1 জন)",
+    "is_broadcast": true,
+    "text": "হাই কেমন আছেন",
+    "read_count": 2,
+    "read_by_ids": [
+      "user-1796552963534",
+      "user-google-1796285386634"
+    ],
+    "id": "msg-1796575174932-117",
+    "created_at": "১০:৩৯ PM"
   }
 ]

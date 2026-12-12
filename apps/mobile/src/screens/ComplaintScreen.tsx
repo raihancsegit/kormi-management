@@ -52,6 +52,10 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const [firNumber, setFirNumber] = useState('');
   const [accusedName, setAccusedName] = useState('');
   const [accusedRole, setAccusedRole] = useState('');
+  const [accusedPhone, setAccusedPhone] = useState('');
+  const [socialLink, setSocialLink] = useState('');
+  const [exactStatementOrAction, setExactStatementOrAction] = useState('');
+  const [witnessInfo, setWitnessInfo] = useState('');
   const [description, setDescription] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [attachedPhotos, setAttachedPhotos] = useState<{ name: string; url: string }[]>([]);
@@ -79,6 +83,26 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
 
     setSubmitting(true);
     try {
+      const CATEGORY_DEFAULTS: Record<ComplaintCategory, { role: string; incident: string }> = {
+        ANTI_PARTY_SPEECH: {
+          role: 'দলের বিপক্ষে অপপ্রচারকারী',
+          incident: 'দলের বিপক্ষে বক্তব্য / অপপ্রচার',
+        },
+        ANTI_PARTY_SABOTAGE: {
+          role: 'দলবিরোধী অন্তর্ঘাতকারী',
+          incident: 'দলের বিপক্ষে কাজ ও অন্তর্ঘাত',
+        },
+        PERSON_ACTIVITY_LOG: {
+          role: 'তথ্যকৃত ব্যক্তি',
+          incident: 'ব্যক্তির কর্মকাণ্ড ও তথ্য রেকর্ড (কে কী করেছে)',
+        },
+        FALSE_CASE_OPPRESSION: {
+          role: 'অত্যাচারকারী / মামলার মদদদাতা',
+          incident: 'মিথ্যা মামলা, হামলা ও অত্যাচার',
+        },
+      };
+      const catMeta = CATEGORY_DEFAULTS[category];
+
       const result = await mobileApi.submitComplaint({
         complaint_category: category,
         unit_id: currentUser.unit_id,
@@ -91,16 +115,16 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
         victim_name: category === 'FALSE_CASE_OPPRESSION' ? victimName.trim() : undefined,
         fir_or_gd_number: category === 'FALSE_CASE_OPPRESSION' ? firNumber.trim() : undefined,
         accused_person_name: accusedName.trim(),
-        accused_person_role:
-          accusedRole.trim() ||
-          (category === 'FALSE_CASE_OPPRESSION' ? 'অত্যাচারকারী / মামলার মদদদাতা' : 'দলবিরোধী ব্যক্তি'),
-        incident_type:
-          category === 'FALSE_CASE_OPPRESSION'
-            ? 'মিথ্যা মামলা, হামলা ও অত্যাচার'
-            : 'দলের বিপক্ষে কাজ ও অন্তর্ঘাত',
+        accused_person_role: accusedRole.trim() || catMeta.role,
+        accused_phone: accusedPhone.trim() || undefined,
+        social_profile_or_link: socialLink.trim() || undefined,
+        exact_statement_or_action: exactStatementOrAction.trim() || undefined,
+        witness_info: witnessInfo.trim() || undefined,
+        incident_type: catMeta.incident,
         incident_location: `${villageName ? villageName + ', ' : ''}${unionName}, ${upazila}`,
         description:
           description.trim() ||
+          exactStatementOrAction.trim() ||
           `🎙️ ভয়েস অভিযোগ সংযুক্ত (${voiceNote?.durationSec || 1} সেকেন্ড)`,
         voice_note_data_url: voiceNote?.dataUrl,
         voice_note_duration_sec: voiceNote?.durationSec,
@@ -114,7 +138,7 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
           type: 'image',
           dataUrl: p.url,
         })),
-        severity: 'CRITICAL_EMERGENCY',
+        severity: category === 'PERSON_ACTIVITY_LOG' ? 'MEDIUM' : 'CRITICAL_EMERGENCY',
         is_anonymous: appConfig.allow_anonymous_complaints ? isAnonymous : false,
         reporter_id: currentUser.id,
         reporter_name: currentUser.full_name,
@@ -124,6 +148,10 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       setFirNumber('');
       setAccusedName('');
       setAccusedRole('');
+      setAccusedPhone('');
+      setSocialLink('');
+      setExactStatementOrAction('');
+      setWitnessInfo('');
       setDescription('');
       setAttachedPhotos([]);
       setVoiceNote(null);
@@ -162,28 +190,50 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
         </Text>
       </View>
 
-      {/* Category Selector */}
-      <View style={styles.catRow}>
+      {/* Category Selector (2x2 Grid for Person Conduct & Evidence) */}
+      <View style={styles.catGrid}>
         <TouchableOpacity
           style={[
-            styles.catCard,
-            category === 'FALSE_CASE_OPPRESSION' && styles.catCardOrange,
+            styles.catCardHalf,
+            category === 'ANTI_PARTY_SPEECH' && styles.catCardAmber,
           ]}
-          onPress={() => setCategory('FALSE_CASE_OPPRESSION')}
+          onPress={() => setCategory('ANTI_PARTY_SPEECH')}
         >
-          <Text style={styles.catTitle}>⚖️ মিথ্যা মামলা ও অত্যাচার</Text>
-          <Text style={styles.catSub}>হামলা, হয়রানি বা মিথ্যা মামলা কে করেছে</Text>
+          <Text style={styles.catTitle}>🗣️ বিপক্ষে কথা বলছে</Text>
+          <Text style={styles.catSub}>অপপ্রচার, গুজব বা দলবিরোধী বক্তব্য</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[
-            styles.catCard,
+            styles.catCardHalf,
             category === 'ANTI_PARTY_SABOTAGE' && styles.catCardRed,
           ]}
           onPress={() => setCategory('ANTI_PARTY_SABOTAGE')}
         >
-          <Text style={styles.catTitle}>🕵️ দলের বিপক্ষে কাজ</Text>
+          <Text style={styles.catTitle}>🕵️ বিপক্ষে কাজ করছে</Text>
           <Text style={styles.catSub}>বিপক্ষের সাথে আঁতাত ও অন্তর্ঘাত</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.catCardHalf,
+            category === 'PERSON_ACTIVITY_LOG' && styles.catCardBlue,
+          ]}
+          onPress={() => setCategory('PERSON_ACTIVITY_LOG')}
+        >
+          <Text style={styles.catTitle}>📋 কে কী করেছে</Text>
+          <Text style={styles.catSub}>ব্যক্তির কাজ, ভূমিকা ও প্রমাণের তথ্য</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.catCardHalf,
+            category === 'FALSE_CASE_OPPRESSION' && styles.catCardOrange,
+          ]}
+          onPress={() => setCategory('FALSE_CASE_OPPRESSION')}
+        >
+          <Text style={styles.catTitle}>⚖️ মিথ্যা মামলা / অত্যাচার</Text>
+          <Text style={styles.catSub}>হামলা, হয়রানি বা মিথ্যা মামলা</Text>
         </TouchableOpacity>
       </View>
 
@@ -276,9 +326,13 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
             </View>
 
             <Text style={styles.label}>
-              {category === 'FALSE_CASE_OPPRESSION'
-                ? 'কার বিরুদ্ধে অভিযোগ? (কে অত্যাচার/মামলা করেছে) *'
-                : 'কার বিরুদ্ধে অভিযোগ? (কে দলের বিপক্ষে কাজ করছে) *'}
+              {category === 'ANTI_PARTY_SPEECH'
+                ? 'কে দলের বিপক্ষে কথা বলছে? (ব্যক্তির নাম) *'
+                : category === 'PERSON_ACTIVITY_LOG'
+                  ? 'কার সম্পর্কে তথ্য দিচ্ছেন? (ব্যক্তির নাম) *'
+                  : category === 'FALSE_CASE_OPPRESSION'
+                    ? 'কার বিরুদ্ধে অভিযোগ? (কে অত্যাচার/মামলা করেছে) *'
+                    : 'কার বিরুদ্ধে অভিযোগ? (কে দলের বিপক্ষে কাজ করছে) *'}
             </Text>
             <TextInput
               style={styles.input}
@@ -310,14 +364,39 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               </>
             )}
 
-            <Text style={styles.label}>অভিযুক্তের পরিচয় / পদবি (ঐচ্ছিক)</Text>
+            <Text style={styles.label}>ব্যক্তির পরিচয় / পদবি / বর্তমান অবস্থান (ঐচ্ছিক)</Text>
             <TextInput
               style={styles.input}
               value={accusedRole}
               onChangeText={setAccusedRole}
-              placeholder="প্রতিপক্ষ নেতা / ওয়ার্ড সদস্য / পুলিশ"
+              placeholder="যেমন: ওয়ার্ড নেতা / প্রতিপক্ষ কর্মী / ইউপি সদস্য"
               placeholderTextColor="#64748b"
             />
+
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>মোবাইল নম্বর (জানা থাকলে)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={accusedPhone}
+                  onChangeText={setAccusedPhone}
+                  keyboardType="phone-pad"
+                  placeholder="017xxxxxxxx"
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>ফেসবুক / ভিডিও লিংক (থাকলে)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={socialLink}
+                  onChangeText={setSocialLink}
+                  placeholder="fb.com/... বা লিংক"
+                  placeholderTextColor="#64748b"
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
 
             <TouchableOpacity
               style={[styles.submitBtn, { marginTop: 12 }]}
@@ -341,13 +420,32 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               labelBn="🎙️ মুখে বলে ঘটনার বিবরণ রেকর্ড করুন (সর্বোচ্চ ৬০ সেকেন্ড)"
             />
 
+            <Text style={styles.label}>
+              {category === 'ANTI_PARTY_SPEECH'
+                ? 'ঠিক কী কথা বলেছে? (হুবহু বক্তব্য / উদ্ধৃতি)'
+                : category === 'PERSON_ACTIVITY_LOG'
+                  ? 'সে ঠিক কী কী করেছে? (কাজের মূল তথ্য)'
+                  : 'মূল ঘটনা বা কাজ (সংক্ষেপে)'}
+            </Text>
+            <TextInput
+              style={styles.input}
+              value={exactStatementOrAction}
+              onChangeText={setExactStatementOrAction}
+              placeholder={
+                category === 'ANTI_PARTY_SPEECH'
+                  ? 'যেমন: চায়ের দোকানে প্রকাশ্যে দলের বিপক্ষে এই কথা বলেছে...'
+                  : 'যেমন: প্রতিপক্ষের মিটিংয়ে গেছে / এলাকার কর্মীদের ভয় দেখিয়েছে...'
+              }
+              placeholderTextColor="#64748b"
+            />
+
             <Text style={styles.label}>অথবা লিখে বিবরণ দিন (ভয়েস দিলে না লিখলেও চলবে)</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 6 }}>
               {[
+                'দলের ও নেতৃত্বের বিপক্ষে প্রকাশ্যে অপপ্রচার ও গুজব ছড়াচ্ছে।',
+                'গোপনে প্রতিপক্ষের মিটিংয়ে যোগ দিয়েছে ও দলের তথ্য পাচার করছে।',
+                'এলাকায় এই ব্যক্তির সুনির্দিষ্ট কাজ ও ভূমিকার প্রমাণ পাওয়া গেছে।',
                 'আওয়ামী লীগ কর্মীর বিরুদ্ধে রাজনৈতিক উদ্দেশ্যে মিথ্যা মামলা দেওয়া হয়েছে।',
-                'আমাদের এলাকার কর্মীদের ওপর হামলা ও ভয়ভীতি দেখানো হচ্ছে।',
-                'দলের নাম ভাঙিয়ে গোপনে প্রতিপক্ষের হয়ে কাজ করার প্রমাণ পাওয়া গেছে।',
-                'জরুরি আইনি ও সাংগঠনিক হস্তক্ষেপ প্রয়োজন।',
               ].map((phrase, idx) => (
                 <TouchableOpacity
                   key={idx}
@@ -370,7 +468,16 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               multiline
               value={description}
               onChangeText={setDescription}
-              placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে লিখুন..."
+              placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে বিস্তারিত লিখুন..."
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.label}>সাক্ষী / উপস্থিত ছিলেন এমন কেউ (ঐচ্ছিক)</Text>
+            <TextInput
+              style={styles.input}
+              value={witnessInfo}
+              onChangeText={setWitnessInfo}
+              placeholder="সাক্ষীর নাম ও মোবাইল নম্বর (যদি থাকে)"
               placeholderTextColor="#64748b"
             />
 
@@ -504,6 +611,15 @@ const baseStyles = StyleSheet.create({
   bannerTitle: { color: '#fda4af', fontSize: 15, fontWeight: '900' },
   bannerSub: { color: '#cbd5e1', fontSize: 11, marginTop: 4, lineHeight: 16 },
   catRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  catCardHalf: {
+    width: '48.5%',
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    borderRadius: 16,
+    padding: 12,
+  },
   catCard: {
     flex: 1,
     backgroundColor: '#0f172a',
@@ -512,6 +628,8 @@ const baseStyles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
   },
+  catCardAmber: { borderColor: '#f59e0b', backgroundColor: '#f59e0b22' },
+  catCardBlue: { borderColor: '#38bdf8', backgroundColor: '#38bdf822' },
   catCardOrange: { borderColor: '#f97316', backgroundColor: '#f9731620' },
   catCardRed: { borderColor: '#e11d48', backgroundColor: '#e11d4820' },
   catTitle: { color: '#fff', fontSize: 12, fontWeight: '900' },

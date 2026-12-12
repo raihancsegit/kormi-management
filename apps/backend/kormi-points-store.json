@@ -1,5 +1,17 @@
 [
   {
+    "id": "pts-1796389753205-734",
+    "cadre_id": "user-007",
+    "cadre_name": "কামরুল",
+    "action_type": "EVENT_CHECKIN",
+    "points": 50,
+    "title_bn": "QR + GPS মিটিং / মিছিলে উপস্থিতি",
+    "description_bn": "E2E জিওফেন্সড সভা (কোড: KS-9663) — GPS যাচাইকৃত উপস্থিতি",
+    "reference_id": "evt-1796389753182",
+    "verified_by": "QR + GPS অটো-ভেরিফাইড",
+    "created_at": "০৪/১২/২০২৬, ০৭:০৯ PM"
+  },
+  {
     "id": "pts-1796214866094-145",
     "cadre_id": "user-007",
     "cadre_name": "কামরুল ইসলাম বাবু",
@@ -82,6 +94,30 @@
     "reference_id": "cal-02",
     "verified_by": "ক্যালেন্ডার সিস্টেম",
     "created_at": "০২/১২/২০২৬, ১০:২৬ AM"
+  },
+  {
+    "id": "pts-1796287324351-440",
+    "cadre_id": "user-007",
+    "cadre_name": "টেস্ট কর্মী",
+    "action_type": "COMPLAINT_EVIDENCE",
+    "points": 40,
+    "title_bn": "প্রমাণসহ অভিযোগ ও সত্য উদঘাটন",
+    "description_bn": "প্রমাণসহ অভিযোগ দাখিল (#CASE-374): টেস্ট অভিযুক্ত",
+    "reference_id": "dos-1796287324351",
+    "verified_by": "ভিজিল্যান্স মনিটরিং",
+    "created_at": "০৩/১২/২০২৬, ০২:৪২ PM"
+  },
+  {
+    "id": "pts-1796287324360-83",
+    "cadre_id": "user-001",
+    "cadre_name": "মাহবুবউল আলম হানিফ",
+    "action_type": "FIELD_REPORT",
+    "points": 25,
+    "title_bn": "মাঠের কার্যক্রম রিপোর্ট জমা",
+    "description_bn": "বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় কার্যালয় • ২৩ বঙ্গবন্ধু এভিনিউ — উপস্থিতি 25 জন: 🎙️ ভয়েস অডিও মাঠ রিপোর্ট সংযুক্ত",
+    "reference_id": "ft-1796287324359",
+    "verified_by": "GPS ফিল্ড রিপোর্ট সিস্টেম",
+    "created_at": "০৩/১২/২০২৬, ০২:৪২ PM"
   },
   {
     "id": "pts-101",

@@ -76,6 +76,7 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
   const [filterSeverity, setFilterSeverity] = useState<string>('ALL');
   const [filterCategory, setFilterCategory] = useState<'ALL' | ComplaintCategory>('ALL');
   const [locationQuery, setLocationQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'KANBAN' | 'PERSON_TIMELINE'>('KANBAN');
 
   // New Complaint Modal State
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -251,9 +252,13 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
             d.union_name_bn,
             d.village_name_bn,
             d.accused_person_name,
+            d.accused_phone,
+            d.exact_statement_or_action,
+            d.witness_info,
             d.victim_name,
             d.incident_location,
             d.incident_type,
+            d.description,
           ]
             .filter(Boolean)
             .join(' ')
@@ -281,6 +286,88 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
 
   const oppressionCount = dossiers.filter((d) => d.complaint_category === 'FALSE_CASE_OPPRESSION').length;
   const sabotageCount = dossiers.filter((d) => (d.complaint_category || 'ANTI_PARTY_SABOTAGE') === 'ANTI_PARTY_SABOTAGE').length;
+  const speechCount = dossiers.filter((d) => d.complaint_category === 'ANTI_PARTY_SPEECH').length;
+  const activityLogCount = dossiers.filter((d) => d.complaint_category === 'PERSON_ACTIVITY_LOG').length;
+
+  const getCategoryMeta = (cat?: ComplaintCategory) => {
+    switch (cat) {
+      case 'ANTI_PARTY_SPEECH':
+        return {
+          label: '🗣️ বিপক্ষে কথা বলছে',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        };
+      case 'PERSON_ACTIVITY_LOG':
+        return {
+          label: '📋 কে কী করেছে',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+        };
+      case 'FALSE_CASE_OPPRESSION':
+        return {
+          label: '⚖️ মিথ্যা মামলা / অত্যাচার',
+          badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+        };
+      case 'ANTI_PARTY_SABOTAGE':
+      default:
+        return {
+          label: '🕵️ বিপক্ষে কাজ ও অন্তর্ঘাত',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+        };
+    }
+  };
+
+  const dossiersByPerson = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        personName: string;
+        role: string;
+        phone?: string;
+        socialLink?: string;
+        locationSummary: string;
+        items: AdverseDossier[];
+        counts: Record<ComplaintCategory, number>;
+      }
+    >();
+
+    for (const d of filteredDossiers) {
+      const rawName = (d.accused_person_name || 'অজ্ঞাত ব্যক্তি').trim();
+      const key = rawName.toLowerCase();
+      const cat: ComplaintCategory = d.complaint_category || 'ANTI_PARTY_SABOTAGE';
+      const existing = groups.get(key);
+      if (!existing) {
+        groups.set(key, {
+          key,
+          personName: rawName,
+          role: d.accused_person_role || 'অজ্ঞাত পরিচয়',
+          phone: d.accused_phone,
+          socialLink: d.social_profile_or_link,
+          locationSummary: d.unit_name_bn || d.incident_location || '',
+          items: [d],
+          counts: {
+            ANTI_PARTY_SPEECH: cat === 'ANTI_PARTY_SPEECH' ? 1 : 0,
+            ANTI_PARTY_SABOTAGE: cat === 'ANTI_PARTY_SABOTAGE' ? 1 : 0,
+            PERSON_ACTIVITY_LOG: cat === 'PERSON_ACTIVITY_LOG' ? 1 : 0,
+            FALSE_CASE_OPPRESSION: cat === 'FALSE_CASE_OPPRESSION' ? 1 : 0,
+          },
+        });
+      } else {
+        existing.items.push(d);
+        existing.counts[cat] += 1;
+        if (!existing.phone && d.accused_phone) existing.phone = d.accused_phone;
+        if (!existing.socialLink && d.social_profile_or_link) existing.socialLink = d.social_profile_or_link;
+      }
+    }
+
+    return Array.from(groups.values())
+      .map((g) => ({
+        ...g,
+        items: [...g.items].sort(
+          (a, b) => new Date(b.created_at || b.incident_date).getTime() - new Date(a.created_at || a.incident_date).getTime()
+        ),
+      }))
+      .sort((a, b) => b.items.length - a.items.length);
+  }, [filteredDossiers]);
 
   const handleExportDossiersCsv = () => {
     const headers = [
@@ -415,15 +502,14 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
             সব অভিযোগ ({dossiers.length})
           </button>
           <button
-            onClick={() => setFilterCategory('FALSE_CASE_OPPRESSION')}
+            onClick={() => setFilterCategory('ANTI_PARTY_SPEECH')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-              filterCategory === 'FALSE_CASE_OPPRESSION'
-                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30'
+              filterCategory === 'ANTI_PARTY_SPEECH'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Scale className="w-3.5 h-3.5" />
-            <span>মিথ্যা মামলা ও অত্যাচার ({oppressionCount})</span>
+            <span>🗣️ বিপক্ষে কথা বলছে ({speechCount})</span>
           </button>
           <button
             onClick={() => setFilterCategory('ANTI_PARTY_SABOTAGE')}
@@ -434,7 +520,52 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
             }`}
           >
             <UserX className="w-3.5 h-3.5" />
-            <span>দলের বিপক্ষে কাজ ও অন্তর্ঘাত ({sabotageCount})</span>
+            <span>বিপক্ষে কাজ ({sabotageCount})</span>
+          </button>
+          <button
+            onClick={() => setFilterCategory('PERSON_ACTIVITY_LOG')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              filterCategory === 'PERSON_ACTIVITY_LOG'
+                ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span>📋 কে কী করেছে ({activityLogCount})</span>
+          </button>
+          <button
+            onClick={() => setFilterCategory('FALSE_CASE_OPPRESSION')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              filterCategory === 'FALSE_CASE_OPPRESSION'
+                ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Scale className="w-3.5 h-3.5" />
+            <span>মিথ্যা মামলা ({oppressionCount})</span>
+          </button>
+        </div>
+
+        {/* View Mode Switcher: Kanban vs Person Timeline */}
+        <div className="flex items-center gap-1.5 bg-obsidian-950 p-1 rounded-xl border border-slate-800 shrink-0">
+          <button
+            onClick={() => setViewMode('KANBAN')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'KANBAN'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            📋 ক্যানবান বোর্ড
+          </button>
+          <button
+            onClick={() => setViewMode('PERSON_TIMELINE')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              viewMode === 'PERSON_TIMELINE'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            🔍 ব্যক্তি-ভিত্তিক: কে কী করেছে ({dossiersByPerson.length} জন)
           </button>
         </div>
 
@@ -463,8 +594,121 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
         </div>
       </div>
 
-      {/* 4-Column Kanban Board */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {viewMode === 'PERSON_TIMELINE' ? (
+        <div className="space-y-4">
+          {dossiersByPerson.length === 0 ? (
+            <div className="rounded-2xl bg-obsidian-900 border border-slate-800 p-10 text-center text-slate-400 text-sm">
+              কোনো ব্যক্তির তথ্য বা রিপোর্ট পাওয়া যায়নি।
+            </div>
+          ) : (
+            dossiersByPerson.map((person) => (
+              <div
+                key={person.key}
+                className="rounded-2xl bg-obsidian-900 border border-slate-800 p-4 sm:p-5 space-y-4"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-black text-white">👤 {person.personName}</h3>
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
+                        {person.role}
+                      </span>
+                      {person.phone && (
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">
+                          📞 {person.phone}
+                        </span>
+                      )}
+                      {person.socialLink && (
+                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate max-w-[220px]">
+                          🔗 {person.socialLink}
+                        </span>
+                      )}
+                    </div>
+                    {person.locationSummary && (
+                      <p className="text-xs text-slate-400 mt-1">📍 {person.locationSummary}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-white">
+                      মোট রিপোর্ট: {person.items.length}
+                    </span>
+                    {person.counts.ANTI_PARTY_SPEECH > 0 && (
+                      <span className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        🗣️ বিপক্ষে কথা ({person.counts.ANTI_PARTY_SPEECH})
+                      </span>
+                    )}
+                    {person.counts.ANTI_PARTY_SABOTAGE > 0 && (
+                      <span className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        🕵️ বিপক্ষে কাজ ({person.counts.ANTI_PARTY_SABOTAGE})
+                      </span>
+                    )}
+                    {person.counts.PERSON_ACTIVITY_LOG > 0 && (
+                      <span className="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                        📋 কাজ রেকর্ড ({person.counts.PERSON_ACTIVITY_LOG})
+                      </span>
+                    )}
+                    {person.counts.FALSE_CASE_OPPRESSION > 0 && (
+                      <span className="px-2 py-1 rounded-lg bg-orange-500/20 text-orange-300 border border-orange-500/30">
+                        ⚖️ মামলা/অত্যাচার ({person.counts.FALSE_CASE_OPPRESSION})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pl-3 border-l-2 border-slate-700/80">
+                  {person.items.map((dossier) => {
+                    const meta = getCategoryMeta(dossier.complaint_category);
+                    return (
+                      <div
+                        key={dossier.id}
+                        className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 hover:border-slate-600 transition-colors"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`text-[10.5px] px-2 py-0.5 rounded-md border font-bold ${meta.badgeClass}`}>
+                              {meta.label}
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              #{dossier.case_number} • 📅 {dossier.incident_date}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              • তথ্যদাতা: {dossier.is_anonymous ? 'গোপন কর্মী' : dossier.reporter_name || 'মাঠ কর্মী'}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => setActiveInspectorDossier(dossier)}
+                            className="text-[11px] text-emerald-400 hover:underline font-bold flex items-center gap-0.5"
+                          >
+                            বিস্তারিত ও প্রমাণ ({dossier.evidence_files?.length || dossier.evidence_urls.length}) <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        {dossier.exact_statement_or_action && (
+                          <div className="mb-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 font-semibold">
+                            💬 “{dossier.exact_statement_or_action}”
+                          </div>
+                        )}
+
+                        <p className="text-xs text-slate-200 leading-relaxed">{dossier.description}</p>
+
+                        {dossier.witness_info && (
+                          <p className="text-[11px] text-slate-400 mt-1.5">
+                            👁️ সাক্ষী: {dossier.witness_info}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
+          {/* 4-Column Kanban Board */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {COLUMNS.map((col) => {
           const colDossiers = dossiersByStatus[col.id] || [];
           return (
@@ -607,6 +851,8 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
           itemLabelBn="টি অভিযোগ / ডসিয়ার"
         />
       </div>
+        </>
+      )}
 
       {/* ==================================================================== */}
       {/* MODAL 1: SUBMIT NEW VILLAGE / UNION COMPLAINT WITH REAL PHOTO UPLOAD */}
