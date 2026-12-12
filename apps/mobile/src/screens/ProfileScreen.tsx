@@ -75,17 +75,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [ptsTotalPages, setPtsTotalPages] = useState(1);
   const [loadingPts, setLoadingPts] = useState(false);
   const [hierarchyStats, setHierarchyStats] = useState<Awaited<ReturnType<typeof mobileApi.getHierarchyStats>>>(null);
-  const [showPerfDetails, setShowPerfDetails] = useState(false);
+  const [activeHierarchyPanel, setActiveHierarchyPanel] = useState<'NONE' | 'PERF' | 'ONLINE' | 'PENDING'>('NONE');
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+
+  const reloadHierarchyStats = useCallback(() => {
+    mobileApi.getHierarchyStats(currentUser.id).then((res) => {
+      if (res) setHierarchyStats(res);
+    });
+  }, [currentUser.id]);
 
   useEffect(() => {
-    let mounted = true;
-    mobileApi.getHierarchyStats(currentUser.id).then((res) => {
-      if (mounted && res) setHierarchyStats(res);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [currentUser.id]);
+    reloadHierarchyStats();
+  }, [reloadHierarchyStats]);
+
+  const handleMobileApproval = async (applicantId: string, applicantName: string, status: 'APPROVED' | 'REJECTED') => {
+    setApprovingId(applicantId);
+    try {
+      const updated = await mobileApi.approveOrRejectCadre(applicantId, {
+        status,
+        approver_id: currentUser.id,
+        approver_name: currentUser.full_name,
+        approver_role: currentUser.designation_bn || ROLE_LABELS_BN[currentUser.role],
+        approver_unit: currentUser.unit_name_bn,
+        approval_note: status === 'APPROVED' ? 'মোবাইল অ্যাপ থেকে নেতা কর্তৃক অনুমোদিত' : 'তথ্য অসঙ্গতির কারণে বাতিল',
+      });
+      if (updated) {
+        Alert.alert(
+          status === 'APPROVED' ? '✅ অনুমোদিত হয়েছে' : '✕ বাতিল হয়েছে',
+          `${applicantName}-এর আবেদন ${status === 'APPROVED' ? 'অ্যাপ্রুভ' : 'বাতিল'} করা হয়েছে।`
+        );
+        reloadHierarchyStats();
+      } else {
+        Alert.alert('ব্যর্থ হয়েছে', 'সার্ভারে সংযোগ পাওয়া যায়নি বা আপনার অনুমোদনের অনুমতি নেই।');
+      }
+    } finally {
+      setApprovingId(null);
+    }
+  };
 
   // Self-Service Edit Profile & Photo Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -344,11 +370,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           {hierarchyStats && hierarchyStats.viewer.rank >= 3 && (
             <TouchableOpacity
-              onPress={() => setShowPerfDetails((v) => !v)}
+              onPress={() => setActiveHierarchyPanel((v) => (v === 'PERF' ? 'NONE' : 'PERF'))}
               style={{ backgroundColor: '#052e16', borderWidth: 1, borderColor: '#10b98155', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 }}
             >
               <Text style={{ color: '#6ee7b7', fontSize: 10.5, fontWeight: '800' }}>
-                {showPerfDetails ? 'বন্ধ করুন' : 'পারফরম্যান্স দেখুন'}
+                {activeHierarchyPanel === 'PERF' ? 'বন্ধ করুন' : 'পারফরম্যান্স দেখুন'}
               </Text>
             </TouchableOpacity>
           )}
@@ -361,21 +387,83 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </Text>
             <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: '700', marginTop: 2 }}>👥 অধীনে মোট</Text>
           </View>
-          <View style={{ flex: 1, backgroundColor: '#052e16', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#10b98155', alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={() => setActiveHierarchyPanel((v) => (v === 'ONLINE' ? 'NONE' : 'ONLINE'))}
+            style={{ flex: 1, backgroundColor: '#052e16', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#10b98155', alignItems: 'center' }}
+          >
             <Text style={{ color: '#34d399', fontSize: 16, fontWeight: '900' }}>
               {hierarchyStats ? hierarchyStats.summary.subordinates_online : '—'}
             </Text>
             <Text style={{ color: '#6ee7b7', fontSize: 10, fontWeight: '700', marginTop: 2 }}>🟢 এখন অনলাইনে</Text>
-          </View>
-          <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#f59e0b44', alignItems: 'center' }}>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setActiveHierarchyPanel((v) => (v === 'PENDING' ? 'NONE' : 'PENDING'))}
+            style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#f59e0b44', alignItems: 'center' }}
+          >
             <Text style={{ color: '#fbbf24', fontSize: 16, fontWeight: '900' }}>
               {hierarchyStats ? hierarchyStats.summary.pending_approvals : '—'}
             </Text>
             <Text style={{ color: '#fcd34d', fontSize: 10, fontWeight: '700', marginTop: 2 }}>⏳ অনুমোদন বাকি</Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
-        {showPerfDetails && hierarchyStats && (
+        {activeHierarchyPanel === 'ONLINE' && hierarchyStats && (
+          <View style={{ marginTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 10 }}>
+            <Text style={{ color: '#34d399', fontSize: 11.5, fontWeight: '900' }}>
+              🟢 এই মুহূর্তে অনলাইনে আছেন ({hierarchyStats.online_users_list?.length || 0} জন)
+            </Text>
+            {!hierarchyStats.online_users_list || hierarchyStats.online_users_list.length === 0 ? (
+              <Text style={{ color: '#64748b', fontSize: 11 }}>গত ১০ মিনিটে কোনো অধীনস্থ কর্মী অনলাইনে পাওয়া যায়নি।</Text>
+            ) : (
+              hierarchyStats.online_users_list.slice(0, 10).map((ou) => (
+                <View key={ou.id} style={{ backgroundColor: '#080d1a', borderRadius: 10, padding: 8, borderWidth: 1, borderColor: '#1e293b' }}>
+                  <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>🟢 {ou.full_name}</Text>
+                  <Text style={{ color: '#34d399', fontSize: 10 }}>{ou.role_label_bn}</Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 10 }}>📍 {ou.location_label_bn}</Text>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+
+        {activeHierarchyPanel === 'PENDING' && hierarchyStats && hierarchyStats.viewer.rank >= 3 && (
+          <View style={{ marginTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 10 }}>
+            <Text style={{ color: '#fbbf24', fontSize: 11.5, fontWeight: '900' }}>
+              ⏳ অনুমোদনের অপেক্ষায় ({hierarchyStats.pending_approvals_list?.length || 0} জন)
+            </Text>
+            {!hierarchyStats.pending_approvals_list || hierarchyStats.pending_approvals_list.length === 0 ? (
+              <Text style={{ color: '#64748b', fontSize: 11 }}>আপনার এলাকায় কোনো পেন্ডিং আবেদন নেই।</Text>
+            ) : (
+              hierarchyStats.pending_approvals_list.map((pa) => (
+                <View key={pa.id} style={{ backgroundColor: '#080d1a', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#f59e0b44', gap: 6 }}>
+                  <View>
+                    <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>{pa.full_name} ({pa.phone})</Text>
+                    <Text style={{ color: '#fcd34d', fontSize: 10 }}>{pa.role_label_bn}</Text>
+                    <Text style={{ color: '#94a3b8', fontSize: 10 }}>📍 {pa.location_label_bn}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      disabled={approvingId === pa.id}
+                      onPress={() => handleMobileApproval(pa.id, pa.full_name, 'APPROVED')}
+                      style={{ flex: 1, backgroundColor: '#059669', paddingVertical: 7, borderRadius: 8, alignItems: 'center' }}
+                    >
+                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>✓ অ্যাপ্রুভ করুন</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      disabled={approvingId === pa.id}
+                      onPress={() => handleMobileApproval(pa.id, pa.full_name, 'REJECTED')}
+                      style={{ backgroundColor: '#4c0519', borderWidth: 1, borderColor: '#e11d4866', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, alignItems: 'center' }}
+                    >
+                      <Text style={{ color: '#fda4af', fontSize: 11, fontWeight: '800' }}>✕ বাতিল</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        )}
+
+        {activeHierarchyPanel === 'PERF' && hierarchyStats && (
           <View style={{ marginTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 10 }}>
             <Text style={{ color: '#fbbf24', fontSize: 11.5, fontWeight: '900' }}>
               🏆 সেরা পারফর্মার ও কে কতজন যুক্ত করেছেন

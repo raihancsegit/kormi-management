@@ -1661,6 +1661,25 @@ export const api = {
       approved_count: number;
       online_under_them: number;
     }[];
+    online_users_list: {
+      id: string;
+      full_name: string;
+      role: string;
+      role_label_bn: string;
+      location_label_bn: string;
+      phone: string;
+      last_active_at?: string;
+    }[];
+    pending_approvals_list: {
+      id: string;
+      full_name: string;
+      phone: string;
+      role: string;
+      role_label_bn: string;
+      designation_bn: string;
+      location_label_bn: string;
+      joined_at?: string;
+    }[];
   } | null> => {
     try {
       const res = await fetch(`${API_BASE}/hierarchy/stats?requesterId=${encodeURIComponent(requesterId)}`, {
@@ -1670,5 +1689,29 @@ export const api = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  promoteCadreRole: async (
+    targetId: string,
+    payload: {
+      actor_id: string;
+      role: string;
+      designation_bn?: string;
+      constituency_name_bn?: string;
+      constituency_upazilas?: string[];
+    }
+  ): Promise<{ ok: boolean; data?: CadreUser; message?: string }> => {
+    try {
+      const res = await fetch(`${API_BASE}/cadres/${encodeURIComponent(targetId)}/role`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      const json = await res.json().catch(() => ({}));
+      return { ok: res.ok, data: json.data, message: json.message || json.error };
+    } catch {
+      return { ok: false, message: 'সার্ভার সংযোগ ব্যর্থ হয়েছে।' };
+    }
   }
 };

@@ -490,6 +490,53 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handlePrintPersonCardsPdf = () => {
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (!win) return;
+    const esc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const cardsHtml = dossiersByPerson
+      .map(
+        (p) => `
+        <div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:14px;page-break-inside:avoid;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:6px;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:15px;">${esc(p.personName)}</strong>
+              <span style="font-size:12px;color:#475569;"> (${esc(p.role)})</span>
+              ${p.identifier ? `<div style="font-size:11px;color:#334155;">পরিচিতি: ${esc(p.identifier)}</div>` : ''}
+            </div>
+            <div style="font-size:12px;font-weight:700;color:#b91c1c;">মোট রিপোর্ট: ${p.items.length}</div>
+          </div>
+          <div style="font-size:12px;margin-bottom:8px;">
+            <strong>বাসা:</strong> ${esc(p.homeAddress || p.locationSummary || 'উল্লেখ নেই')} |
+            <strong>ইউনিয়ন/ওয়ার্ড:</strong> ${esc(p.unionWard || 'উল্লেখ নেই')} |
+            <strong>কে জানে:</strong> ${esc(p.whoKnowsList.join(', ') || 'উল্লেখ নেই')}
+            ${p.phone ? ` | <strong>মোবাইল:</strong> ${esc(p.phone)}` : ''}
+          </div>
+          ${p.items
+            .map(
+              (d) => `<div style="background:#f8fafc;border-left:3px solid #dc2626;padding:6px 10px;margin-top:6px;font-size:12px;">
+                <div><strong>${esc(getCategoryMeta(d.complaint_category).label)}</strong> • ${esc(d.incident_date)} (#${esc(d.case_number)})</div>
+                ${d.exact_statement_or_action ? `<div style="color:#92400e;margin-top:2px;">“${esc(d.exact_statement_or_action)}”</div>` : ''}
+                <div style="margin-top:2px;">${esc(d.description)}</div>
+              </div>`
+            )
+            .join('')}
+        </div>`
+      )
+      .join('');
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>কে কী করেছে — ব্যক্তি-ভিত্তিক রিপোর্ট</title></head><body style="font-family:sans-serif;padding:24px;color:#0f172a;">
+      <h2 style="margin:0 0 4px;">বাংলাদেশ আওয়ামী লীগ — ব্যক্তি-ভিত্তিক রিপোর্ট (কে কী করেছে)</h2>
+      <p style="margin:0 0 16px;font-size:12px;color:#475569;">রিপোর্ট প্রিন্টকারী: ${esc(currentUser.full_name)} • তারিখ: ${new Date().toLocaleDateString('bn-BD')} • মোট ব্যক্তি: ${dossiersByPerson.length} জন</p>
+      ${cardsHtml || '<p>কোনো তথ্য পাওয়া যায়নি।</p>'}
+      <script>window.onload=function(){window.print();}</script>
+    </body></html>`);
+    win.document.close();
+  };
+
   const handleStatusChange = (dossierId: string, newStatus: CaseStatus) => {
     onUpdateStatus(dossierId, newStatus, newNoteText || undefined);
     if (activeInspectorDossier && activeInspectorDossier.id === dossierId) {
@@ -641,6 +688,16 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
           >
             🔍 ব্যক্তি-ভিত্তিক: কে কী করেছে ({dossiersByPerson.length} জন)
           </button>
+          {viewMode === 'PERSON_TIMELINE' && dossiersByPerson.length > 0 && (
+            <button
+              type="button"
+              onClick={handlePrintPersonCardsPdf}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+              title="কে কী করেছে — ব্যক্তি তালিকা প্রিন্ট বা PDF সেভ করুন"
+            >
+              🖨️ PDF প্রিন্ট
+            </button>
+          )}
         </div>
 
         {/* Village/Union Search + Severity */}
@@ -693,6 +750,11 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                           <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
                             {person.role}
                           </span>
+                          {(person.counts.ANTI_PARTY_SPEECH + person.counts.ANTI_PARTY_SABOTAGE + person.counts.FALSE_CASE_OPPRESSION >= 3) && (
+                            <span className="text-[10.5px] px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-200 border border-rose-500/50 font-black animate-pulse">
+                              ⚠️ উচ্চ ঝুঁকি / শোকজ প্রাপ্য
+                            </span>
+                          )}
                         </div>
                         {person.identifier && (
                           <p className="text-xs text-amber-300/90 font-semibold mt-0.5">

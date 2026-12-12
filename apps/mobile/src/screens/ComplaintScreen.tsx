@@ -65,6 +65,21 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const [attachedPhotos, setAttachedPhotos] = useState<{ name: string; url: string }[]>([]);
   const [voiceNote, setVoiceNote] = useState<{ dataUrl: string; durationSec: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [priorReportInfo, setPriorReportInfo] = useState<{ count: number; latest_date?: string | null } | null>(null);
+
+  useEffect(() => {
+    const q = accusedName.trim();
+    if (q.length < 3) {
+      setPriorReportInfo(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      mobileApi.checkPersonReportCount(q, currentUser.id).then((res) => {
+        setPriorReportInfo(res.count > 0 ? res : null);
+      });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [accusedName, currentUser.id]);
 
   const handleAttachPhoto = async (useCamera = false) => {
     const outcome = useCamera
@@ -353,6 +368,24 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               placeholder="অভিযুক্ত ব্যক্তি বা চক্রের নাম লিখুন *"
               placeholderTextColor="#64748b"
             />
+            {priorReportInfo && priorReportInfo.count > 0 && (
+              <View
+                style={{
+                  backgroundColor: '#78350f33',
+                  borderWidth: 1,
+                  borderColor: '#f59e0b66',
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  marginTop: 6,
+                }}
+              >
+                <Text style={{ color: '#fcd34d', fontSize: 11, fontWeight: '800' }}>
+                  ℹ️ এই ব্যক্তির নামে আপনার এলাকায় আগে থেকেই {priorReportInfo.count}টি তথ্য/রিপোর্ট জমা আছে
+                  {priorReportInfo.latest_date ? ` (সর্বশেষ: ${priorReportInfo.latest_date})` : ''}।
+                </Text>
+              </View>
+            )}
 
             {category === 'FALSE_CASE_OPPRESSION' && (
               <>

@@ -1020,7 +1020,7 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/cadres/${cadreId}/approval`, {
         method: 'POST',
-        headers: API_HEADERS,
+        headers: getHeaders(),
         body: JSON.stringify(payload),
       });
       if (res.ok) {
@@ -2278,6 +2278,25 @@ export const mobileApi = {
       approved_count: number;
       online_under_them: number;
     }[];
+    online_users_list: {
+      id: string;
+      full_name: string;
+      role: UserRole;
+      role_label_bn: string;
+      location_label_bn: string;
+      phone: string;
+      last_active_at?: string;
+    }[];
+    pending_approvals_list: {
+      id: string;
+      full_name: string;
+      phone: string;
+      role: UserRole;
+      role_label_bn: string;
+      designation_bn: string;
+      location_label_bn: string;
+      joined_at?: string;
+    }[];
   } | null> => {
     try {
       const res = await fetch(`${activeApiBase}/hierarchy/stats?requesterId=${encodeURIComponent(requesterId)}`, {
@@ -2286,5 +2305,22 @@ export const mobileApi = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  checkPersonReportCount: async (
+    name: string,
+    requesterId: string
+  ): Promise<{ count: number; latest_date?: string | null }> => {
+    try {
+      const res = await fetch(
+        `${activeApiBase}/dossiers/person-summary?name=${encodeURIComponent(name)}&requesterId=${encodeURIComponent(requesterId)}`,
+        { headers: getHeaders() }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return json.data || { count: 0 };
+      }
+    } catch {}
+    return { count: 0 };
   },
 };

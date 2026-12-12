@@ -32,6 +32,7 @@ import {
   PartyWing,
   PointActivityEntry,
   ROLE_LABELS_BN,
+  ROLE_RANK_MAP,
   UserRole,
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
@@ -156,6 +157,19 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newBloodGroup, setNewBloodGroup] = useState('O+');
   const [hierarchyStats, setHierarchyStats] = useState<Awaited<ReturnType<typeof api.getHierarchyStats>>>(null);
   const [showPerfPanel, setShowPerfPanel] = useState(false);
+  const [showOnlineList, setShowOnlineList] = useState(false);
+  const [promoRoleDraft, setPromoRoleDraft] = useState<UserRole>('CADRE_VILLAGE');
+  const [promoConstituencyDraft, setPromoConstituencyDraft] = useState('');
+  const [promoUpazilasDraft, setPromoUpazilasDraft] = useState('');
+  const [promoSaving, setPromoSaving] = useState(false);
+
+  useEffect(() => {
+    if (activeCadreForModal) {
+      setPromoRoleDraft(activeCadreForModal.role);
+      setPromoConstituencyDraft(activeCadreForModal.constituency_name_bn || '');
+      setPromoUpazilasDraft((activeCadreForModal.constituency_upazilas || []).join(', '));
+    }
+  }, [activeCadreForModal?.id]);
 
   useEffect(() => {
     const reqId = currentUser?.id || 'user-001';
@@ -590,10 +604,15 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 <span className="text-slate-400">👥 অধীনে মোট: </span>
                 <strong className="text-white">{hierarchyStats.summary.subordinates_total} জন</strong>
               </div>
-              <div className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/35 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowOnlineList((v) => !v)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/35 text-xs transition-colors"
+                title="অনলাইনে থাকা অধীনস্থ কর্মীদের তালিকা দেখুন"
+              >
                 <span className="text-emerald-300">🟢 এখন অনলাইনে: </span>
-                <strong className="text-emerald-200">{hierarchyStats.summary.subordinates_online} জন</strong>
-              </div>
+                <strong className="text-emerald-200">{hierarchyStats.summary.subordinates_online} জন {showOnlineList ? '▲' : '▼'}</strong>
+              </button>
               <div className="px-3 py-1.5 rounded-xl bg-amber-950/40 border border-amber-500/30 text-xs">
                 <span className="text-amber-300">⏳ অনুমোদন বাকি: </span>
                 <strong className="text-amber-200">{hierarchyStats.summary.pending_approvals} জন</strong>
@@ -607,6 +626,27 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               </button>
             </div>
           </div>
+
+          {showOnlineList && (
+            <div className="rounded-xl bg-obsidian-950 border border-emerald-500/30 p-3 space-y-2">
+              <div className="text-xs font-black text-emerald-300">
+                🟢 এই মুহূর্তে অনলাইনে থাকা অধীনস্থ টিম ({hierarchyStats.online_users_list?.length || 0} জন)
+              </div>
+              {!hierarchyStats.online_users_list || hierarchyStats.online_users_list.length === 0 ? (
+                <p className="text-[11px] text-slate-400">গত ১০ মিনিটে কোনো অধীনস্থ কর্মী অনলাইনে পাওয়া যায়নি।</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-1">
+                  {hierarchyStats.online_users_list.map((ou) => (
+                    <div key={ou.id} className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-2 text-[11px]">
+                      <div className="font-bold text-white truncate">🟢 {ou.full_name}</div>
+                      <div className="text-[10px] text-emerald-300 truncate">{ou.role_label_bn}</div>
+                      <div className="text-[10px] text-slate-400 truncate">📍 {ou.location_label_bn}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {showPerfPanel && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-3 border-t border-slate-800/80">
@@ -1235,6 +1275,92 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Role Promotion & MP Constituency Assignment (Strict RBAC) */}
+            {(() => {
+              const actorRole = currentUser?.role || 'HIGH_COMMAND_CENTRAL';
+              const actorRank = ROLE_RANK_MAP[actorRole] ?? 0;
+              const targetRank = ROLE_RANK_MAP[activeCadreForModal.role] ?? 0;
+              const isTop = actorRole === 'PRIME_MINISTER' || actorRole === 'HIGH_COMMAND_CENTRAL';
+              const canPromote =
+                activeCadreForModal.id !== currentUser?.id &&
+                (isTop || (actorRank >= 4 && actorRank > targetRank));
+              if (!canPromote) return null;
+
+              const selectableRoles = (Object.keys(ROLE_LABELS_BN) as UserRole[]).filter((r) => {
+                if (r === 'PUBLIC_CITIZEN') return false;
+                if (isTop) return true;
+                return (ROLE_RANK_MAP[r] ?? 0) < actorRank;
+              });
+
+              return (
+                <div className="rounded-2xl bg-obsidian-950 border border-indigo-500/35 p-3.5 space-y-2.5 text-xs">
+                  <div className="font-black text-indigo-300">⬆️ রোল প্রমোশন ও আসন অ্যাসাইনমেন্ট</div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={promoRoleDraft}
+                      onChange={(e) => setPromoRoleDraft(e.target.value as UserRole)}
+                      className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 text-xs focus:outline-none focus:border-indigo-500"
+                    >
+                      {selectableRoles.map((r) => (
+                        <option key={r} value={r}>
+                          {ROLE_LABELS_BN[r]}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={promoSaving}
+                      onClick={async () => {
+                        setPromoSaving(true);
+                        try {
+                          const upzList = promoUpazilasDraft
+                            .split(',')
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          const res = await api.promoteCadreRole(activeCadreForModal.id, {
+                            actor_id: currentUser?.id || 'user-001',
+                            role: promoRoleDraft,
+                            designation_bn: ROLE_LABELS_BN[promoRoleDraft],
+                            constituency_name_bn: promoRoleDraft === 'MP_CONSTITUENCY' ? promoConstituencyDraft.trim() : undefined,
+                            constituency_upazilas: promoRoleDraft === 'MP_CONSTITUENCY' ? upzList : undefined,
+                          });
+                          if (res.ok && res.data) {
+                            onUpdateStatus(activeCadreForModal.id, res.data);
+                            setActiveCadreForModal(res.data);
+                            setActionSuccessMsg(res.message || 'রোল সফলভাবে আপডেট হয়েছে!');
+                            setTimeout(() => setActionSuccessMsg(null), 4000);
+                          }
+                        } finally {
+                          setPromoSaving(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold shrink-0 disabled:opacity-50"
+                    >
+                      {promoSaving ? 'সংরক্ষণ হচ্ছে...' : 'রোল সেভ করুন'}
+                    </button>
+                  </div>
+                  {promoRoleDraft === 'MP_CONSTITUENCY' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={promoConstituencyDraft}
+                        onChange={(e) => setPromoConstituencyDraft(e.target.value)}
+                        placeholder="আসন (যেমন: রাজশাহী-৩)"
+                        className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100"
+                      />
+                      <input
+                        type="text"
+                        value={promoUpazilasDraft}
+                        onChange={(e) => setPromoUpazilasDraft(e.target.value)}
+                        placeholder="উপজেলাসমূহ কমা দিয়ে (যেমন: পবা, মোহনপুর)"
+                        className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Quick Wing / Associate Organization Reassignment */}
             <div className="p-3 rounded-2xl bg-obsidian-950 border border-slate-800 flex items-center justify-between gap-2 text-xs">

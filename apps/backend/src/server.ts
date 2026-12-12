@@ -1810,6 +1810,30 @@ const server = http.createServer(async (req, res) => {
         dbStore.getDossiers().filter((d) => viewerRank >= 8 || matchesLeaderJurisdiction(viewer, d)).length +
         allTasks.filter((t) => viewerRank >= 8 || subIds.has(t.cadre_id) || t.cadre_id === viewer.id).length;
 
+      const onlineUsersList = onlineSubs.slice(0, 50).map((u) => ({
+        id: u.id,
+        full_name: u.full_name,
+        role: u.role,
+        role_label_bn: ROLE_LABELS[u.role],
+        location_label_bn: formatLoc(u),
+        phone: viewerRank >= 4 || !u.hide_phone ? u.phone : '🔒 গোপন',
+        last_active_at: u.last_active_at
+      }));
+
+      const pendingApprovalsList =
+        viewerRank >= 3
+          ? pendingSubs.slice(0, 30).map((u) => ({
+              id: u.id,
+              full_name: u.full_name,
+              phone: u.phone,
+              role: u.role,
+              role_label_bn: ROLE_LABELS[u.role],
+              designation_bn: u.designation_bn || ROLE_LABELS[u.role],
+              location_label_bn: formatLoc(u),
+              joined_at: u.joined_at
+            }))
+          : [];
+
       return sendJson(res, 200, {
         success: true,
         data: {
@@ -1829,13 +1853,73 @@ const server = http.createServer(async (req, res) => {
           },
           location_breakdown: Array.from(areaMap.values()).sort((a, b) => b.total_cadres - a.total_cadres),
           top_performers: topPerformers,
-          leader_recruitment: leaderRecruitment
+          leader_recruitment: leaderRecruitment,
+          online_users_list: onlineUsersList,
+          pending_approvals_list: pendingApprovalsList
         }
       });
     }
 
+    // 6C. Role Promotion & MP Constituency Assignment (Strict RBAC + Jurisdiction Check)
+    if (pathname.startsWith('/api/cadres/') && pathname.endsWith('/role') && (method === 'POST' || method === 'PATCH')) {
+      const targetId = pathname.split('/')[3];
+      const target = dbStore.getUserById(targetId);
+      if (!target) {
+        return sendJson(res, 404, { success: false, error: 'কর্মী পাওয়া যায়নি।' });
+      }
+      const body = await parseJsonBody(req);
+      const actorId = authToken?.sub || body.actor_id || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      if (!actor) {
+        return sendJson(res, 403, { success: false, error: 'অনুমোদনকারী নেতার পরিচয় পাওয়া যায়নি।' });
+      }
+      const newRole = body.role as UserRole;
+      if (!newRole || !(newRole in ROLE_RANK)) {
+        return sendJson(res, 400, { success: false, error: 'সঠিক সাংগঠনিক রোল নির্বাচন করুন।' });
+      }
+      const actorRank = ROLE_RANK[actor.role] ?? 0;
+      const targetRank = ROLE_RANK[target.role] ?? 0;
+      const nextRank = ROLE_RANK[newRole] ?? 0;
+      if (!isTopCommand(actor.role)) {
+        if (actorRank < 4) {
+          return sendJson(res, 403, { success: false, error: 'শুধুমাত্র উপজেলা/এমপি/জেলা/বিভাগ/কেন্দ্রীয় নেতৃত্ব পদোন্নতি দিতে পারবেন।' });
+        }
+        if (actor.id === target.id || targetRank >= actorRank || nextRank >= actorRank) {
+          return sendJson(res, 403, { success: false, error: 'আপনার নিজ পদমর্যাদার সমান বা উপরের রোল প্রদান করা যাবে না।' });
+        }
+        if (!matchesLeaderJurisdiction(actor, target)) {
+          return sendJson(res, 403, { success: false, error: '🔒 শুধুমাত্র আপনার নিজ এলাকার অধীনস্থ কর্মীদের পদোন্নতি দিতে পারবেন।' });
+        }
+      }
+
+      target.role = newRole;
+      if (body.designation_bn) target.designation_bn = String(body.designation_bn).trim();
+      if (newRole === 'MP_CONSTITUENCY') {
+        if (body.constituency_name_bn !== undefined) target.constituency_name_bn = String(body.constituency_name_bn).trim();
+        if (Array.isArray(body.constituency_upazilas)) {
+          target.constituency_upazilas = body.constituency_upazilas.map((s: any) => String(s).trim()).filter(Boolean);
+        }
+      }
+      saveCadresToDisk();
+      dbStore.addNotification({
+        target_user_id: target.id,
+        title_bn: '🎖️ আপনার সাংগঠনিক দায়িত্ব আপডেট হয়েছে!',
+        body_bn: `নতুন রোল: ${body.designation_bn || newRole} (আপডেটকারী: ${actor.full_name})`,
+        category: 'APPROVAL',
+        sender_id: actor.id,
+        sender_name: actor.full_name,
+        link_tab: 'profile'
+      });
+      saveNotificationsToDisk();
+      return sendJson(res, 200, {
+        success: true,
+        message: `${target.full_name}-এর রোল সফলভাবে আপডেট করা হয়েছে।`,
+        data: target
+      });
+    }
+
     // 7. Cadre Single
-    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && method === 'GET') {
+    if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && !pathname.endsWith('/role') && method === 'GET') {
       const id = pathname.replace('/api/cadres/', '');
       const cadre = dbStore.getUserById(id);
       if (!cadre) {
@@ -2133,6 +2217,36 @@ const server = http.createServer(async (req, res) => {
         );
       }
       return sendJson(res, 201, { success: true, data: result });
+    }
+
+    // 12B. Person Duplicate / Prior Report Check (Scoped to Requester Jurisdiction)
+    if (pathname === '/api/dossiers/person-summary' && method === 'GET') {
+      const nameQuery = (urlObj.searchParams.get('name') || '').trim().toLowerCase();
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      if (!nameQuery || nameQuery.length < 2) {
+        return sendJson(res, 200, { success: true, data: { count: 0 } });
+      }
+      const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
+      const viewerRank = viewer ? (ROLE_RANK[viewer.role] ?? 0) : 0;
+      const matched = dbStore.getDossiers().filter((d) => {
+        const accused = (d.accused_person_name || '').trim().toLowerCase();
+        if (!accused.includes(nameQuery) && !nameQuery.includes(accused)) return false;
+        if (!viewer) return false;
+        if (isTopCommand(viewer.role)) return true;
+        if (viewerRank >= 3) return matchesLeaderJurisdiction(viewer, d);
+        return (
+          d.reporter_id === viewer.id ||
+          (d as any).submitted_by_owner_id === viewer.id ||
+          (Boolean(viewer.union_name_bn) && areaMatches(viewer.union_name_bn, d.union_name_bn))
+        );
+      });
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          count: matched.length,
+          latest_date: matched[0]?.incident_date || null
+        }
+      });
     }
 
     // 12. Adverse Dossiers (Paginated + Strict Role/Area Isolation!)
