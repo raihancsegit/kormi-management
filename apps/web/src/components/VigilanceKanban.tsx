@@ -94,6 +94,13 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
   const [formFirNumber, setFormFirNumber] = useState<string>('');
   const [formAccusedName, setFormAccusedName] = useState<string>('');
   const [formAccusedRole, setFormAccusedRole] = useState<string>('');
+  const [formAccusedIdentifier, setFormAccusedIdentifier] = useState<string>('');
+  const [formAccusedHomeAddress, setFormAccusedHomeAddress] = useState<string>('');
+  const [formAccusedUnionWard, setFormAccusedUnionWard] = useState<string>('');
+  const [formAccusedPhone, setFormAccusedPhone] = useState<string>('');
+  const [formSocialLink, setFormSocialLink] = useState<string>('');
+  const [formExactStatementOrAction, setFormExactStatementOrAction] = useState<string>('');
+  const [formWhoKnows, setFormWhoKnows] = useState<string>('');
   const [formIncidentType, setFormIncidentType] = useState<string>('মিথ্যা মামলা ও পুলিশি হয়রানি');
   const [formIncidentDate, setFormIncidentDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [formIncidentLocation, setFormIncidentLocation] = useState<string>('');
@@ -116,10 +123,38 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
     if (cat === 'FALSE_CASE_OPPRESSION') {
       setFormIncidentType('মিথ্যা মামলা, হামলা ও অত্যাচার');
       setFormIsAnonymous(false);
+    } else if (cat === 'ANTI_PARTY_SPEECH') {
+      setFormIncidentType('দলের বিপক্ষে বক্তব্য / অপপ্রচার');
+      setFormIsAnonymous(false);
+    } else if (cat === 'PERSON_ACTIVITY_LOG') {
+      setFormIncidentType('ব্যক্তির কর্মকাণ্ড ও তথ্য রেকর্ড (কে কী করেছে)');
+      setFormIsAnonymous(false);
     } else {
       setFormIncidentType('বিপক্ষের হয়ে কাজ ও দলবিরোধী অন্তর্ঘাত');
       setFormIsAnonymous(true);
     }
+  };
+
+  const openAddInfoForPerson = (person: {
+    personName: string;
+    role: string;
+    identifier?: string;
+    homeAddress?: string;
+    unionWard?: string;
+    phone?: string;
+    socialLink?: string;
+  }) => {
+    setFormCategory('PERSON_ACTIVITY_LOG');
+    setFormIncidentType('ব্যক্তির কর্মকাণ্ড ও তথ্য রেকর্ড (কে কী করেছে)');
+    setFormIsAnonymous(false);
+    setFormAccusedName(person.personName);
+    setFormAccusedRole(person.role === 'অজ্ঞাত পরিচয়' ? '' : person.role);
+    setFormAccusedIdentifier(person.identifier || '');
+    setFormAccusedHomeAddress(person.homeAddress || '');
+    setFormAccusedUnionWard(person.unionWard || '');
+    setFormAccusedPhone(person.phone || '');
+    setFormSocialLink(person.socialLink || '');
+    setShowSubmitModal(true);
   };
 
   const handleEvidenceFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -190,7 +225,18 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
         accused_person_name: formAccusedName.trim(),
         accused_person_role:
           formAccusedRole.trim() ||
-          (formCategory === 'FALSE_CASE_OPPRESSION' ? 'অত্যাচারকারী / মামলার বাদী বা মদদদাতা' : 'সন্দেহভাজন দলবিরোধী ব্যক্তি'),
+          (formCategory === 'FALSE_CASE_OPPRESSION'
+            ? 'অত্যাচারকারী / মামলার বাদী বা মদদদাতা'
+            : formCategory === 'PERSON_ACTIVITY_LOG'
+              ? 'তথ্যকৃত ব্যক্তি'
+              : 'সন্দেহভাজন দলবিরোধী ব্যক্তি'),
+        accused_identifier: formAccusedIdentifier.trim() || undefined,
+        accused_home_address: formAccusedHomeAddress.trim() || undefined,
+        accused_union_ward: formAccusedUnionWard.trim() || uniName || undefined,
+        accused_phone: formAccusedPhone.trim() || undefined,
+        social_profile_or_link: formSocialLink.trim() || undefined,
+        exact_statement_or_action: formExactStatementOrAction.trim() || undefined,
+        who_knows_about_this: formWhoKnows.trim() || undefined,
         perpetrator_identity: formAccusedRole.trim() || undefined,
         incident_type: formIncidentType,
         incident_location: formIncidentLocation.trim() || `${vilName ? vilName + ', ' : ''}${uniName}, ${upzName}`,
@@ -216,6 +262,13 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       setFormFirNumber('');
       setFormAccusedName('');
       setFormAccusedRole('');
+      setFormAccusedIdentifier('');
+      setFormAccusedHomeAddress('');
+      setFormAccusedUnionWard('');
+      setFormAccusedPhone('');
+      setFormSocialLink('');
+      setFormExactStatementOrAction('');
+      setFormWhoKnows('');
       setFormIncidentLocation('');
       setFormDescription('');
       setFormWitness('');
@@ -252,8 +305,12 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
             d.union_name_bn,
             d.village_name_bn,
             d.accused_person_name,
+            d.accused_identifier,
+            d.accused_home_address,
+            d.accused_union_ward,
             d.accused_phone,
             d.exact_statement_or_action,
+            d.who_knows_about_this,
             d.witness_info,
             d.victim_name,
             d.incident_location,
@@ -322,6 +379,10 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
         key: string;
         personName: string;
         role: string;
+        identifier?: string;
+        homeAddress?: string;
+        unionWard?: string;
+        whoKnowsList: string[];
         phone?: string;
         socialLink?: string;
         locationSummary: string;
@@ -334,12 +395,17 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       const rawName = (d.accused_person_name || 'অজ্ঞাত ব্যক্তি').trim();
       const key = rawName.toLowerCase();
       const cat: ComplaintCategory = d.complaint_category || 'ANTI_PARTY_SABOTAGE';
+      const defaultUnion = d.accused_union_ward || [d.union_name_bn, d.upazila_name_bn].filter(Boolean).join(', ');
       const existing = groups.get(key);
       if (!existing) {
         groups.set(key, {
           key,
           personName: rawName,
           role: d.accused_person_role || 'অজ্ঞাত পরিচয়',
+          identifier: d.accused_identifier,
+          homeAddress: d.accused_home_address || d.village_name_bn,
+          unionWard: defaultUnion || undefined,
+          whoKnowsList: d.who_knows_about_this ? [d.who_knows_about_this] : [],
           phone: d.accused_phone,
           socialLink: d.social_profile_or_link,
           locationSummary: d.unit_name_bn || d.incident_location || '',
@@ -354,6 +420,14 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       } else {
         existing.items.push(d);
         existing.counts[cat] += 1;
+        if (!existing.identifier && d.accused_identifier) existing.identifier = d.accused_identifier;
+        if (!existing.homeAddress && (d.accused_home_address || d.village_name_bn)) {
+          existing.homeAddress = d.accused_home_address || d.village_name_bn;
+        }
+        if (!existing.unionWard && defaultUnion) existing.unionWard = defaultUnion;
+        if (d.who_knows_about_this && !existing.whoKnowsList.includes(d.who_knows_about_this)) {
+          existing.whoKnowsList.push(d.who_knows_about_this);
+        }
         if (!existing.phone && d.accused_phone) existing.phone = d.accused_phone;
         if (!existing.socialLink && d.social_profile_or_link) existing.socialLink = d.social_profile_or_link;
       }
@@ -595,43 +669,86 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       </div>
 
       {viewMode === 'PERSON_TIMELINE' ? (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           {dossiersByPerson.length === 0 ? (
-            <div className="rounded-2xl bg-obsidian-900 border border-slate-800 p-10 text-center text-slate-400 text-sm">
+            <div className="xl:col-span-2 rounded-2xl bg-obsidian-900 border border-slate-800 p-10 text-center text-slate-400 text-sm">
               কোনো ব্যক্তির তথ্য বা রিপোর্ট পাওয়া যায়নি।
             </div>
           ) : (
             dossiersByPerson.map((person) => (
               <div
                 key={person.key}
-                className="rounded-2xl bg-obsidian-900 border border-slate-800 p-4 sm:p-5 space-y-4"
+                className="rounded-3xl bg-gradient-to-b from-obsidian-900 to-obsidian-950 border border-slate-700/80 shadow-xl overflow-hidden flex flex-col"
               >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-black text-white">👤 {person.personName}</h3>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
-                        {person.role}
-                      </span>
-                      {person.phone && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">
-                          📞 {person.phone}
-                        </span>
-                      )}
-                      {person.socialLink && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate max-w-[220px]">
-                          🔗 {person.socialLink}
-                        </span>
-                      )}
+                {/* Card Header: Person Identity */}
+                <div className="p-4 sm:p-5 bg-slate-900/70 border-b border-slate-800 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500/30 to-rose-500/30 border border-amber-400/40 flex items-center justify-center text-base font-black text-amber-200 shrink-0">
+                        {person.personName.slice(0, 2)}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-black text-white">{person.personName}</h3>
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">
+                            {person.role}
+                          </span>
+                        </div>
+                        {person.identifier && (
+                          <p className="text-xs text-amber-300/90 font-semibold mt-0.5">
+                            🪪 {person.identifier}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                          {person.phone && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">
+                              📞 {person.phone}
+                            </span>
+                          )}
+                          {person.socialLink && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate max-w-[210px]">
+                              🔗 {person.socialLink}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    {person.locationSummary && (
-                      <p className="text-xs text-slate-400 mt-1">📍 {person.locationSummary}</p>
-                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openAddInfoForPerson(person)}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/35 text-[11px] font-bold shrink-0 transition-colors"
+                    >
+                      + নতুন তথ্য যোগ
+                    </button>
                   </div>
 
+                  {/* Structured Profile Details: বাসা কোথায়, কোন ইউনিয়ন, কে জানে */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 px-3 py-2">
+                      <div className="text-[10px] text-slate-400 font-bold">🏠 বাসা কোথায়</div>
+                      <div className="text-xs text-slate-200 font-semibold mt-0.5">
+                        {person.homeAddress || person.locationSummary || 'উল্লেখ নেই'}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 px-3 py-2">
+                      <div className="text-[10px] text-slate-400 font-bold">📍 কোন ইউনিয়ন / ওয়ার্ড</div>
+                      <div className="text-xs text-cyan-300 font-semibold mt-0.5">
+                        {person.unionWard || 'উল্লেখ নেই'}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 px-3 py-2">
+                      <div className="text-[10px] text-slate-400 font-bold">🗣️ এই বিষয়ে কে জানে</div>
+                      <div className="text-xs text-amber-200 font-semibold mt-0.5">
+                        {person.whoKnowsList.length > 0 ? person.whoKnowsList.join(' • ') : 'উল্লেখ নেই'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Conduct Breakdown Pills */}
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                     <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-white">
-                      মোট রিপোর্ট: {person.items.length}
+                      মোট রেকর্ড: {person.items.length}
                     </span>
                     {person.counts.ANTI_PARTY_SPEECH > 0 && (
                       <span className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30">
@@ -656,50 +773,57 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                   </div>
                 </div>
 
-                <div className="space-y-2.5 pl-3 border-l-2 border-slate-700/80">
-                  {person.items.map((dossier) => {
-                    const meta = getCategoryMeta(dossier.complaint_category);
-                    return (
-                      <div
-                        key={dossier.id}
-                        className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 hover:border-slate-600 transition-colors"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-[10.5px] px-2 py-0.5 rounded-md border font-bold ${meta.badgeClass}`}>
-                              {meta.label}
-                            </span>
-                            <span className="text-[11px] text-slate-400 font-mono">
-                              #{dossier.case_number} • 📅 {dossier.incident_date}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              • তথ্যদাতা: {dossier.is_anonymous ? 'গোপন কর্মী' : dossier.reporter_name || 'মাঠ কর্মী'}
-                            </span>
+                {/* Card Body: Chronological "কে কী করেছে" Timeline */}
+                <div className="p-4 sm:p-5 space-y-2.5 flex-1">
+                  <div className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">
+                    📜 কে কী করেছে — সংরক্ষিত কার্যবিবরণী
+                  </div>
+                  <div className="space-y-2.5 pl-3 border-l-2 border-slate-700/80">
+                    {person.items.map((dossier) => {
+                      const meta = getCategoryMeta(dossier.complaint_category);
+                      return (
+                        <div
+                          key={dossier.id}
+                          className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 hover:border-slate-600 transition-colors"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`text-[10.5px] px-2 py-0.5 rounded-md border font-bold ${meta.badgeClass}`}>
+                                {meta.label}
+                              </span>
+                              <span className="text-[11px] text-slate-400 font-mono">
+                                #{dossier.case_number} • 📅 {dossier.incident_date}
+                              </span>
+                            </div>
+                            <button
+                              onClick={() => setActiveInspectorDossier(dossier)}
+                              className="text-[11px] text-emerald-400 hover:underline font-bold flex items-center gap-0.5"
+                            >
+                              প্রমাণ ({dossier.evidence_files?.length || dossier.evidence_urls.length}) <ChevronRight className="w-3 h-3" />
+                            </button>
                           </div>
-                          <button
-                            onClick={() => setActiveInspectorDossier(dossier)}
-                            className="text-[11px] text-emerald-400 hover:underline font-bold flex items-center gap-0.5"
-                          >
-                            বিস্তারিত ও প্রমাণ ({dossier.evidence_files?.length || dossier.evidence_urls.length}) <ChevronRight className="w-3 h-3" />
-                          </button>
+
+                          {dossier.exact_statement_or_action && (
+                            <div className="mb-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 font-semibold">
+                              💬 “{dossier.exact_statement_or_action}”
+                            </div>
+                          )}
+
+                          <p className="text-xs text-slate-200 leading-relaxed">{dossier.description}</p>
+
+                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-slate-400">
+                            <span>
+                              তথ্যদাতা: {dossier.is_anonymous ? 'গোপন কর্মী' : dossier.reporter_name || 'মাঠ কর্মী'}
+                            </span>
+                            {dossier.who_knows_about_this && (
+                              <span className="text-amber-300/90">🗣️ জানেন: {dossier.who_knows_about_this}</span>
+                            )}
+                            {dossier.witness_info && <span>👁️ সাক্ষী: {dossier.witness_info}</span>}
+                          </div>
                         </div>
-
-                        {dossier.exact_statement_or_action && (
-                          <div className="mb-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 font-semibold">
-                            💬 “{dossier.exact_statement_or_action}”
-                          </div>
-                        )}
-
-                        <p className="text-xs text-slate-200 leading-relaxed">{dossier.description}</p>
-
-                        {dossier.witness_info && (
-                          <p className="text-[11px] text-slate-400 mt-1.5">
-                            👁️ সাক্ষী: {dossier.witness_info}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ))
@@ -887,26 +1011,23 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => handleCategorySwitch('FALSE_CASE_OPPRESSION')}
-                    className={`p-3.5 rounded-2xl border text-left transition-all ${
-                      formCategory === 'FALSE_CASE_OPPRESSION'
-                        ? 'bg-orange-500/15 border-orange-500 text-white shadow-lg shadow-orange-500/10'
+                    onClick={() => handleCategorySwitch('ANTI_PARTY_SPEECH')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      formCategory === 'ANTI_PARTY_SPEECH'
+                        ? 'bg-amber-500/15 border-amber-500 text-white shadow-lg shadow-amber-500/10'
                         : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-black text-xs text-orange-300">
-                      <Scale className="w-4 h-4" />
-                      <span>মিথ্যা মামলা, হামলা বা অত্যাচার</span>
-                    </div>
+                    <div className="font-black text-xs text-amber-300">🗣️ বিপক্ষে কথা বলছে</div>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      আমাদের কর্মীদের ওপর কে মিথ্যা মামলা, হামলা, হুমকি বা নির্যাতন করেছে — ছবিসহ প্রমাণ
+                      দলের বিপক্ষে অপপ্রচার, গুজব বা বক্তব্য ছড়াচ্ছে
                     </p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleCategorySwitch('ANTI_PARTY_SABOTAGE')}
-                    className={`p-3.5 rounded-2xl border text-left transition-all ${
+                    className={`p-3 rounded-2xl border text-left transition-all ${
                       formCategory === 'ANTI_PARTY_SABOTAGE'
                         ? 'bg-rose-500/15 border-rose-500 text-white shadow-lg shadow-rose-500/10'
                         : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
@@ -917,7 +1038,40 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                       <span>দলের বিপক্ষে কাজ ও অন্তর্ঘাত</span>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      কে আমাদের দলের বা প্রার্থীর বিপক্ষে গোপনে কাজ করছে / আঁতাত করছে — ছবি ও অডিও প্রমাণ
+                      গোপনে বিপক্ষের হয়ে কাজ বা আঁতাত করছে — ছবি ও অডিও প্রমাণ
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCategorySwitch('PERSON_ACTIVITY_LOG')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      formCategory === 'PERSON_ACTIVITY_LOG'
+                        ? 'bg-sky-500/15 border-sky-500 text-white shadow-lg shadow-sky-500/10'
+                        : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="font-black text-xs text-sky-300">📋 কে কী করেছে (ব্যক্তিগত রেকর্ড)</div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      ব্যক্তির কাজ, ঠিকানা, বাসা কোথায়, কে জানে — পূর্ণ কার্ড সংরক্ষণ
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCategorySwitch('FALSE_CASE_OPPRESSION')}
+                    className={`p-3 rounded-2xl border text-left transition-all ${
+                      formCategory === 'FALSE_CASE_OPPRESSION'
+                        ? 'bg-orange-500/15 border-orange-500 text-white shadow-lg shadow-orange-500/10'
+                        : 'bg-obsidian-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-black text-xs text-orange-300">
+                      <Scale className="w-4 h-4" />
+                      <span>মিথ্যা মামলা, হামলা বা অত্যাচার</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      আমাদের কর্মীদের ওপর কে মিথ্যা মামলা, হামলা বা নির্যাতন করেছে
                     </p>
                   </button>
                 </div>
@@ -1013,6 +1167,94 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                       className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-rose-500"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      পিতা / স্বামীর নাম বা চেনার উপায়
+                    </label>
+                    <input
+                      type="text"
+                      value={formAccusedIdentifier}
+                      onChange={(e) => setFormAccusedIdentifier(e.target.value)}
+                      placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া মোড়"
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      মোবাইল নম্বর ও ফেসবুক/প্রমাণ লিংক
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={formAccusedPhone}
+                        onChange={(e) => setFormAccusedPhone(e.target.value)}
+                        placeholder="017xxxxxxxx"
+                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                      />
+                      <input
+                        type="text"
+                        value={formSocialLink}
+                        onChange={(e) => setFormSocialLink(e.target.value)}
+                        placeholder="fb.com/..."
+                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      🏠 বাসা কোথায় (গ্রাম/পাড়া/বাড়ি)
+                    </label>
+                    <input
+                      type="text"
+                      value={formAccusedHomeAddress}
+                      onChange={(e) => setFormAccusedHomeAddress(e.target.value)}
+                      placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      📍 কোন ইউনিয়ন / ওয়ার্ডে থাকে
+                    </label>
+                    <input
+                      type="text"
+                      value={formAccusedUnionWard}
+                      onChange={(e) => setFormAccusedUnionWard(e.target.value)}
+                      placeholder="যেমন: হুজুরীপাড়া ইউনিয়ন, ৫নং ওয়ার্ড"
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-bold mb-1">
+                      🗣️ এই বিষয়ে আর কে জানে?
+                    </label>
+                    <input
+                      type="text"
+                      value={formWhoKnows}
+                      onChange={(e) => setFormWhoKnows(e.target.value)}
+                      placeholder="নেতা/কর্মীর নাম ও মোবাইল"
+                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-amber-300 font-bold mb-1">
+                    💬 ঠিক কী কথা বলেছে বা কী করেছে (মূল সারসংক্ষেপ)
+                  </label>
+                  <input
+                    type="text"
+                    value={formExactStatementOrAction}
+                    onChange={(e) => setFormExactStatementOrAction(e.target.value)}
+                    placeholder="যেমন: চায়ের দোকানে দলের বিপক্ষে কথা বলেছে / প্রতিপক্ষের মিটিংয়ে গেছে..."
+                    className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

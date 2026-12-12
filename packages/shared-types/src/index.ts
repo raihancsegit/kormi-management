@@ -259,9 +259,13 @@ export interface AdverseDossier {
   victim_name?: string;
   accused_person_name: string;
   accused_person_role?: string;
+  accused_identifier?: string;
+  accused_home_address?: string;
+  accused_union_ward?: string;
   accused_phone?: string;
   social_profile_or_link?: string;
   exact_statement_or_action?: string;
+  who_knows_about_this?: string;
   perpetrator_identity?: string;
   fir_or_gd_number?: string;
   incident_type: string;

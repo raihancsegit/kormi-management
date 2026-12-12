@@ -52,9 +52,13 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const [firNumber, setFirNumber] = useState('');
   const [accusedName, setAccusedName] = useState('');
   const [accusedRole, setAccusedRole] = useState('');
+  const [accusedIdentifier, setAccusedIdentifier] = useState('');
+  const [accusedHomeAddress, setAccusedHomeAddress] = useState('');
+  const [accusedUnionWard, setAccusedUnionWard] = useState('');
   const [accusedPhone, setAccusedPhone] = useState('');
   const [socialLink, setSocialLink] = useState('');
   const [exactStatementOrAction, setExactStatementOrAction] = useState('');
+  const [whoKnowsAboutThis, setWhoKnowsAboutThis] = useState('');
   const [witnessInfo, setWitnessInfo] = useState('');
   const [description, setDescription] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -116,9 +120,13 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
         fir_or_gd_number: category === 'FALSE_CASE_OPPRESSION' ? firNumber.trim() : undefined,
         accused_person_name: accusedName.trim(),
         accused_person_role: accusedRole.trim() || catMeta.role,
+        accused_identifier: accusedIdentifier.trim() || undefined,
+        accused_home_address: accusedHomeAddress.trim() || undefined,
+        accused_union_ward: accusedUnionWard.trim() || unionName.trim() || undefined,
         accused_phone: accusedPhone.trim() || undefined,
         social_profile_or_link: socialLink.trim() || undefined,
         exact_statement_or_action: exactStatementOrAction.trim() || undefined,
+        who_knows_about_this: whoKnowsAboutThis.trim() || undefined,
         witness_info: witnessInfo.trim() || undefined,
         incident_type: catMeta.incident,
         incident_location: `${villageName ? villageName + ', ' : ''}${unionName}, ${upazila}`,
@@ -148,9 +156,13 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       setFirNumber('');
       setAccusedName('');
       setAccusedRole('');
+      setAccusedIdentifier('');
+      setAccusedHomeAddress('');
+      setAccusedUnionWard('');
       setAccusedPhone('');
       setSocialLink('');
       setExactStatementOrAction('');
+      setWhoKnowsAboutThis('');
       setWitnessInfo('');
       setDescription('');
       setAttachedPhotos([]);
@@ -373,6 +385,38 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               placeholderTextColor="#64748b"
             />
 
+            <Text style={styles.label}>পিতা / স্বামীর নাম বা চেনার উপায় (ঐচ্ছিক)</Text>
+            <TextInput
+              style={styles.input}
+              value={accusedIdentifier}
+              onChangeText={setAccusedIdentifier}
+              placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া মোড়ের দোকানদার"
+              placeholderTextColor="#64748b"
+            />
+
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>🏠 বাসা কোথায় (পাড়া/গ্রাম/বাড়ি)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={accusedHomeAddress}
+                  onChangeText={setAccusedHomeAddress}
+                  placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>📍 কোন ইউনিয়ন / ওয়ার্ডে থাকে</Text>
+                <TextInput
+                  style={styles.input}
+                  value={accusedUnionWard}
+                  onChangeText={setAccusedUnionWard}
+                  placeholder={unionName || 'ইউনিয়ন ও ওয়ার্ড নং'}
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+            </View>
+
             <View style={styles.twoCol}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>মোবাইল নম্বর (জানা থাকলে)</Text>
@@ -469,6 +513,15 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               value={description}
               onChangeText={setDescription}
               placeholder="কখন, কোথায় ও কীভাবে ঘটনাটি ঘটেছে বিস্তারিত লিখুন..."
+              placeholderTextColor="#64748b"
+            />
+
+            <Text style={styles.label}>🗣️ এই বিষয়ে আর কে জানে? (নাম ও মোবাইল)</Text>
+            <TextInput
+              style={styles.input}
+              value={whoKnowsAboutThis}
+              onChangeText={setWhoKnowsAboutThis}
+              placeholder="এলাকার কোন নেতা বা কর্মী এই বিষয়ে জানেন (নাম/নম্বর)"
               placeholderTextColor="#64748b"
             />
 
