@@ -3061,6 +3061,25 @@
   {
     "date_iso": "2026-11-25",
     "platform": "NEWS_PORTAL",
+    "source_name": "কালবেলা",
+    "post_url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1BeC1UakhkdnNvYUdCeVYyN0U3b0R1SlhlY3NRaXIxdHh3cEw5eXg2LVY5c2FfcjZSTEdJWFYwX1ZBTnlYdXZVZW8xR1V6Zk1PN2c?oc=5",
+    "title_or_excerpt": "আ.লীগকে ‘সন্ত্রাসী সংগঠন’ ঘোষণার দাবি, ইউটিউব-ফেসবুক পেজ বন্ধে হাইকোর্টে রিট - কালবেলা",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797056825659-177",
+    "created_at": "১২:২৭ PM"
+  },
+  {
+    "date_iso": "2026-11-25",
+    "platform": "NEWS_PORTAL",
     "source_name": "Daily Voice Of Asia",
     "post_url": "https://news.google.com/rss/articles/CBMiogFBVV95cUxOVS1BY3JmOWdiLWRPM0JUdG5GNHQyeS1vc2RQOGUwOUo0Z3BkYjloSFMwaGZGMWJDLXhhSXJ0OGFHVkpqc1IyYVBHWlV5N2VSbFo1THEyVmNfdnNiV1I5Um5BWGVGNmRhcGdWbW53aEV4eUNWbzBIOVVkamxjemdXQTlqNFdEWjdUWHY2b1d4UHZfbXdRUTNDay1nbXVwU2pJU0E?oc=5",
     "title_or_excerpt": "নাশকতায় অর্থায়নের অভিযোগে আওয়ামী লীগ নেতা মোস্তাফিজুর গ্রেপ্তার - Daily Voice Of Asia",

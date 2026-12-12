@@ -27,12 +27,18 @@ export type UserRole =
   | 'PUBLIC_CITIZEN'
   | 'CADRE_VILLAGE'
   | 'PAGE_PRAMUKH'
+  | 'POLLING_AGENT'
+  | 'LEADER_WARD'
   | 'LEADER_UNION'
   | 'LEADER_UPAZILA'
+  | 'LEADER_THANA'
+  | 'LEADER_POURASHAVA'
   | 'MP_CONSTITUENCY'
   | 'LEADER_DISTRICT'
+  | 'LEADER_METROPOLITAN'
   | 'LEADER_DIVISION'
   | 'HIGH_COMMAND_CENTRAL'
+  | 'CENTRAL_PRESIDIUM'
   | 'PRIME_MINISTER';
 
 export type PartyWing =
@@ -142,6 +148,8 @@ export interface CadreUser {
   district_name_bn?: string;
   upazila_name_bn?: string;
   union_name_bn?: string;
+  ward_name_bn?: string;
+  city_corporation_bn?: string;
   village_name_bn?: string;
   constituency_name_bn?: string;
   constituency_upazilas?: string[];
@@ -259,6 +267,8 @@ export interface AdverseDossier {
   district_name_bn?: string;
   upazila_name_bn?: string;
   union_name_bn?: string;
+  ward_name_bn?: string;
+  city_corporation_bn?: string;
   village_name_bn?: string;
   victim_name?: string;
   accused_person_name: string;

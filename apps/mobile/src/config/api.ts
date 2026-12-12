@@ -188,26 +188,38 @@ export {
 
 export const ROLE_LABELS_BN: Record<UserRole, string> = {
   PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
-  CADRE_VILLAGE: 'গ্রাম / তৃণমূল কর্মী',
-  PAGE_PRAMUKH: 'পাতা প্রমুখ / বুথ এজেন্ট',
-  LEADER_UNION: 'ইউনিয়ন / ওয়ার্ড নেতা',
-  LEADER_UPAZILA: 'উপজেলা / থানা সর্বোচ্চ নেতা',
+  CADRE_VILLAGE: 'গ্রাম / মহল্লা / সিটি কর্মী',
+  PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
+  POLLING_AGENT: 'ভোটকেন্দ্র / পোলিং এজেন্ট',
+  LEADER_WARD: 'ওয়ার্ড নেতা (ইউনিয়ন/পৌর/সিটি)',
+  LEADER_UNION: 'ইউনিয়ন নেতা',
+  LEADER_UPAZILA: 'উপজেলা সর্বোচ্চ নেতা',
+  LEADER_THANA: 'মেট্রো থানা নেতা (সিটি)',
+  LEADER_POURASHAVA: 'পৌরসভা নেতা',
   MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
   LEADER_DISTRICT: 'জেলা নেতা',
+  LEADER_METROPOLITAN: 'মহানগর / সিটি কর্পোরেশন নেতা',
   LEADER_DIVISION: 'বিভাগীয় নেতা',
   HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
+  CENTRAL_PRESIDIUM: 'প্রেসিডিয়াম সদস্য / মন্ত্রী-প্রতিমন্ত্রী',
   PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
 };
 
 export const ROLE_RANK: Record<UserRole, number> = {
-  PRIME_MINISTER: 9,
-  HIGH_COMMAND_CENTRAL: 8,
-  LEADER_DIVISION: 7,
-  LEADER_DISTRICT: 6,
-  MP_CONSTITUENCY: 5,
-  LEADER_UPAZILA: 4,
-  LEADER_UNION: 3,
+  PRIME_MINISTER: 11,
+  CENTRAL_PRESIDIUM: 10,
+  HIGH_COMMAND_CENTRAL: 9,
+  LEADER_DIVISION: 8,
+  LEADER_METROPOLITAN: 7,
+  LEADER_DISTRICT: 7,
+  MP_CONSTITUENCY: 6,
+  LEADER_UPAZILA: 5,
+  LEADER_THANA: 5,
+  LEADER_POURASHAVA: 5,
+  LEADER_UNION: 4,
+  LEADER_WARD: 3,
   PAGE_PRAMUKH: 2,
+  POLLING_AGENT: 2,
   CADRE_VILLAGE: 1,
   PUBLIC_CITIZEN: 0,
 };
@@ -303,6 +315,46 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_create_poster: true,
       can_submit_survey: true,
     },
+    POLLING_AGENT: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: false,
+      can_send_direct_message: true,
+      can_broadcast_team: false,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: false,
+      can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: false,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
+    LEADER_WARD: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: true,
+      can_send_direct_message: true,
+      can_broadcast_team: true,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: false,
+      can_access_web_admin: false,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
     LEADER_UNION: {
       can_post_feed: true,
       can_submit_field_report: true,
@@ -343,7 +395,67 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_create_poster: true,
       can_submit_survey: true,
     },
+    LEADER_THANA: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: true,
+      can_send_direct_message: true,
+      can_broadcast_team: true,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: true,
+      can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
+    LEADER_POURASHAVA: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: true,
+      can_send_direct_message: true,
+      can_broadcast_team: true,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: true,
+      can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
     MP_CONSTITUENCY: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: true,
+      can_send_direct_message: true,
+      can_broadcast_team: true,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: true,
+      can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
+    LEADER_METROPOLITAN: {
       can_post_feed: true,
       can_submit_field_report: true,
       can_submit_complaint: true,
@@ -404,6 +516,26 @@ export const DEFAULT_MOBILE_CONFIG: MobileAppConfig = {
       can_submit_survey: true,
     },
     HIGH_COMMAND_CENTRAL: {
+      can_post_feed: true,
+      can_submit_field_report: true,
+      can_submit_complaint: true,
+      can_view_subordinates: true,
+      can_send_direct_message: true,
+      can_broadcast_team: true,
+      can_voice_call: true,
+      can_walkie_talkie: true,
+      can_submit_e10_tally: true,
+      can_generate_voter_slip: true,
+      can_access_legal_cell: true,
+      can_review_dossiers: true,
+      can_access_web_admin: true,
+      can_access_fund: true,
+      can_access_blood_medical: true,
+      can_manage_events_qr: true,
+      can_create_poster: true,
+      can_submit_survey: true,
+    },
+    CENTRAL_PRESIDIUM: {
       can_post_feed: true,
       can_submit_field_report: true,
       can_submit_complaint: true,
@@ -710,7 +842,7 @@ export const mobileApi = {
               return { exists: true, user: sj.data.user, reachable: true };
             }
           }
-        } catch {}
+        } catch { }
       }
       return { exists: true, user: knownLocal, reachable: serverReachable };
     }
@@ -749,7 +881,7 @@ export const mobileApi = {
         await rememberSocialAccount(recovered);
         return { exists: true, user: recovered, reachable: serverReachable };
       }
-    } catch {}
+    } catch { }
 
     const local = FALLBACK_CADRES.find((u) => u.email?.toLowerCase() === clean);
     return { exists: Boolean(local), user: local || null, reachable: serverReachable };
@@ -1067,7 +1199,7 @@ export const mobileApi = {
         const json = await res.json();
         return Array.isArray(json.data) ? json.data : [];
       }
-    } catch {}
+    } catch { }
     return [];
   },
 
@@ -1368,7 +1500,7 @@ export const mobileApi = {
         body: JSON.stringify({ cadre_id, cadre_name }),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1384,7 +1516,7 @@ export const mobileApi = {
         body: JSON.stringify({ rumor_claim_bn, reported_by_name }),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1400,7 +1532,7 @@ export const mobileApi = {
         body: JSON.stringify({ cadre_id, cadre_name }),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1421,7 +1553,7 @@ export const mobileApi = {
         body: JSON.stringify({ cadre_id, cadre_name, selected_idx }),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1441,7 +1573,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1456,7 +1588,7 @@ export const mobileApi = {
         body: JSON.stringify({ voted_status }),
       });
       if (res.ok) return (await res.json()).data;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1474,7 +1606,7 @@ export const mobileApi = {
         headers: getHeaders(),
         body: JSON.stringify({ id, user_id: userId }),
       });
-    } catch {}
+    } catch { }
   },
 
   markAllNotificationsRead: async (userId: string): Promise<void> => {
@@ -1484,7 +1616,7 @@ export const mobileApi = {
         headers: getHeaders(),
         body: JSON.stringify({ user_id: userId }),
       });
-    } catch {}
+    } catch { }
   },
 
   getMessageInbox: async (
@@ -1503,7 +1635,7 @@ export const mobileApi = {
         headers: getHeaders(),
         body: JSON.stringify({ user_id: userId, peer_id: peerId }),
       });
-    } catch {}
+    } catch { }
   },
 
   // Live Social Posts, Full Details, Reactions & Comments
@@ -1517,7 +1649,7 @@ export const mobileApi = {
         headers: getHeaders(),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1534,7 +1666,7 @@ export const mobileApi = {
         body: JSON.stringify({ reaction, user_id: userId, user_name: userName }),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1549,7 +1681,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1610,7 +1742,7 @@ export const mobileApi = {
         body: JSON.stringify({ user_id: userId, user_name: userName, option_idx: optionIdx }),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1630,7 +1762,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1649,7 +1781,7 @@ export const mobileApi = {
         body: JSON.stringify({ user_id: userId, user_name: userName }),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1869,7 +2001,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -1916,7 +2048,7 @@ export const mobileApi = {
           },
         };
       }
-    } catch {}
+    } catch { }
     return {
       items: [],
       summary: {
@@ -1972,7 +2104,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -2101,7 +2233,7 @@ export const mobileApi = {
         body: JSON.stringify({ cadre_id: cadreId }),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -2139,7 +2271,7 @@ export const mobileApi = {
         const json = await res.json();
         if (json.data) return json.data;
       }
-    } catch {}
+    } catch { }
     return { briefing: null, polls: [], banner_templates: [] };
   },
 
@@ -2158,7 +2290,7 @@ export const mobileApi = {
         const json = await res.json();
         return { poll: json.data || null, pointsAwarded: json.data?.points_awarded || 0 };
       }
-    } catch {}
+    } catch { }
     return { poll: null, pointsAwarded: 0 };
   },
 
@@ -2173,7 +2305,7 @@ export const mobileApi = {
         const json = await res.json();
         return json.data?.points_awarded || 0;
       }
-    } catch {}
+    } catch { }
     return 0;
   },
 
@@ -2184,7 +2316,7 @@ export const mobileApi = {
         { headers: getHeaders() }
       );
       if (res.ok) return (await res.json()).data || [];
-    } catch {}
+    } catch { }
     return [];
   },
 
@@ -2220,7 +2352,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -2230,7 +2362,7 @@ export const mobileApi = {
         headers: getHeaders(),
       });
       if (res.ok) return (await res.json()).data || [];
-    } catch {}
+    } catch { }
     return [];
   },
 
@@ -2245,7 +2377,7 @@ export const mobileApi = {
         body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -2303,7 +2435,7 @@ export const mobileApi = {
         headers: getHeaders(),
       });
       if (res.ok) return (await res.json()).data || null;
-    } catch {}
+    } catch { }
     return null;
   },
 
@@ -2320,7 +2452,7 @@ export const mobileApi = {
         const json = await res.json();
         return json.data || { count: 0 };
       }
-    } catch {}
+    } catch { }
     return { count: 0 };
   },
 };

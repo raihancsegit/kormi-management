@@ -790,15 +790,13 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
           >
             <option value="ALL">সকল পদমর্যাদা</option>
-            <option value="PRIME_MINISTER">মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান</option>
-            <option value="HIGH_COMMAND_CENTRAL">কেন্দ্রীয় কমান্ড</option>
-            <option value="LEADER_DIVISION">বিভাগীয় নেতৃত্ব</option>
-            <option value="LEADER_DISTRICT">জেলা নেতৃত্ব</option>
-            <option value="MP_CONSTITUENCY">সংসদ সদস্য (MP)</option>
-            <option value="LEADER_UPAZILA">উপজেলা সর্বোচ্চ নেতৃত্ব</option>
-            <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব</option>
-            <option value="PAGE_PRAMUKH">পেইজ প্রমুখ / বুথ প্রধান</option>
-            <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
+            {(Object.keys(ROLE_LABELS_BN) as UserRole[])
+              .filter((r) => r !== 'PUBLIC_CITIZEN')
+              .map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS_BN[r]}
+                </option>
+              ))}
           </select>
 
           <select
@@ -1739,15 +1737,13 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                           onChange={(e) => setNewRole(e.target.value as UserRole)}
                           className="w-full bg-obsidian-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500"
                         >
-                          <option value="CADRE_VILLAGE">গ্রাম / বুথ কর্মী (L1)</option>
-                          <option value="PAGE_PRAMUKH">পাতা প্রমুখ / বুথ প্রধান (L2)</option>
-                          <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব (L3)</option>
-                          <option value="LEADER_UPAZILA">উপজেলা সর্বোচ্চ নেতৃত্ব (L4)</option>
-                          <option value="MP_CONSTITUENCY">সংসদ সদস্য / MP (L5)</option>
-                          <option value="LEADER_DISTRICT">জেলা নেতৃত্ব (L6)</option>
-                          <option value="LEADER_DIVISION">বিভাগীয় সেল (L7)</option>
-                          <option value="HIGH_COMMAND_CENTRAL">কেন্দ্রীয় হাই-কমান্ড (L8)</option>
-                          <option value="PRIME_MINISTER">মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান (L9)</option>
+                          {(Object.keys(ROLE_LABELS_BN) as UserRole[])
+                            .filter((r) => r !== 'PUBLIC_CITIZEN')
+                            .map((r) => (
+                              <option key={r} value={r}>
+                                {ROLE_LABELS_BN[r]} (L{ROLE_RANK_MAP[r]})
+                              </option>
+                            ))}
                         </select>
                       </div>
                       <div>

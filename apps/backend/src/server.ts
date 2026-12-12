@@ -278,20 +278,26 @@ function sendExpoPush(targetUserId: string, title: string, body: string) {
 }
 
 const ROLE_RANK: Record<UserRole, number> = {
-  PRIME_MINISTER: 9,
-  HIGH_COMMAND_CENTRAL: 8,
-  LEADER_DIVISION: 7,
-  LEADER_DISTRICT: 6,
-  MP_CONSTITUENCY: 5,
-  LEADER_UPAZILA: 4,
-  LEADER_UNION: 3,
+  PRIME_MINISTER: 11,
+  CENTRAL_PRESIDIUM: 10,
+  HIGH_COMMAND_CENTRAL: 9,
+  LEADER_DIVISION: 8,
+  LEADER_METROPOLITAN: 7,
+  LEADER_DISTRICT: 7,
+  MP_CONSTITUENCY: 6,
+  LEADER_UPAZILA: 5,
+  LEADER_THANA: 5,
+  LEADER_POURASHAVA: 5,
+  LEADER_UNION: 4,
+  LEADER_WARD: 3,
   PAGE_PRAMUKH: 2,
+  POLLING_AGENT: 2,
   CADRE_VILLAGE: 1,
   PUBLIC_CITIZEN: 0
 };
 
 function isTopCommand(role?: UserRole): boolean {
-  return role === 'PRIME_MINISTER' || role === 'HIGH_COMMAND_CENTRAL';
+  return role === 'PRIME_MINISTER' || role === 'CENTRAL_PRESIDIUM' || role === 'HIGH_COMMAND_CENTRAL';
 }
 
 function matchesMpConstituency(
@@ -316,23 +322,41 @@ function matchesLeaderJurisdiction(
     district_name_bn?: string;
     upazila_name_bn?: string;
     union_name_bn?: string;
+    ward_name_bn?: string;
+    city_corporation_bn?: string;
   }
 ): boolean {
   const rank = ROLE_RANK[viewer.role] ?? 0;
-  if (rank >= 8) return true;
-  if (rank === 7) return areaMatches(viewer.division_name_bn, item.division_name_bn);
-  if (rank === 6) return areaMatches(viewer.district_name_bn, item.district_name_bn);
-  if (rank === 5) return matchesMpConstituency(viewer, item);
-  if (rank === 4) {
+  if (rank >= 9) return true;
+  if (rank === 8) return areaMatches(viewer.division_name_bn, item.division_name_bn);
+  if (rank === 7) {
+    if (viewer.role === 'LEADER_METROPOLITAN') {
+      return (
+        areaMatches(viewer.city_corporation_bn || viewer.district_name_bn, item.city_corporation_bn || item.district_name_bn) ||
+        areaMatches(viewer.district_name_bn, item.district_name_bn)
+      );
+    }
+    return areaMatches(viewer.district_name_bn, item.district_name_bn);
+  }
+  if (rank === 6) return matchesMpConstituency(viewer, item);
+  if (rank === 5) {
     return (
       (!viewer.district_name_bn || !item.district_name_bn || areaMatches(viewer.district_name_bn, item.district_name_bn)) &&
       areaMatches(viewer.upazila_name_bn, item.upazila_name_bn)
     );
   }
-  if (rank === 3) {
+  if (rank === 4) {
     return (
       (!viewer.upazila_name_bn || !item.upazila_name_bn || areaMatches(viewer.upazila_name_bn, item.upazila_name_bn)) &&
       areaMatches(viewer.union_name_bn, item.union_name_bn)
+    );
+  }
+  if (rank === 3) {
+    const viewerWard = viewer.ward_name_bn || viewer.union_name_bn;
+    const itemWard = item.ward_name_bn || item.union_name_bn;
+    return (
+      (!viewer.upazila_name_bn || !item.upazila_name_bn || areaMatches(viewer.upazila_name_bn, item.upazila_name_bn)) &&
+      areaMatches(viewerWard, itemWard)
     );
   }
   return false;
@@ -1667,14 +1691,20 @@ const server = http.createServer(async (req, res) => {
 
       const ROLE_LABELS: Record<UserRole, string> = {
         PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
+        CENTRAL_PRESIDIUM: 'প্রেসিডিয়াম সদস্য / মন্ত্রী-প্রতিমন্ত্রী',
         HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
         LEADER_DIVISION: 'বিভাগীয় নেতা / সমন্বয়ক',
+        LEADER_METROPOLITAN: 'মহানগর / সিটি কর্পোরেশন নেতা',
         LEADER_DISTRICT: 'জেলা নেতা',
         MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
-        LEADER_UPAZILA: 'উপজেলা পর্যায়ের সর্বোচ্চ নেতা',
-        LEADER_UNION: 'ইউনিয়ন / ওয়ার্ড নেতা',
+        LEADER_UPAZILA: 'উপজেলা সর্বোচ্চ নেতা',
+        LEADER_THANA: 'মেট্রো থানা নেতা (সিটি)',
+        LEADER_POURASHAVA: 'পৌরসভা নেতা',
+        LEADER_UNION: 'ইউনিয়ন নেতা',
+        LEADER_WARD: 'ওয়ার্ড নেতা (ইউনিয়ন/পৌর/সিটি)',
         PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
-        CADRE_VILLAGE: 'গ্রাম / বুথ কর্মী',
+        POLLING_AGENT: 'ভোটকেন্দ্র / পোলিং এজেন্ট',
+        CADRE_VILLAGE: 'গ্রাম / মহল্লা / সিটি কর্মী',
         PUBLIC_CITIZEN: 'সাধারণ সমর্থক'
       };
 
@@ -1683,7 +1713,7 @@ const server = http.createServer(async (req, res) => {
         if (u.id === viewer.id || u.is_active === false) return false;
         const uRank = ROLE_RANK[u.role] ?? 0;
         if (uRank >= viewerRank) return false;
-        if (viewerRank >= 8) return true;
+        if (viewerRank >= 9) return true;
         if (viewerRank >= 3) return matchesLeaderJurisdiction(viewer, u);
         return false;
       });
@@ -1732,11 +1762,12 @@ const server = http.createServer(async (req, res) => {
       // Location Breakdown (next tier below viewer)
       const areaMap = new Map<string, { area_name: string; total_cadres: number; online_cadres: number; pending_count: number; total_points: number }>();
       const getNextTierLabel = (u: CadreUser): string => {
-        if (viewerRank >= 8) return u.division_name_bn || 'অনির্ধারিত বিভাগ';
-        if (viewerRank === 7) return u.district_name_bn || 'অনির্ধারিত জেলা';
-        if (viewerRank === 6 || viewerRank === 5) return u.upazila_name_bn || 'অনির্ধারিত উপজেলা';
-        if (viewerRank === 4) return u.union_name_bn || 'অনির্ধারিত ইউনিয়ন';
-        return u.village_name_bn || u.union_name_bn || 'অনির্ধারিত গ্রাম';
+        if (viewerRank >= 9) return u.division_name_bn || 'অনির্ধারিত বিভাগ';
+        if (viewerRank === 8) return u.city_corporation_bn || u.district_name_bn || 'অনির্ধারিত জেলা/মহানগর';
+        if (viewerRank === 7 || viewerRank === 6) return u.upazila_name_bn || 'অনির্ধারিত উপজেলা/থানা';
+        if (viewerRank === 5) return u.union_name_bn || u.ward_name_bn || 'অনির্ধারিত ইউনিয়ন/ওয়ার্ড';
+        if (viewerRank === 4) return u.ward_name_bn || u.village_name_bn || 'অনির্ধারিত ওয়ার্ড/গ্রাম';
+        return u.village_name_bn || u.ward_name_bn || u.union_name_bn || 'অনির্ধারিত মহল্লা/গ্রাম';
       };
 
       for (const s of subordinates) {
@@ -1807,8 +1838,8 @@ const server = http.createServer(async (req, res) => {
 
       const subIds = new Set(subordinates.map((s) => s.id));
       const reportsUnderMe =
-        dbStore.getDossiers().filter((d) => viewerRank >= 8 || matchesLeaderJurisdiction(viewer, d)).length +
-        allTasks.filter((t) => viewerRank >= 8 || subIds.has(t.cadre_id) || t.cadre_id === viewer.id).length;
+        dbStore.getDossiers().filter((d) => viewerRank >= 9 || matchesLeaderJurisdiction(viewer, d)).length +
+        allTasks.filter((t) => viewerRank >= 9 || subIds.has(t.cadre_id) || t.cadre_id === viewer.id).length;
 
       const onlineUsersList = onlineSubs.slice(0, 50).map((u) => ({
         id: u.id,

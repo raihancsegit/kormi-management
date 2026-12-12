@@ -27,36 +27,54 @@ export type UserRole =
   | 'PUBLIC_CITIZEN'
   | 'CADRE_VILLAGE'
   | 'PAGE_PRAMUKH'
+  | 'POLLING_AGENT'
+  | 'LEADER_WARD'
   | 'LEADER_UNION'
   | 'LEADER_UPAZILA'
+  | 'LEADER_THANA'
+  | 'LEADER_POURASHAVA'
   | 'MP_CONSTITUENCY'
   | 'LEADER_DISTRICT'
+  | 'LEADER_METROPOLITAN'
   | 'LEADER_DIVISION'
   | 'HIGH_COMMAND_CENTRAL'
+  | 'CENTRAL_PRESIDIUM'
   | 'PRIME_MINISTER';
 
 export const ROLE_LABELS_BN: Record<UserRole, string> = {
   PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
+  CENTRAL_PRESIDIUM: 'প্রেসিডিয়াম সদস্য / মন্ত্রী-প্রতিমন্ত্রী',
   HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
   LEADER_DIVISION: 'বিভাগীয় নেতা / সমন্বয়ক',
+  LEADER_METROPOLITAN: 'মহানগর / সিটি কর্পোরেশন নেতা',
   LEADER_DISTRICT: 'জেলা নেতা',
   MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
-  LEADER_UPAZILA: 'উপজেলা পর্যায়ের সর্বোচ্চ নেতা',
-  LEADER_UNION: 'ইউনিয়ন / ওয়ার্ড নেতা',
+  LEADER_UPAZILA: 'উপজেলা সর্বোচ্চ নেতা',
+  LEADER_THANA: 'মেট্রো থানা নেতা (সিটি)',
+  LEADER_POURASHAVA: 'পৌরসভা নেতা',
+  LEADER_UNION: 'ইউনিয়ন নেতা',
+  LEADER_WARD: 'ওয়ার্ড নেতা (ইউনিয়ন/পৌর/সিটি)',
   PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
-  CADRE_VILLAGE: 'গ্রাম / বুথ কর্মী',
+  POLLING_AGENT: 'ভোটকেন্দ্র / পোলিং এজেন্ট',
+  CADRE_VILLAGE: 'গ্রাম / মহল্লা / সিটি কর্মী',
   PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
 };
 
 export const ROLE_RANK_MAP: Record<UserRole, number> = {
-  PRIME_MINISTER: 9,
-  HIGH_COMMAND_CENTRAL: 8,
-  LEADER_DIVISION: 7,
-  LEADER_DISTRICT: 6,
-  MP_CONSTITUENCY: 5,
-  LEADER_UPAZILA: 4,
-  LEADER_UNION: 3,
+  PRIME_MINISTER: 11,
+  CENTRAL_PRESIDIUM: 10,
+  HIGH_COMMAND_CENTRAL: 9,
+  LEADER_DIVISION: 8,
+  LEADER_METROPOLITAN: 7,
+  LEADER_DISTRICT: 7,
+  MP_CONSTITUENCY: 6,
+  LEADER_UPAZILA: 5,
+  LEADER_THANA: 5,
+  LEADER_POURASHAVA: 5,
+  LEADER_UNION: 4,
+  LEADER_WARD: 3,
   PAGE_PRAMUKH: 2,
+  POLLING_AGENT: 2,
   CADRE_VILLAGE: 1,
   PUBLIC_CITIZEN: 0,
 };
@@ -168,6 +186,8 @@ export interface CadreUser {
   district_name_bn?: string;
   upazila_name_bn?: string;
   union_name_bn?: string;
+  ward_name_bn?: string;
+  city_corporation_bn?: string;
   village_name_bn?: string;
   constituency_name_bn?: string;
   constituency_upazilas?: string[];
@@ -285,6 +305,8 @@ export interface AdverseDossier {
   district_name_bn?: string;
   upazila_name_bn?: string;
   union_name_bn?: string;
+  ward_name_bn?: string;
+  city_corporation_bn?: string;
   village_name_bn?: string;
   victim_name?: string;
   accused_person_name: string;

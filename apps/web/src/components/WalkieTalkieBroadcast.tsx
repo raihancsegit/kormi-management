@@ -68,7 +68,7 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
   const [directives, setDirectives] = useState<PartyDirectiveItem[]>([]);
   const [dirPage, setDirPage] = useState(1);
   const [dirScope, setDirScope] = useState<DirectiveScope>(
-    currentUser.role === 'HIGH_COMMAND_CENTRAL' || currentUser.role === 'PRIME_MINISTER' ? 'GLOBAL' : 'UPAZILA'
+    currentUser.role === 'HIGH_COMMAND_CENTRAL' || currentUser.role === 'CENTRAL_PRESIDIUM' || currentUser.role === 'PRIME_MINISTER' ? 'GLOBAL' : 'UPAZILA'
   );
   const [dirPriority, setDirPriority] = useState<DirectivePriority>('NORMAL');
   const [dirWing, setDirWing] = useState<PartyWing | 'ALL'>('ALL');

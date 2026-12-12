@@ -151,23 +151,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const getClearanceLevel = () => {
     switch (currentUser.role) {
       case 'PRIME_MINISTER':
-        return { label: 'SUPREME / L9', color: 'text-emerald-300', title: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান' };
+        return { label: 'SUPREME / L11', color: 'text-emerald-300', title: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান' };
+      case 'CENTRAL_PRESIDIUM':
+        return { label: 'PRESIDIUM / L10', color: 'text-emerald-300', title: 'প্রেসিডিয়াম / মন্ত্রী-প্রতিমন্ত্রী' };
       case 'HIGH_COMMAND_CENTRAL':
-        return { label: 'TOP SECRET / L8', color: 'text-emerald-400', title: 'কেন্দ্রীয় হাই-কমান্ড' };
+        return { label: 'TOP SECRET / L9', color: 'text-emerald-400', title: 'কেন্দ্রীয় হাই-কমান্ড' };
       case 'LEADER_DIVISION':
-        return { label: 'SECRET / L7', color: 'text-cyan-400', title: 'বিভাগীয় নেতৃত্ব' };
+        return { label: 'SECRET / L8', color: 'text-cyan-400', title: 'বিভাগীয় নেতৃত্ব' };
+      case 'LEADER_METROPOLITAN':
+        return { label: 'METRO / L7', color: 'text-amber-300', title: 'মহানগর / সিটি কর্পোরেশন' };
       case 'LEADER_DISTRICT':
-        return { label: 'CONFIDENTIAL / L6', color: 'text-amber-400', title: 'জেলা নেতৃত্ব' };
+        return { label: 'CONFIDENTIAL / L7', color: 'text-amber-400', title: 'জেলা নেতৃত্ব' };
       case 'MP_CONSTITUENCY':
-        return { label: 'CONSTITUENCY / L5', color: 'text-indigo-400', title: 'সংসদ সদস্য (MP)' };
+        return { label: 'CONSTITUENCY / L6', color: 'text-indigo-400', title: 'সংসদ সদস্য (MP)' };
       case 'LEADER_UPAZILA':
-        return { label: 'OPERATIONAL / L4', color: 'text-blue-400', title: 'উপজেলা সর্বোচ্চ নেতা' };
+      case 'LEADER_THANA':
+      case 'LEADER_POURASHAVA':
+        return { label: 'OPERATIONAL / L5', color: 'text-blue-400', title: 'উপজেলা / থানা / পৌরসভা নেতা' };
       case 'LEADER_UNION':
-        return { label: 'UNION OPS / L3', color: 'text-teal-400', title: 'ইউনিয়ন নেতা' };
+        return { label: 'UNION OPS / L4', color: 'text-teal-400', title: 'ইউনিয়ন নেতা' };
+      case 'LEADER_WARD':
+        return { label: 'WARD OPS / L3', color: 'text-sky-400', title: 'ওয়ার্ড নেতা' };
       case 'PAGE_PRAMUKH':
-        return { label: 'BOOTH OPS / L2', color: 'text-purple-400', title: 'পেইজ প্রমুখ / বুথ প্রধান' };
+      case 'POLLING_AGENT':
+        return { label: 'BOOTH OPS / L2', color: 'text-purple-400', title: 'পেইজ প্রমুখ / পোলিং এজেন্ট' };
       default:
-        return { label: 'FIELD OPS / L1', color: 'text-purple-400', title: 'তৃণমূল মাঠ কর্মী' };
+        return { label: 'FIELD OPS / L1', color: 'text-purple-400', title: 'গ্রাম / মহল্লা / সিটি কর্মী' };
     }
   };
 
