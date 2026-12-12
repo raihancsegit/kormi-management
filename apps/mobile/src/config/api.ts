@@ -54,7 +54,8 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-let activeApiBase = 'https://apart-chris-cal-bags.trycloudflare.com/api';
+const DEFAULT_API_BASE = 'https://incomplete-obviously-safe-decisions.trycloudflare.com/api';
+let activeApiBase = DEFAULT_API_BASE;
 let activeAuthToken: string | null = null;
 
 function getHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -79,7 +80,16 @@ export function setAuthToken(token: string | null): void {
 export async function initSavedApiBase(): Promise<string> {
   const [saved, savedToken] = await Promise.all([loadCustomApiBase(), loadAuthToken()]);
   if (saved && saved.startsWith('http')) {
-    activeApiBase = saved;
+    if (saved.includes('trycloudflare.com') && saved !== DEFAULT_API_BASE) {
+      try {
+        const res = await fetch(`${saved}/health`, { headers: API_HEADERS });
+        if (res.ok) activeApiBase = saved;
+      } catch {
+        // Ignore stale dead trycloudflare URL and keep DEFAULT_API_BASE
+      }
+    } else {
+      activeApiBase = saved;
+    }
   }
   if (savedToken) {
     activeAuthToken = savedToken;
