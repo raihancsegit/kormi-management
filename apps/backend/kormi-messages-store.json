@@ -120,10 +120,11 @@
     "receiver_name": "সকল অধীনস্থ (1 জন)",
     "is_broadcast": true,
     "text": "হাই কেমন আছেন",
-    "read_count": 2,
+    "read_count": 3,
     "read_by_ids": [
       "user-1796552963534",
-      "user-google-1796285386634"
+      "user-google-1796285386634",
+      "user-001"
     ],
     "id": "msg-1796575174932-117",
     "created_at": "১০:৩৯ PM"

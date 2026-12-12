@@ -31,6 +31,7 @@ import {
   PARTY_WING_SHORT_BN,
   PartyWing,
   PointActivityEntry,
+  ROLE_LABELS_BN,
   UserRole,
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
@@ -64,9 +65,12 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDivision, setSelectedDivision] = useState<string>('ALL');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>('ALL');
+  const [selectedUpazila, setSelectedUpazila] = useState<string>('ALL');
+  const [selectedUnion, setSelectedUnion] = useState<string>('ALL');
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [selectedWing, setSelectedWing] = useState<PartyWing | 'ALL'>('ALL');
-  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED' | 'EXPELLED' | 'INACTIVE_7D'>('ALL');
+  const [approvalFilter, setApprovalFilter] = useState<'ALL' | 'ONLINE' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED' | 'EXPELLED' | 'INACTIVE_7D'>('ALL');
   const [approvalNoteDraft, setApprovalNoteDraft] = useState('কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন কর্তৃক পরিচয় যাচাই ও অনুমোদিত।');
   const [activeCadreForModal, setActiveCadreForModal] = useState<CadreUser | null>(null);
   const [showBatchPrintModal, setShowBatchPrintModal] = useState(false);
@@ -170,13 +174,47 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     return pendingCadres.slice(start, start + 4);
   }, [pendingCadres, pendingPage]);
 
+  // Dynamic cascading location options from cadres
+  const districtOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of cadres) {
+      if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) continue;
+      if (c.district_name_bn) set.add(c.district_name_bn);
+    }
+    return Array.from(set).sort();
+  }, [cadres, selectedDivision]);
+
+  const upazilaOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of cadres) {
+      if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) continue;
+      if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict) continue;
+      if (c.upazila_name_bn) set.add(c.upazila_name_bn);
+    }
+    return Array.from(set).sort();
+  }, [cadres, selectedDivision, selectedDistrict]);
+
+  const unionOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of cadres) {
+      if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) continue;
+      if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict) continue;
+      if (selectedUpazila !== 'ALL' && c.upazila_name_bn !== selectedUpazila) continue;
+      if (c.union_name_bn) set.add(c.union_name_bn);
+    }
+    return Array.from(set).sort();
+  }, [cadres, selectedDivision, selectedDistrict, selectedUpazila]);
+
   // Filtered List
   const filteredCadres = useMemo(
     () =>
       cadres.filter((c) => {
         const appStatus = c.approval_status || (c.is_verified ? 'APPROVED' : 'PENDING');
         const acctStatus = c.account_status || (c.is_active ? 'ACTIVE' : 'EXPELLED');
-        if (approvalFilter === 'DISABLED') {
+        if (approvalFilter === 'ONLINE') {
+          const lastMs = c.last_active_at ? Date.parse(c.last_active_at) : 0;
+          if (!lastMs || Date.now() - lastMs > 10 * 60 * 1000) return false;
+        } else if (approvalFilter === 'DISABLED') {
           if (acctStatus !== 'DISABLED') return false;
         } else if (approvalFilter === 'EXPELLED') {
           if (acctStatus !== 'EXPELLED') return false;
@@ -187,6 +225,9 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           return false;
         }
         if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
+        if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict) return false;
+        if (selectedUpazila !== 'ALL' && c.upazila_name_bn !== selectedUpazila) return false;
+        if (selectedUnion !== 'ALL' && c.union_name_bn !== selectedUnion) return false;
         if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
         if (selectedWing !== 'ALL' && (c.wing || 'AWAMI_LEAGUE') !== selectedWing) return false;
         if (searchQuery) {
@@ -196,18 +237,30 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           const matchEmail = c.email ? c.email.toLowerCase().includes(q) : false;
           const matchNid = c.nid_number ? c.nid_number.includes(q) : false;
           const matchUnit = c.unit_name_bn ? c.unit_name_bn.toLowerCase().includes(q) : false;
+          const matchGeo = [
+            c.division_name_bn,
+            c.district_name_bn,
+            c.upazila_name_bn,
+            c.union_name_bn,
+            c.village_name_bn,
+            c.constituency_name_bn,
+            c.designation_bn,
+            ROLE_LABELS_BN[c.role],
+          ]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q));
           const matchApprover = c.approved_by_name ? c.approved_by_name.toLowerCase().includes(q) : false;
           const matchWing = PARTY_WING_LABELS_BN[c.wing || 'AWAMI_LEAGUE'].toLowerCase().includes(q);
-          return matchName || matchPhone || matchEmail || matchNid || matchUnit || matchApprover || matchWing;
+          return matchName || matchPhone || matchEmail || matchNid || matchUnit || matchGeo || matchApprover || matchWing;
         }
         return true;
       }),
-    [cadres, approvalFilter, selectedDivision, selectedRole, selectedWing, searchQuery]
+    [cadres, approvalFilter, selectedDivision, selectedDistrict, selectedUpazila, selectedUnion, selectedRole, selectedWing, searchQuery]
   );
 
   useEffect(() => {
     setTablePage(1);
-  }, [searchQuery, selectedDivision, selectedRole, selectedWing, approvalFilter]);
+  }, [searchQuery, selectedDivision, selectedDistrict, selectedUpazila, selectedUnion, selectedRole, selectedWing, approvalFilter]);
 
   const pagedCadres = useMemo(() => {
     const start = (tablePage - 1) * tablePageSize;
@@ -674,33 +727,21 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           </div>
         </div>
 
-        {/* Row 2: Even 4-Column Filter Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* Row 2: Status, Role, Wing Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <select
             value={approvalFilter}
             onChange={(e) => setApprovalFilter(e.target.value as any)}
             className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500"
           >
             <option value="ALL">সব স্ট্যাটাস ({cadres.length})</option>
+            <option value="ONLINE">🟢 এখন অনলাইনে</option>
             <option value="PENDING">⏳ অনুমোদন অপেক্ষমাণ ({pendingCadres.length})</option>
             <option value="APPROVED">✓ অনুমোদিত</option>
             <option value="REJECTED">✕ বাতিলকৃত</option>
             <option value="DISABLED">⛔ নিষ্ক্রিয় (Disabled)</option>
             <option value="EXPELLED">🚫 বহিষ্কৃত (Expelled)</option>
             <option value="INACTIVE_7D">⏳ ৭+ দিন নিষ্ক্রিয় (Inactive)</option>
-          </select>
-
-          <select
-            value={selectedDivision}
-            onChange={(e) => setSelectedDivision(e.target.value)}
-            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-500"
-          >
-            <option value="ALL">সকল বিভাগ (৮টি)</option>
-            {divisions.map((d) => (
-              <option key={d.id} value={d.bn_name}>
-                {d.bn_name} বিভাগ
-              </option>
-            ))}
           </select>
 
           <select
@@ -716,6 +757,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
             <option value="MP_CONSTITUENCY">সংসদ সদস্য (MP)</option>
             <option value="LEADER_UPAZILA">উপজেলা সর্বোচ্চ নেতৃত্ব</option>
             <option value="LEADER_UNION">ইউনিয়ন নেতৃত্ব</option>
+            <option value="PAGE_PRAMUKH">পেইজ প্রমুখ / বুথ প্রধান</option>
             <option value="CADRE_VILLAGE">তৃণমূল মাঠ কর্মী</option>
           </select>
 
@@ -731,6 +773,94 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               </option>
             ))}
           </select>
+        </div>
+
+        {/* Row 3: Cascading Location Filters (বিভাগ -> জেলা -> উপজেলা -> ইউনিয়ন) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <select
+            value={selectedDivision}
+            onChange={(e) => {
+              setSelectedDivision(e.target.value);
+              setSelectedDistrict('ALL');
+              setSelectedUpazila('ALL');
+              setSelectedUnion('ALL');
+            }}
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="ALL">সকল বিভাগ</option>
+            {divisions.map((d) => (
+              <option key={d.id} value={d.bn_name}>
+                {d.bn_name} বিভাগ
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedDistrict}
+            onChange={(e) => {
+              setSelectedDistrict(e.target.value);
+              setSelectedUpazila('ALL');
+              setSelectedUnion('ALL');
+            }}
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="ALL">সকল জেলা ({districtOptions.length}টি)</option>
+            {districtOptions.map((dist) => (
+              <option key={dist} value={dist}>
+                {dist} জেলা
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedUpazila}
+            onChange={(e) => {
+              setSelectedUpazila(e.target.value);
+              setSelectedUnion('ALL');
+            }}
+            className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500"
+          >
+            <option value="ALL">সকল উপজেলা / থানা ({upazilaOptions.length}টি)</option>
+            {upazilaOptions.map((upz) => (
+              <option key={upz} value={upz}>
+                {upz}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedUnion}
+              onChange={(e) => setSelectedUnion(e.target.value)}
+              className="w-full bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-cyan-500"
+            >
+              <option value="ALL">সকল ইউনিয়ন / ওয়ার্ড ({unionOptions.length}টি)</option>
+              {unionOptions.map((uni) => (
+                <option key={uni} value={uni}>
+                  {uni}
+                </option>
+              ))}
+            </select>
+            {(selectedDivision !== 'ALL' || selectedDistrict !== 'ALL' || selectedUpazila !== 'ALL' || selectedUnion !== 'ALL' || selectedRole !== 'ALL' || selectedWing !== 'ALL' || approvalFilter !== 'ALL' || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedDivision('ALL');
+                  setSelectedDistrict('ALL');
+                  setSelectedUpazila('ALL');
+                  setSelectedUnion('ALL');
+                  setSelectedRole('ALL');
+                  setSelectedWing('ALL');
+                  setApprovalFilter('ALL');
+                }}
+                className="px-2.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-bold shrink-0"
+                title="সব ফিল্টার রিসেট করুন"
+              >
+                রিসেট
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1034,6 +1164,74 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </div>
                 <div className="w-12 h-12 bg-white p-1 rounded-lg flex items-center justify-center">
                   <QrCode className="w-10 h-10 text-slate-950" />
+                </div>
+              </div>
+            </div>
+
+            {/* Full Kormi Profile Details & Audit Trail */}
+            <div className="rounded-2xl bg-obsidian-950 border border-slate-800 p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <span className="font-black text-emerald-300">📋 পূর্ণাঙ্গ কর্মী প্রোফাইল ও বিবরণ</span>
+                {activeCadreForModal.last_active_at && Date.now() - Date.parse(activeCadreForModal.last_active_at) <= 10 * 60 * 1000 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-bold">
+                    🟢 এখন অনলাইনে
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400">
+                    সর্বশেষ সক্রিয়: {activeCadreForModal.last_active_at ? new Date(activeCadreForModal.last_active_at).toLocaleString('bn-BD') : 'অজানা'}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="bg-slate-900/70 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-400">রোল ও পদমর্যাদা</div>
+                  <div className="text-white font-bold mt-0.5">
+                    {ROLE_LABELS_BN[activeCadreForModal.role] || activeCadreForModal.role}
+                  </div>
+                  {activeCadreForModal.constituency_name_bn && (
+                    <div className="text-[10px] text-indigo-300 mt-0.5">আসন: {activeCadreForModal.constituency_name_bn}</div>
+                  )}
+                </div>
+
+                <div className="bg-slate-900/70 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-400">মোবাইল ও ইমেইল</div>
+                  <div className="text-emerald-300 font-mono font-bold mt-0.5">{activeCadreForModal.phone}</div>
+                  {activeCadreForModal.email && (
+                    <div className="text-[10px] text-slate-300 truncate">{activeCadreForModal.email}</div>
+                  )}
+                </div>
+
+                <div className="bg-slate-900/70 rounded-xl p-2.5 sm:col-span-2">
+                  <div className="text-[10px] text-slate-400">৫-স্তরের পূর্ণ ঠিকানা</div>
+                  <div className="text-cyan-300 font-semibold mt-0.5">
+                    {[
+                      activeCadreForModal.village_name_bn && `গ্রাম: ${activeCadreForModal.village_name_bn}`,
+                      activeCadreForModal.union_name_bn && `ইউনিয়ন: ${activeCadreForModal.union_name_bn}`,
+                      activeCadreForModal.upazila_name_bn && `উপজেলা/থানা: ${activeCadreForModal.upazila_name_bn}`,
+                      activeCadreForModal.district_name_bn && `জেলা: ${activeCadreForModal.district_name_bn}`,
+                      activeCadreForModal.division_name_bn && `বিভাগ: ${activeCadreForModal.division_name_bn}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || activeCadreForModal.unit_name_bn}
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/70 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-400">অবদান ও রিক্রুটমেন্ট</div>
+                  <div className="text-amber-300 font-bold mt-0.5">
+                    🏅 পয়েন্ট: {activeCadreForModal.loyalty_points} • 👥 যুক্ত করেছেন: {activeCadreForModal.referrals_count || 0} জন
+                  </div>
+                </div>
+
+                <div className="bg-slate-900/70 rounded-xl p-2.5">
+                  <div className="text-[10px] text-slate-400">অনুমোদনকারী (Audit Trail)</div>
+                  <div className="text-slate-200 font-semibold mt-0.5">
+                    {activeCadreForModal.approved_by_name || 'কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন'}
+                  </div>
+                  {activeCadreForModal.approved_at && (
+                    <div className="text-[10px] text-slate-400">{activeCadreForModal.approved_at}</div>
+                  )}
                 </div>
               </div>
             </div>
