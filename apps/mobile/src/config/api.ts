@@ -980,6 +980,8 @@ export const mobileApi = {
     district_name_bn?: string;
     upazila_name_bn?: string;
     union_name_bn?: string;
+    ward_name_bn?: string;
+    city_corporation_bn?: string;
     village_name_bn?: string;
     requested_leader_id?: string;
     requested_leader_name?: string;
@@ -1060,6 +1062,8 @@ export const mobileApi = {
     district_name_bn: string;
     upazila_name_bn: string;
     union_name_bn: string;
+    ward_name_bn?: string;
+    city_corporation_bn?: string;
     village_name_bn: string;
     requested_leader_id?: string;
     requested_leader_name?: string;
@@ -2454,5 +2458,15 @@ export const mobileApi = {
       }
     } catch { }
     return { count: 0 };
+  },
+
+  sendHeartbeat: async (userId: string): Promise<void> => {
+    try {
+      await fetch(`${activeApiBase}/auth/heartbeat`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId }),
+      });
+    } catch { }
   },
 };

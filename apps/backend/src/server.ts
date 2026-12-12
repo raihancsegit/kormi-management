@@ -2682,6 +2682,19 @@ const server = http.createServer(async (req, res) => {
       );
     }
 
+    if (pathname === '/api/auth/heartbeat' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const uid = authToken?.sub || body.user_id;
+      if (!uid) return sendJson(res, 400, { success: false, error: 'user_id missing' });
+      const u = dbStore.getUserById(uid);
+      if (u) {
+        u.last_active_at = new Date().toISOString();
+        const ua = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
+        if (ua) u.last_device_info = ua;
+      }
+      return sendJson(res, 200, { success: true, data: { online: true, last_active_at: u?.last_active_at } });
+    }
+
     if (pathname === '/api/auth/set-pin' && method === 'POST') {
       const body = await parseJsonBody(req);
       const userId = authToken?.sub || body.user_id;

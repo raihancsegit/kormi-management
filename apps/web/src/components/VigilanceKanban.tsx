@@ -873,14 +873,53 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
 
                           <p className="text-xs text-slate-200 leading-relaxed">{dossier.description}</p>
 
-                          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-slate-400">
-                            <span>
-                              তথ্যদাতা: {dossier.is_anonymous ? 'গোপন কর্মী' : dossier.reporter_name || 'মাঠ কর্মী'}
-                            </span>
-                            {dossier.who_knows_about_this && (
-                              <span className="text-amber-300/90">🗣️ জানেন: {dossier.who_knows_about_this}</span>
-                            )}
-                            {dossier.witness_info && <span>👁️ সাক্ষী: {dossier.witness_info}</span>}
+                          {/* Inline Photo Evidence Thumbnails */}
+                          {(() => {
+                            const imgs = [
+                              ...(dossier.evidence_files?.filter((f) => f.type === 'image').map((f) => ({ url: f.dataUrl, name: f.name })) || []),
+                              ...(dossier.evidence_urls || [])
+                                .filter((u) => u.startsWith('data:image') || u.startsWith('http'))
+                                .map((u, idx) => ({ url: u, name: `প্রমাণ-${idx + 1}` })),
+                            ].slice(0, 4);
+                            if (imgs.length === 0) return null;
+                            return (
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                {imgs.map((img, i) => (
+                                  <button
+                                    key={i}
+                                    type="button"
+                                    onClick={() => setLightboxImage(img)}
+                                    className="w-14 h-12 rounded-lg overflow-hidden border border-slate-700 hover:border-emerald-400 transition-colors"
+                                  >
+                                    <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })()}
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-800/70">
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                              <span>
+                                তথ্যদাতা: {dossier.is_anonymous ? 'গোপন কর্মী' : dossier.reporter_name || 'মাঠ কর্মী'}
+                              </span>
+                              {dossier.who_knows_about_this && (
+                                <span className="text-amber-300/90">🗣️ জানেন: {dossier.who_knows_about_this}</span>
+                              )}
+                              {dossier.witness_info && <span>👁️ সাক্ষী: {dossier.witness_info}</span>}
+                            </div>
+
+                            <select
+                              value={dossier.status}
+                              onChange={(e) => handleStatusChange(dossier.id, e.target.value as CaseStatus)}
+                              className="bg-slate-900 border border-slate-700 text-[10.5px] text-slate-200 font-bold rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500"
+                            >
+                              <option value="NEW">নতুন</option>
+                              <option value="UNDER_INVESTIGATION">তদন্তাধীন</option>
+                              <option value="SHOW_CAUSE_ISSUED">শোকজ জারি</option>
+                              <option value="ACTION_TAKEN">ব্যবস্থা নেওয়া হয়েছে</option>
+                              <option value="DISMISSED">নিষ্পত্তি</option>
+                            </select>
                           </div>
                         </div>
                       );

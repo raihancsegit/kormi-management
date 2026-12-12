@@ -17,6 +17,7 @@ import { pickPhotoFromGalleryDetailed, takePhotoWithCameraDetailed } from '../ut
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { VoiceNoteRecorder } from '../components/VoiceNoteRecorder';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
+import { getOfflineQueue } from '../utils/offlineQueue';
 
 interface ComplaintScreenProps {
   currentUser: CadreUser;
@@ -33,10 +34,15 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [step, setStep] = useState<1 | 2>(1);
   const [showAreaPicker, setShowAreaPicker] = useState(false);
+  const [offlinePendingCount, setOfflinePendingCount] = useState(0);
   const [myComplaints, setMyComplaints] = useState<any[]>([]);
   const loadMyComplaints = useCallback(async () => {
-    const items = await mobileApi.getMyComplaints(currentUser.id);
+    const [items, queue] = await Promise.all([
+      mobileApi.getMyComplaints(currentUser.id),
+      getOfflineQueue(),
+    ]);
     setMyComplaints(items);
+    setOfflinePendingCount(queue.length);
   }, [currentUser.id]);
 
   useEffect(() => {
@@ -211,10 +217,17 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
       contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
     >
       <View style={styles.banner}>
-        <Text style={styles.bannerTitle}>গ্রাম ও ইউনিয়ন অভিযোগ ও প্রমাণ পোর্টাল</Text>
+        <Text style={styles.bannerTitle}>গ্রাম, ওয়ার্ড ও সিটি তথ্য ও প্রমাণ পোর্টাল</Text>
         <Text style={styles.bannerSub}>
-          কর্মীদের ওপর মিথ্যা মামলা/অত্যাচার কে করেছে অথবা কে দলের বিপক্ষে কাজ করছে — ছবিসহ সরাসরি কেন্দ্রে জানান
+          কে দলের বিপক্ষে কথা বলছে, কে বিপক্ষে কাজ করছে, অথবা কে কী করেছে — ছবিসহ ও ভয়েস নোটে সরাসরি জানান
         </Text>
+        {offlinePendingCount > 0 && (
+          <View style={{ marginTop: 8, backgroundColor: '#78350f44', borderWidth: 1, borderColor: '#f59e0b66', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <Text style={{ color: '#fcd34d', fontSize: 11, fontWeight: '800' }}>
+              ⏳ {offlinePendingCount}টি অফলাইন রিপোর্ট আপলোডের অপেক্ষায় (নেট পেলেই অটো যাবে)
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Category Selector (2x2 Grid for Person Conduct & Evidence) */}

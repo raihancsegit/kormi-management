@@ -60,6 +60,25 @@
   {
     "date_iso": "2026-12-11",
     "platform": "NEWS_PORTAL",
+    "source_name": "Banglanews24",
+    "post_url": "https://news.google.com/rss/articles/CBMie0FVX3lxTE9TeWQ5bUdwR2VCZ0wyWEVjeTd4ZkRrTlZsOUNidDJLOVBIYk1uVlA4bHJLVnZXbU5Na29Gei1UbG9jcENsNkNkWWZTbWxpaEtLTkZHNXdSUnkxdVlSQ0VXZG1LZ2RpdEpwN1hYNmFxSXh3b3NTT3BOSVFaTQ?oc=5",
+    "title_or_excerpt": "নাশকতায় কার্যক্রম নিষিদ্ধ আওয়ামী লীগ, অর্থদাতা কারা? - Banglanews24",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797057391533-575",
+    "created_at": "১২:৩৬ PM"
+  },
+  {
+    "date_iso": "2026-12-11",
+    "platform": "NEWS_PORTAL",
     "source_name": "SAMAKAL",
     "post_url": "https://news.google.com/rss/articles/CBMi2ANBVV95cUxPaU5hOTFndXRsN05RckhIb3pfZlhrOGNYZDR4ZEc0c3o2LU1LZ21NNUMyUWVXSkNfeFdIU3pRVzNmNnY3LWRya0haR19Ec0VBVFNJS3lOdERoUWp6TmV6aFlUS1lmSHlUMmhacmFwc05xbHhFZUVtMEo0MG8tWmVPaER4Wlo2eWNfQ1IyMWszMEVHUmphWTdRX19uelJ2RWJDeXhDVklYM3U2RGRKek9vZ0xkQnFlYThDVWVrQlAtaHhic3ZTYzFMSTR2cU5oWHAybVVXdk1pNFFjZWRVSkFSZ21LclNDaV80OXl6RHpxR0o4UjhrckxQY3J6Uk1SeGY2UmI2R1dPbFdBTWQ4cHhYdE9EMmtMaUFBenZEdjdHRmkxU2NjV1R4LU1uOVhCZjZMMGY1TTBTTFBHYzZpTnAya1ZqbXhZZmo4bV94bS1heU1BUVVpXzdhVG9TaFRjaDVIYmV6ME00LXZ0Xy1mSnNUZWRYUTVxbnZKQmxpcGtfR1hGZmVuVWxuSGZBOTBBX0I4S3ByZ19UNVV5cTM1OU5qZTdELXlyRFgwS2lzTXVxUzFhNDRpSG5tRERvVEFEczJKNU5lbmlya0JJMUdUY3p0a29QRmdKSnFD?oc=5",
     "title_or_excerpt": "পুকুরে ভাসছিল আওয়ামী লীগ নেতার মরদেহ - SAMAKAL",

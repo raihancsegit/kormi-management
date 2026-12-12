@@ -194,6 +194,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     for (const c of cadres) {
       if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) continue;
       if (c.district_name_bn) set.add(c.district_name_bn);
+      if (c.city_corporation_bn) set.add(c.city_corporation_bn);
     }
     return Array.from(set).sort();
   }, [cadres, selectedDivision]);
@@ -212,9 +213,10 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
     const set = new Set<string>();
     for (const c of cadres) {
       if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) continue;
-      if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict) continue;
+      if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict && c.city_corporation_bn !== selectedDistrict) continue;
       if (selectedUpazila !== 'ALL' && c.upazila_name_bn !== selectedUpazila) continue;
       if (c.union_name_bn) set.add(c.union_name_bn);
+      if (c.ward_name_bn) set.add(c.ward_name_bn);
     }
     return Array.from(set).sort();
   }, [cadres, selectedDivision, selectedDistrict, selectedUpazila]);
@@ -239,9 +241,9 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
           return false;
         }
         if (selectedDivision !== 'ALL' && c.division_name_bn !== selectedDivision) return false;
-        if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict) return false;
+        if (selectedDistrict !== 'ALL' && c.district_name_bn !== selectedDistrict && c.city_corporation_bn !== selectedDistrict) return false;
         if (selectedUpazila !== 'ALL' && c.upazila_name_bn !== selectedUpazila) return false;
-        if (selectedUnion !== 'ALL' && c.union_name_bn !== selectedUnion) return false;
+        if (selectedUnion !== 'ALL' && c.union_name_bn !== selectedUnion && c.ward_name_bn !== selectedUnion) return false;
         if (selectedRole !== 'ALL' && c.role !== selectedRole) return false;
         if (selectedWing !== 'ALL' && (c.wing || 'AWAMI_LEAGUE') !== selectedWing) return false;
         if (searchQuery) {

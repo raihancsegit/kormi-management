@@ -168,6 +168,7 @@ export default function App() {
       const [fresh] = await Promise.all([
         mobileApi.lookupCadre(activeUser.id, activeUser.email, activeUser.phone),
         pollAlertsAndInbox(activeUser.id),
+        mobileApi.sendHeartbeat(activeUser.id),
       ]);
       if (fresh) {
         setCurrentUser(fresh);
@@ -191,10 +192,17 @@ export default function App() {
     firstNotiLoadRef.current = true;
     seenNotiIdsRef.current = new Set();
     pollAlertsAndInbox(currentUser.id);
+    mobileApi.sendHeartbeat(currentUser.id);
     const interval = setInterval(() => {
       pollAlertsAndInbox(currentUser.id);
     }, 8000);
-    return () => clearInterval(interval);
+    const heartbeatTimer = setInterval(() => {
+      mobileApi.sendHeartbeat(currentUser.id);
+    }, 4 * 60 * 1000);
+    return () => {
+      clearInterval(interval);
+      clearInterval(heartbeatTimer);
+    };
   }, [currentUser?.id, currentUser?.approval_status, pollAlertsAndInbox]);
 
   // Live Incoming Voice Call Polling (every 4s via /api/rtc/signal)

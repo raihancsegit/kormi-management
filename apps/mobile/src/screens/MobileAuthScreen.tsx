@@ -39,13 +39,19 @@ interface MobileAuthScreenProps {
   onAuthenticated: (user: CadreUser, syncedToServer?: boolean) => void;
 }
 
-const SELECTABLE_ROLES: { role: UserRole; label: string; needsUnionVillage: boolean }[] = [
-  { role: 'CADRE_VILLAGE', label: 'গ্রাম / ওয়ার্ড কর্মী', needsUnionVillage: true },
-  { role: 'PAGE_PRAMUKH', label: 'পাতা প্রমুখ / বুথ এজেন্ট', needsUnionVillage: true },
-  { role: 'LEADER_UNION', label: 'ইউনিয়ন / পৌর ওয়ার্ড নেতা', needsUnionVillage: true },
-  { role: 'LEADER_UPAZILA', label: 'থানা / উপজেলা নেতা', needsUnionVillage: false },
-  { role: 'LEADER_DISTRICT', label: 'জেলা পর্যায়ের নেতা', needsUnionVillage: false },
-  { role: 'LEADER_DIVISION', label: 'বিভাগীয় পর্যায়ের নেতা', needsUnionVillage: false },
+const SELECTABLE_ROLES: { role: UserRole; label: string; needsUnionVillage: boolean; isCityOrWard?: boolean }[] = [
+  { role: 'CADRE_VILLAGE', label: 'গ্রাম / মহল্লা / সিটি কর্মী', needsUnionVillage: true },
+  { role: 'PAGE_PRAMUKH', label: 'পাতা প্রমুখ / বুথ প্রধান', needsUnionVillage: true },
+  { role: 'POLLING_AGENT', label: 'ভোটকেন্দ্র / পোলিং এজেন্ট', needsUnionVillage: true },
+  { role: 'LEADER_WARD', label: 'ওয়ার্ড নেতা (ইউনিয়ন/পৌর/সিটি)', needsUnionVillage: true, isCityOrWard: true },
+  { role: 'LEADER_UNION', label: 'ইউনিয়ন নেতা', needsUnionVillage: true },
+  { role: 'LEADER_UPAZILA', label: 'উপজেলা নেতা', needsUnionVillage: false },
+  { role: 'LEADER_THANA', label: 'মেট্রো থানা নেতা (সিটি)', needsUnionVillage: false, isCityOrWard: true },
+  { role: 'LEADER_POURASHAVA', label: 'পৌরসভা নেতা', needsUnionVillage: false, isCityOrWard: true },
+  { role: 'MP_CONSTITUENCY', label: 'সংসদ সদস্য (MP)', needsUnionVillage: false },
+  { role: 'LEADER_DISTRICT', label: 'জেলা নেতা', needsUnionVillage: false },
+  { role: 'LEADER_METROPOLITAN', label: 'মহানগর / সিটি কর্পোরেশন নেতা', needsUnionVillage: false, isCityOrWard: true },
+  { role: 'LEADER_DIVISION', label: 'বিভাগীয় নেতা', needsUnionVillage: false },
 ];
 
 export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
@@ -81,6 +87,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [upazilaInput, setUpazilaInput] = useState('সাভার');
   const [unionInput, setUnionInput] = useState('তেঁতুলঝোড়া');
   const [villageInput, setVillageInput] = useState('ঝাউচর পূর্বপাড়া');
+  const [cityCorporationInput, setCityCorporationInput] = useState('');
+  const [wardInput, setWardInput] = useState('');
 
   // Phone Registration Name & Phone
   const [regName, setRegName] = useState('');
@@ -119,29 +127,31 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       (u) => (u.approval_status || 'APPROVED') === 'APPROVED' && (ROLE_RANK[u.role] ?? 0) > myRank
     );
 
-    if (unionInput.trim()) {
+    if (wardInput.trim() || unionInput.trim()) {
       const m = approvedLeaders.find(
         (l) =>
-          l.role === 'LEADER_UNION' &&
-          areaMatches(l.union_name_bn, unionInput) &&
+          (l.role === 'LEADER_WARD' || l.role === 'LEADER_UNION') &&
+          (areaMatches(l.ward_name_bn || l.union_name_bn, wardInput || unionInput)) &&
           (!l.district_name_bn || areaMatches(l.district_name_bn, selectedDistrict))
       );
-      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'ইউনিয়ন নেতা'})` };
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'ইউনিয়ন/ওয়ার্ড নেতা'})` };
     }
     if (upazilaInput.trim()) {
       const m = approvedLeaders.find(
         (l) =>
-          l.role === 'LEADER_UPAZILA' &&
+          (l.role === 'LEADER_UPAZILA' || l.role === 'LEADER_THANA' || l.role === 'LEADER_POURASHAVA') &&
           areaMatches(l.upazila_name_bn, upazilaInput) &&
           (!l.district_name_bn || areaMatches(l.district_name_bn, selectedDistrict))
       );
-      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'থানা/উপজেলা নেতা'})` };
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'থানা/উপজেলা/পৌর নেতা'})` };
     }
     if (selectedDistrict) {
       const m = approvedLeaders.find(
-        (l) => l.role === 'LEADER_DISTRICT' && areaMatches(l.district_name_bn, selectedDistrict)
+        (l) =>
+          (l.role === 'LEADER_DISTRICT' || l.role === 'LEADER_METROPOLITAN' || l.role === 'MP_CONSTITUENCY') &&
+          areaMatches(l.city_corporation_bn || l.district_name_bn, cityCorporationInput || selectedDistrict)
       );
-      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'জেলা নেতা'})` };
+      if (m) return { id: m.id, name: `${m.full_name} (${m.designation_bn || 'জেলা/মহানগর/এমপি'})` };
     }
     if (selectedDivision) {
       const m = approvedLeaders.find(
@@ -309,6 +319,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         district_name_bn: selectedDistrict,
         upazila_name_bn: upazilaInput.trim(),
         union_name_bn: unionInput.trim(),
+        ward_name_bn: wardInput.trim() || undefined,
+        city_corporation_bn: cityCorporationInput.trim() || undefined,
         village_name_bn: villageInput.trim(),
         requested_leader_id: matchedLeader.id,
         requested_leader_name: matchedLeader.name,
@@ -359,6 +371,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         district_name_bn: selectedDistrict,
         upazila_name_bn: upazilaInput.trim(),
         union_name_bn: unionInput.trim(),
+        ward_name_bn: wardInput.trim() || undefined,
+        city_corporation_bn: cityCorporationInput.trim() || undefined,
         village_name_bn: villageInput.trim(),
         requested_leader_id: matchedLeader.id,
         requested_leader_name: matchedLeader.name,
@@ -449,6 +463,31 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
           setVillageInput(next.village);
         }}
       />
+
+      {SELECTABLE_ROLES.find((r) => r.role === selectedRole)?.isCityOrWard && (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.inputLabel}>সিটি কর্পোরেশন / পৌরসভা (ঐচ্ছিক)</Text>
+            <TextInput
+              style={styles.input}
+              value={cityCorporationInput}
+              onChangeText={setCityCorporationInput}
+              placeholder="যেমন: ঢাকা উত্তর / রাজশাহী সিটি"
+              placeholderTextColor="#64748b"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.inputLabel}>ওয়ার্ড নম্বর (যদি থাকে)</Text>
+            <TextInput
+              style={styles.input}
+              value={wardInput}
+              onChangeText={setWardInput}
+              placeholder="যেমন: ১৪নং ওয়ার্ড"
+              placeholderTextColor="#64748b"
+            />
+          </View>
+        </View>
+      )}
 
       {/* Automatic Area-Matched Superior Leader Banner */}
       <View style={styles.leaderMatchBox}>
