@@ -150,6 +150,15 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [newVillage, setNewVillage] = useState('ঝাউচর পূর্বপাড়া');
   const [newUnit, setNewUnit] = useState('তেঁতুলঝোড়া • সাভার • ঢাকা');
   const [newBloodGroup, setNewBloodGroup] = useState('O+');
+  const [hierarchyStats, setHierarchyStats] = useState<Awaited<ReturnType<typeof api.getHierarchyStats>>>(null);
+  const [showPerfPanel, setShowPerfPanel] = useState(false);
+
+  useEffect(() => {
+    const reqId = currentUser?.id || 'user-001';
+    api.getHierarchyStats(reqId).then((res) => {
+      if (res) setHierarchyStats(res);
+    });
+  }, [currentUser?.id, cadres.length]);
 
   const pendingCadres = useMemo(
     () => cadres.filter((c) => c.approval_status === 'PENDING'),
@@ -501,6 +510,111 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
               onPageChange={setPendingPage}
               itemLabelBn="জন অপেক্ষমাণ আবেদনকারী"
             />
+          )}
+        </div>
+      )}
+
+      {/* Role Badge + Live Subordinates Online & Performance Panel */}
+      {hierarchyStats && (
+        <div className="glass-card p-4 rounded-2xl border border-emerald-500/25 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-black text-emerald-300">
+                  🛡️ আপনার রোল: {hierarchyStats.viewer.role_label_bn}
+                </span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                  📍 {hierarchyStats.viewer.location_label_bn}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                গ্রাম → ইউনিয়ন → উপজেলা → এমপি → জেলা → বিভাগ → কেন্দ্রীয় → প্রধানমন্ত্রী চেইন অনুযায়ী লাইভ ডাটা
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="px-3 py-1.5 rounded-xl bg-obsidian-950 border border-slate-800 text-xs">
+                <span className="text-slate-400">👥 অধীনে মোট: </span>
+                <strong className="text-white">{hierarchyStats.summary.subordinates_total} জন</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/35 text-xs">
+                <span className="text-emerald-300">🟢 এখন অনলাইনে: </span>
+                <strong className="text-emerald-200">{hierarchyStats.summary.subordinates_online} জন</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-amber-950/40 border border-amber-500/30 text-xs">
+                <span className="text-amber-300">⏳ অনুমোদন বাকি: </span>
+                <strong className="text-amber-200">{hierarchyStats.summary.pending_approvals} জন</strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPerfPanel((v) => !v)}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition-colors"
+              >
+                {showPerfPanel ? 'পারফরম্যান্স লুকান ▲' : '🏆 পারফরম্যান্স ও কে কতজন যুক্ত করেছে ▼'}
+              </button>
+            </div>
+          </div>
+
+          {showPerfPanel && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-3 border-t border-slate-800/80">
+              {/* Column 1: Location Breakdown */}
+              <div className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 space-y-2">
+                <div className="text-xs font-black text-cyan-300">📍 এলাকা অনুযায়ী কর্মী ও অনলাইন</div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {hierarchyStats.location_breakdown.map((loc) => (
+                    <div key={loc.area_name} className="flex items-center justify-between text-[11px] bg-slate-900/70 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-slate-200 font-semibold truncate">{loc.area_name}</span>
+                      <span className="text-slate-400 shrink-0">
+                        মোট <strong className="text-white">{loc.total_cadres}</strong> •{' '}
+                        <strong className="text-emerald-400">🟢 {loc.online_cadres}</strong>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Column 2: Top Performers */}
+              <div className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 space-y-2">
+                <div className="text-xs font-black text-amber-300">🏆 সেরা পারফর্মার (দলের জন্য সক্রিয়)</div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {hierarchyStats.top_performers.slice(0, 8).map((p, i) => (
+                    <div key={p.id} className="flex items-center justify-between text-[11px] bg-slate-900/70 px-2.5 py-1.5 rounded-lg gap-2">
+                      <div className="min-w-0">
+                        <div className="text-white font-bold truncate">
+                          {i + 1}. {p.full_name} {p.is_online ? '🟢' : ''}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">{p.role_label_bn} • {p.location_label_bn}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-amber-300 font-black">⭐ {p.performance_score}</div>
+                        <div className="text-[10px] text-slate-400">কাজ: {p.tasks_count}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Column 3: Who Added/Approved How Many */}
+              <div className="rounded-xl bg-obsidian-950 border border-slate-800 p-3 space-y-2">
+                <div className="text-xs font-black text-emerald-300">👥 কে কতজন কর্মী যুক্ত ও অনুমোদন করেছেন</div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {hierarchyStats.leader_recruitment.slice(0, 8).map((l) => (
+                    <div key={l.id} className="flex items-center justify-between text-[11px] bg-slate-900/70 px-2.5 py-1.5 rounded-lg gap-2">
+                      <div className="min-w-0">
+                        <div className="text-white font-bold truncate">
+                          {l.full_name} {l.is_online ? '🟢' : ''}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">{l.role_label_bn}</div>
+                      </div>
+                      <div className="text-right shrink-0 text-[10.5px]">
+                        <span className="text-emerald-300 font-bold">যুক্ত: {l.added_count}</span> •{' '}
+                        <span className="text-cyan-300 font-bold">অনুমোদন: {l.approved_count}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           )}
         </div>
       )}

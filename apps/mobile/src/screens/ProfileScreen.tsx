@@ -74,6 +74,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [ptsTotal, setPtsTotal] = useState(0);
   const [ptsTotalPages, setPtsTotalPages] = useState(1);
   const [loadingPts, setLoadingPts] = useState(false);
+  const [hierarchyStats, setHierarchyStats] = useState<Awaited<ReturnType<typeof mobileApi.getHierarchyStats>>>(null);
+  const [showPerfDetails, setShowPerfDetails] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    mobileApi.getHierarchyStats(currentUser.id).then((res) => {
+      if (mounted && res) setHierarchyStats(res);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser.id]);
 
   // Self-Service Edit Profile & Photo Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -316,6 +328,90 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <TouchableOpacity style={styles.editProfileBtn} onPress={openEditProfile}>
           <Text style={styles.editProfileBtnText}>✏️ প্রোফাইল তথ্য ও ছবি পরিবর্তন করুন</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Role Badge & Live Subordinates Online + Performance Card */}
+      <View style={[styles.card, { borderColor: '#10b98144' }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: '#34d399' }]}>
+              🛡️ আমার পদবি ও অধীনস্থ টিম
+            </Text>
+            <Text style={styles.cardSub}>
+              রোল: {ROLE_LABELS_BN[currentUser.role] || currentUser.role}
+              {currentUser.constituency_name_bn ? ` • ${currentUser.constituency_name_bn}` : ''}
+            </Text>
+          </View>
+          {hierarchyStats && hierarchyStats.viewer.rank >= 3 && (
+            <TouchableOpacity
+              onPress={() => setShowPerfDetails((v) => !v)}
+              style={{ backgroundColor: '#052e16', borderWidth: 1, borderColor: '#10b98155', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 }}
+            >
+              <Text style={{ color: '#6ee7b7', fontSize: 10.5, fontWeight: '800' }}>
+                {showPerfDetails ? 'বন্ধ করুন' : 'পারফরম্যান্স দেখুন'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#1e293b', alignItems: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '900' }}>
+              {hierarchyStats ? hierarchyStats.summary.subordinates_total : '—'}
+            </Text>
+            <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: '700', marginTop: 2 }}>👥 অধীনে মোট</Text>
+          </View>
+          <View style={{ flex: 1, backgroundColor: '#052e16', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#10b98155', alignItems: 'center' }}>
+            <Text style={{ color: '#34d399', fontSize: 16, fontWeight: '900' }}>
+              {hierarchyStats ? hierarchyStats.summary.subordinates_online : '—'}
+            </Text>
+            <Text style={{ color: '#6ee7b7', fontSize: 10, fontWeight: '700', marginTop: 2 }}>🟢 এখন অনলাইনে</Text>
+          </View>
+          <View style={{ flex: 1, backgroundColor: '#080d1a', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#f59e0b44', alignItems: 'center' }}>
+            <Text style={{ color: '#fbbf24', fontSize: 16, fontWeight: '900' }}>
+              {hierarchyStats ? hierarchyStats.summary.pending_approvals : '—'}
+            </Text>
+            <Text style={{ color: '#fcd34d', fontSize: 10, fontWeight: '700', marginTop: 2 }}>⏳ অনুমোদন বাকি</Text>
+          </View>
+        </View>
+
+        {showPerfDetails && hierarchyStats && (
+          <View style={{ marginTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 10 }}>
+            <Text style={{ color: '#fbbf24', fontSize: 11.5, fontWeight: '900' }}>
+              🏆 সেরা পারফর্মার ও কে কতজন যুক্ত করেছেন
+            </Text>
+            {hierarchyStats.top_performers.slice(0, 5).map((p, idx) => (
+              <View
+                key={p.id}
+                style={{
+                  backgroundColor: '#080d1a',
+                  borderRadius: 10,
+                  padding: 9,
+                  borderWidth: 1,
+                  borderColor: '#1e293b',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>
+                    {idx + 1}. {p.full_name} {p.is_online ? '🟢' : ''}
+                  </Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 10 }}>
+                    {p.role_label_bn} • {p.location_label_bn}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={{ color: '#34d399', fontSize: 11, fontWeight: '900' }}>⭐ {p.performance_score}</Text>
+                  <Text style={{ color: '#cbd5e1', fontSize: 9.5 }}>
+                    যুক্ত: {p.added_cadres_count} | কাজ: {p.tasks_count}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
       {/* Party Contribution & Points Ledger (Paginated) */}

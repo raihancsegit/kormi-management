@@ -1647,6 +1647,193 @@ const server = http.createServer(async (req, res) => {
       return sendList(res, cadres, urlObj);
     }
 
+    // 6B. Hierarchy, Online Count & Leader/Cadre Performance Analytics
+    if (pathname === '/api/hierarchy/stats' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || 'user-001';
+      const viewer = dbStore.getUserById(requesterId);
+      if (!viewer) {
+        return sendJson(res, 404, { success: false, error: 'ব্যবহারকারী পাওয়া যায়নি।' });
+      }
+      // Refresh viewer's own online heartbeat
+      viewer.last_active_at = new Date().toISOString();
+
+      const viewerRank = ROLE_RANK[viewer.role] ?? 0;
+      const nowMs = Date.now();
+      const isOnlineUser = (u: CadreUser): boolean => {
+        if (!u.last_active_at) return false;
+        const ms = Date.parse(u.last_active_at);
+        return Number.isFinite(ms) && nowMs - ms <= 10 * 60 * 1000;
+      };
+
+      const ROLE_LABELS: Record<UserRole, string> = {
+        PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
+        HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
+        LEADER_DIVISION: 'বিভাগীয় নেতা / সমন্বয়ক',
+        LEADER_DISTRICT: 'জেলা নেতা',
+        MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
+        LEADER_UPAZILA: 'উপজেলা পর্যায়ের সর্বোচ্চ নেতা',
+        LEADER_UNION: 'ইউনিয়ন / ওয়ার্ড নেতা',
+        PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
+        CADRE_VILLAGE: 'গ্রাম / বুথ কর্মী',
+        PUBLIC_CITIZEN: 'সাধারণ সমর্থক'
+      };
+
+      const allUsers = dbStore.getUsers();
+      const subordinates = allUsers.filter((u) => {
+        if (u.id === viewer.id || u.is_active === false) return false;
+        const uRank = ROLE_RANK[u.role] ?? 0;
+        if (uRank >= viewerRank) return false;
+        if (viewerRank >= 8) return true;
+        if (viewerRank >= 3) return matchesLeaderJurisdiction(viewer, u);
+        return false;
+      });
+
+      const approvedSubs = subordinates.filter((u) => (u.approval_status || 'APPROVED') === 'APPROVED');
+      const pendingSubs = subordinates.filter((u) => (u.approval_status || 'APPROVED') === 'PENDING');
+      const onlineSubs = approvedSubs.filter(isOnlineUser);
+
+      // Count tasks & referrals/approvals per user
+      const allTasks = dbStore.fieldTasks;
+      const tasksCountByUser = new Map<string, number>();
+      for (const t of allTasks) {
+        tasksCountByUser.set(t.cadre_id, (tasksCountByUser.get(t.cadre_id) || 0) + 1);
+      }
+
+      const approvedByLeader = new Map<string, number>();
+      const addedByUser = new Map<string, number>();
+      const onlineUnderLeader = new Map<string, number>();
+      const refCodeToUserId = new Map<string, string>();
+      for (const u of allUsers) {
+        if (u.referral_code) refCodeToUserId.set(u.referral_code, u.id);
+      }
+      for (const u of allUsers) {
+        if (u.approved_by_id) {
+          approvedByLeader.set(u.approved_by_id, (approvedByLeader.get(u.approved_by_id) || 0) + 1);
+        }
+        if (u.referred_by_code && refCodeToUserId.has(u.referred_by_code)) {
+          const referrerId = refCodeToUserId.get(u.referred_by_code)!;
+          addedByUser.set(referrerId, (addedByUser.get(referrerId) || 0) + 1);
+        }
+        if (u.supervisor_id) {
+          addedByUser.set(u.supervisor_id, (addedByUser.get(u.supervisor_id) || 0) + 1);
+        }
+      }
+
+      for (const leader of [viewer, ...approvedSubs]) {
+        const lRank = ROLE_RANK[leader.role] ?? 0;
+        if (lRank < 3) continue;
+        const cnt = approvedSubs.filter((s) => {
+          const sRank = ROLE_RANK[s.role] ?? 0;
+          return sRank < lRank && isOnlineUser(s) && (lRank >= 8 || matchesLeaderJurisdiction(leader, s));
+        }).length;
+        onlineUnderLeader.set(leader.id, cnt);
+      }
+
+      // Location Breakdown (next tier below viewer)
+      const areaMap = new Map<string, { area_name: string; total_cadres: number; online_cadres: number; pending_count: number; total_points: number }>();
+      const getNextTierLabel = (u: CadreUser): string => {
+        if (viewerRank >= 8) return u.division_name_bn || 'অনির্ধারিত বিভাগ';
+        if (viewerRank === 7) return u.district_name_bn || 'অনির্ধারিত জেলা';
+        if (viewerRank === 6 || viewerRank === 5) return u.upazila_name_bn || 'অনির্ধারিত উপজেলা';
+        if (viewerRank === 4) return u.union_name_bn || 'অনির্ধারিত ইউনিয়ন';
+        return u.village_name_bn || u.union_name_bn || 'অনির্ধারিত গ্রাম';
+      };
+
+      for (const s of subordinates) {
+        const areaName = getNextTierLabel(s);
+        const cur = areaMap.get(areaName) || {
+          area_name: areaName,
+          total_cadres: 0,
+          online_cadres: 0,
+          pending_count: 0,
+          total_points: 0
+        };
+        if ((s.approval_status || 'APPROVED') === 'PENDING') {
+          cur.pending_count += 1;
+        } else {
+          cur.total_cadres += 1;
+          if (isOnlineUser(s)) cur.online_cadres += 1;
+          cur.total_points += s.loyalty_points || 0;
+        }
+        areaMap.set(areaName, cur);
+      }
+
+      const formatLoc = (u: CadreUser) =>
+        [u.village_name_bn, u.union_name_bn, u.upazila_name_bn, u.district_name_bn, u.division_name_bn]
+          .filter(Boolean)
+          .join(' • ') || u.unit_name_bn || 'বাংলাদেশ';
+
+      const topPerformers = approvedSubs
+        .map((u) => {
+          const tasksCnt = tasksCountByUser.get(u.id) || 0;
+          const addedCnt = (addedByUser.get(u.id) || 0) + (u.referrals_count || 0);
+          const approvedCnt = approvedByLeader.get(u.id) || 0;
+          const pts = u.loyalty_points || 0;
+          const score = pts + tasksCnt * 15 + addedCnt * 25 + approvedCnt * 10;
+          return {
+            id: u.id,
+            full_name: u.full_name,
+            role: u.role,
+            role_label_bn: ROLE_LABELS[u.role],
+            designation_bn: u.designation_bn || ROLE_LABELS[u.role],
+            avatar_url: u.avatar_url,
+            location_label_bn: formatLoc(u),
+            is_online: isOnlineUser(u),
+            loyalty_points: pts,
+            tasks_count: tasksCnt,
+            added_cadres_count: addedCnt,
+            approved_cadres_count: approvedCnt,
+            performance_score: score
+          };
+        })
+        .sort((a, b) => b.performance_score - a.performance_score)
+        .slice(0, 15);
+
+      const leaderRecruitment = [viewer, ...approvedSubs]
+        .filter((u) => (ROLE_RANK[u.role] ?? 0) >= 2)
+        .map((u) => ({
+          id: u.id,
+          full_name: u.full_name,
+          role: u.role,
+          role_label_bn: ROLE_LABELS[u.role],
+          location_label_bn: formatLoc(u),
+          is_online: isOnlineUser(u),
+          added_count: (addedByUser.get(u.id) || 0) + (u.referrals_count || 0),
+          approved_count: approvedByLeader.get(u.id) || 0,
+          online_under_them: onlineUnderLeader.get(u.id) || 0
+        }))
+        .sort((a, b) => b.added_count + b.approved_count - (a.added_count + a.approved_count))
+        .slice(0, 15);
+
+      const subIds = new Set(subordinates.map((s) => s.id));
+      const reportsUnderMe =
+        dbStore.getDossiers().filter((d) => viewerRank >= 8 || matchesLeaderJurisdiction(viewer, d)).length +
+        allTasks.filter((t) => viewerRank >= 8 || subIds.has(t.cadre_id) || t.cadre_id === viewer.id).length;
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          viewer: {
+            id: viewer.id,
+            full_name: viewer.full_name,
+            role: viewer.role,
+            role_label_bn: ROLE_LABELS[viewer.role],
+            rank: viewerRank,
+            location_label_bn: formatLoc(viewer)
+          },
+          summary: {
+            subordinates_total: approvedSubs.length,
+            subordinates_online: onlineSubs.length,
+            pending_approvals: pendingSubs.length,
+            reports_under_me: reportsUnderMe
+          },
+          location_breakdown: Array.from(areaMap.values()).sort((a, b) => b.total_cadres - a.total_cadres),
+          top_performers: topPerformers,
+          leader_recruitment: leaderRecruitment
+        }
+      });
+    }
+
     // 7. Cadre Single
     if (pathname.startsWith('/api/cadres/') && !pathname.endsWith('/profile') && !pathname.endsWith('/approval') && method === 'GET') {
       const id = pathname.replace('/api/cadres/', '');
@@ -1737,6 +1924,12 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 403, {
             success: false,
             error: 'শুধুমাত্র ঊর্ধ্বতন পর্যায়ের নেতা অথবা কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন এই আবেদন অনুমোদন করতে পারবেন।'
+          });
+        }
+        if (!isTopCommand(approverUser.role) && !matchesLeaderJurisdiction(approverUser, applicant)) {
+          return sendJson(res, 403, {
+            success: false,
+            error: '🔒 আপনি শুধুমাত্র আপনার নিজ এলাকা (গ্রাম/ইউনিয়ন/উপজেলা/আসন/জেলা/বিভাগ)-এর অধীনস্থ কর্মীদের আবেদন অনুমোদন করতে পারবেন।'
           });
         }
       }

@@ -2248,4 +2248,43 @@ export const mobileApi = {
     } catch {}
     return null;
   },
+
+  getHierarchyStats: async (requesterId: string): Promise<{
+    viewer: { id: string; full_name: string; role: UserRole; role_label_bn: string; rank: number; location_label_bn: string };
+    summary: { subordinates_total: number; subordinates_online: number; pending_approvals: number; reports_under_me: number };
+    location_breakdown: { area_name: string; total_cadres: number; online_cadres: number; pending_count: number; total_points: number }[];
+    top_performers: {
+      id: string;
+      full_name: string;
+      role: UserRole;
+      role_label_bn: string;
+      designation_bn: string;
+      location_label_bn: string;
+      is_online: boolean;
+      loyalty_points: number;
+      tasks_count: number;
+      added_cadres_count: number;
+      approved_cadres_count: number;
+      performance_score: number;
+    }[];
+    leader_recruitment: {
+      id: string;
+      full_name: string;
+      role: UserRole;
+      role_label_bn: string;
+      location_label_bn: string;
+      is_online: boolean;
+      added_count: number;
+      approved_count: number;
+      online_under_them: number;
+    }[];
+  } | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/hierarchy/stats?requesterId=${encodeURIComponent(requesterId)}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
 };

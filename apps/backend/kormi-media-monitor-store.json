@@ -1,6 +1,26 @@
 [
   {
     "date_iso": "2026-12-12",
+    "platform": "YOUTUBE",
+    "source_name": "Somoy TV (YouTube Official)",
+    "post_url": "https://www.youtube.com/watch?v=jrW_gQzRNn8",
+    "title_or_excerpt": "ভারত চাচ্ছে, কিন্তু শেখ হাসিনা বাংলাদেশে আসতে চায় না : রেজাউল করিম রনি | Somoy TV",
+    "thumbnail_url": "https://i.ytimg.com/vi/jrW_gQzRNn8/hqdefault.jpg",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "শেখ হাসিনা"
+    ],
+    "top_topics": [
+      "আন্তর্জাতিক ও কূটনীতি"
+    ],
+    "source_type": "WATCHLIST_RSS",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
+    "id": "sm-1797054770973-596",
+    "created_at": "১১:৫২ AM"
+  },
+  {
+    "date_iso": "2026-12-12",
     "platform": "NEWS_PORTAL",
     "source_name": "New York Voice Bangla",
     "post_url": "https://news.google.com/rss/articles/CBMijwFBVV95cUxPUzZjWUxGcVY2XzdkMVlBX2V4NFVfNm5KZ3otZy1ZbFRxSlM4elA5SFZtQ3R6aF9LblhweXJCTGlzci01UGdERlRxUUwtdUYtMndESDNBbXNpRzJaNFBwTGQ1XzhOZmhhY2k2VXFLVDdldXZTMGI2QmpDLV9neHBYRzRzQ3pGblRaVmZVZkhhUQ?oc=5",
@@ -36,6 +56,25 @@
     "logged_by_name": "লাইভ অটো-স্ক্যানার",
     "id": "sm-1797051440271-645",
     "created_at": "১০:৫৭ AM"
+  },
+  {
+    "date_iso": "2026-12-11",
+    "platform": "NEWS_PORTAL",
+    "source_name": "SAMAKAL",
+    "post_url": "https://news.google.com/rss/articles/CBMi2ANBVV95cUxPaU5hOTFndXRsN05RckhIb3pfZlhrOGNYZDR4ZEc0c3o2LU1LZ21NNUMyUWVXSkNfeFdIU3pRVzNmNnY3LWRya0haR19Ec0VBVFNJS3lOdERoUWp6TmV6aFlUS1lmSHlUMmhacmFwc05xbHhFZUVtMEo0MG8tWmVPaER4Wlo2eWNfQ1IyMWszMEVHUmphWTdRX19uelJ2RWJDeXhDVklYM3U2RGRKek9vZ0xkQnFlYThDVWVrQlAtaHhic3ZTYzFMSTR2cU5oWHAybVVXdk1pNFFjZWRVSkFSZ21LclNDaV80OXl6RHpxR0o4UjhrckxQY3J6Uk1SeGY2UmI2R1dPbFdBTWQ4cHhYdE9EMmtMaUFBenZEdjdHRmkxU2NjV1R4LU1uOVhCZjZMMGY1TTBTTFBHYzZpTnAya1ZqbXhZZmo4bV94bS1heU1BUVVpXzdhVG9TaFRjaDVIYmV6ME00LXZ0Xy1mSnNUZWRYUTVxbnZKQmxpcGtfR1hGZmVuVWxuSGZBOTBBX0I4S3ByZ19UNVV5cTM1OU5qZTdELXlyRFgwS2lzTXVxUzFhNDRpSG5tRERvVEFEczJKNU5lbmlya0JJMUdUY3p0a29QRmdKSnFD?oc=5",
+    "title_or_excerpt": "পুকুরে ভাসছিল আওয়ামী লীগ নেতার মরদেহ - SAMAKAL",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797054774215-322",
+    "created_at": "১১:৫২ AM"
   },
   {
     "date_iso": "2026-12-11",
