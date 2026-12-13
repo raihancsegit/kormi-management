@@ -1546,7 +1546,7 @@ export default function App() {
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.75}
+                minimumFontScale={0.85}
                 style={[
                   styles.navLabel,
                   isLight && { color: '#475569' },
@@ -1598,7 +1598,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   topUserName: { color: '#fff', fontSize: 13, fontWeight: '900' },
-  topUserRole: { color: '#34d399', fontSize: 10, fontWeight: '700' },
+  topUserRole: { color: '#34d399', fontSize: 11.5, fontWeight: '700' },
   syncPill: {
     backgroundColor: '#10b98122',
     borderWidth: 1,
@@ -1667,33 +1667,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
-  offlineText: { color: '#c7d2fe', fontSize: 10, fontWeight: '800', textAlign: 'center' },
+  offlineText: { color: '#c7d2fe', fontSize: 11.5, fontWeight: '800', textAlign: 'center' },
   noticeBar: {
     backgroundColor: '#451a03',
     borderBottomWidth: 1,
     borderBottomColor: '#d9770655',
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
   },
-  noticeText: { color: '#fde68a', fontSize: 11, fontWeight: '700' },
+  noticeText: { color: '#fde68a', fontSize: 12.5, fontWeight: '700' },
   bottomBar: {
     flexDirection: 'row',
     backgroundColor: '#061d16',
     borderTopWidth: 1.5,
     borderTopColor: '#006A4E',
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
   },
   navBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
-  navBtnActive: { backgroundColor: '#006A4E44', borderWidth: 1, borderColor: '#006A4E' },
-  navIcon: { fontSize: 17 },
-  navLabel: { color: '#94a3b8', fontSize: 9, fontWeight: '700', marginTop: 2 },
+  navBtnActive: { backgroundColor: '#006A4E55', borderWidth: 1, borderColor: '#10b981' },
+  navIcon: { fontSize: 20 },
+  navLabel: { color: '#94a3b8', fontSize: 11.5, fontWeight: '800', marginTop: 3 },
   navLabelActive: { color: '#34d399', fontWeight: '900' },
   maintenanceBox: {
     flex: 1,

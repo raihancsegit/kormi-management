@@ -183,7 +183,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const clearance = getClearanceLevel();
 
   return (
-    <aside className="w-64 bg-obsidian-900/90 border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0 backdrop-blur-md">
+    <aside className="w-72 bg-obsidian-900/90 border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0 backdrop-blur-md">
       <div className="space-y-4">
         {/* Tier Identity Badge */}
         <div className="p-3.5 rounded-2xl bg-obsidian-950 border border-emerald-900/60 shadow-inner relative overflow-hidden">
@@ -222,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
+                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold transition-all text-left ${
                   isActive
                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
@@ -238,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 {item.badge !== undefined && (
                   <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0 ${
+                    className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0 ${
                       item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions' || item.id === 'partyops' || item.id === 'alhub'
                         ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                         : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'

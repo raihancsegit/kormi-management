@@ -80,6 +80,7 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
 
   // New Complaint Modal State
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [showOptionalPersonDetails, setShowOptionalPersonDetails] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccessToast, setSubmitSuccessToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1270,80 +1271,94 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1">
-                      পিতা / স্বামীর নাম বা চেনার উপায়
-                    </label>
-                    <input
-                      type="text"
-                      value={formAccusedIdentifier}
-                      onChange={(e) => setFormAccusedIdentifier(e.target.value)}
-                      placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া মোড়"
-                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1">
-                      মোবাইল নম্বর ও ফেসবুক/প্রমাণ লিংক
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        value={formAccusedPhone}
-                        onChange={(e) => setFormAccusedPhone(e.target.value)}
-                        placeholder="017xxxxxxxx"
-                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-                      />
-                      <input
-                        type="text"
-                        value={formSocialLink}
-                        onChange={(e) => setFormSocialLink(e.target.value)}
-                        placeholder="fb.com/..."
-                        className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-                      />
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalPersonDetails((v) => !v)}
+                  className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold transition-colors"
+                >
+                  {showOptionalPersonDetails
+                    ? '▲ অতিরিক্ত তথ্য লুকান'
+                    : '+ আরও বিস্তারিত তথ্য যোগ করুন (বাসা কোথায়, মোবাইল, লিংক, কে জানে)'}
+                </button>
+
+                {showOptionalPersonDetails && (
+                  <div className="space-y-3 p-3 rounded-2xl bg-slate-900/50 border border-slate-800">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1">
+                          পিতা / স্বামীর নাম বা চেনার উপায়
+                        </label>
+                        <input
+                          type="text"
+                          value={formAccusedIdentifier}
+                          onChange={(e) => setFormAccusedIdentifier(e.target.value)}
+                          placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া মোড়"
+                          className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1">
+                          মোবাইল নম্বর ও ফেসবুক/প্রমাণ লিংক
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={formAccusedPhone}
+                            onChange={(e) => setFormAccusedPhone(e.target.value)}
+                            placeholder="017xxxxxxxx"
+                            className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                          />
+                          <input
+                            type="text"
+                            value={formSocialLink}
+                            onChange={(e) => setFormSocialLink(e.target.value)}
+                            placeholder="fb.com/..."
+                            className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1">
+                          🏠 বাসা কোথায় (গ্রাম/পাড়া/বাড়ি)
+                        </label>
+                        <input
+                          type="text"
+                          value={formAccusedHomeAddress}
+                          onChange={(e) => setFormAccusedHomeAddress(e.target.value)}
+                          placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
+                          className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1">
+                          📍 কোন ইউনিয়ন / ওয়ার্ডে থাকে
+                        </label>
+                        <input
+                          type="text"
+                          value={formAccusedUnionWard}
+                          onChange={(e) => setFormAccusedUnionWard(e.target.value)}
+                          placeholder="যেমন: হুজুরীপাড়া ইউনিয়ন, ৫নং ওয়ার্ড"
+                          className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-slate-300 font-bold mb-1">
+                          🗣️ এই বিষয়ে আর কে জানে?
+                        </label>
+                        <input
+                          type="text"
+                          value={formWhoKnows}
+                          onChange={(e) => setFormWhoKnows(e.target.value)}
+                          placeholder="নেতা/কর্মীর নাম ও মোবাইল"
+                          className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1">
-                      🏠 বাসা কোথায় (গ্রাম/পাড়া/বাড়ি)
-                    </label>
-                    <input
-                      type="text"
-                      value={formAccusedHomeAddress}
-                      onChange={(e) => setFormAccusedHomeAddress(e.target.value)}
-                      placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
-                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1">
-                      📍 কোন ইউনিয়ন / ওয়ার্ডে থাকে
-                    </label>
-                    <input
-                      type="text"
-                      value={formAccusedUnionWard}
-                      onChange={(e) => setFormAccusedUnionWard(e.target.value)}
-                      placeholder="যেমন: হুজুরীপাড়া ইউনিয়ন, ৫নং ওয়ার্ড"
-                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-300 font-bold mb-1">
-                      🗣️ এই বিষয়ে আর কে জানে?
-                    </label>
-                    <input
-                      type="text"
-                      value={formWhoKnows}
-                      onChange={(e) => setFormWhoKnows(e.target.value)}
-                      placeholder="নেতা/কর্মীর নাম ও মোবাইল"
-                      className="w-full px-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                </div>
+                )}
 
                 <div>
                   <label className="block text-amber-300 font-bold mb-1">

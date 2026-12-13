@@ -34,6 +34,8 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, theme.isLight), [theme.isLight]);
   const [step, setStep] = useState<1 | 2>(1);
   const [showAreaPicker, setShowAreaPicker] = useState(false);
+  const [showExtraStep1, setShowExtraStep1] = useState(false);
+  const [showExtraStep2, setShowExtraStep2] = useState(false);
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
   const [myComplaints, setMyComplaints] = useState<any[]>([]);
   const loadMyComplaints = useCallback(async () => {
@@ -422,36 +424,53 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               </>
             )}
 
-            <Text style={styles.label}>ব্যক্তির পরিচয় / পদবি / বর্তমান অবস্থান (ঐচ্ছিক)</Text>
+            <Text style={styles.label}>🏠 বাসা / এলাকা কোথায় (ঐচ্ছিক)</Text>
             <TextInput
               style={styles.input}
-              value={accusedRole}
-              onChangeText={setAccusedRole}
-              placeholder="যেমন: ওয়ার্ড নেতা / প্রতিপক্ষ কর্মী / ইউপি সদস্য"
+              value={accusedHomeAddress}
+              onChangeText={setAccusedHomeAddress}
+              placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
               placeholderTextColor="#64748b"
             />
 
-            <Text style={styles.label}>পিতা / স্বামীর নাম বা চেনার উপায় (ঐচ্ছিক)</Text>
-            <TextInput
-              style={styles.input}
-              value={accusedIdentifier}
-              onChangeText={setAccusedIdentifier}
-              placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া মোড়ের দোকানদার"
-              placeholderTextColor="#64748b"
-            />
+            <TouchableOpacity
+              onPress={() => setShowExtraStep1((v) => !v)}
+              style={{
+                marginTop: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: '#334155',
+                backgroundColor: '#0f172a',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '800' }}>
+                {showExtraStep1 ? '▲ কম তথ্য দেখান' : '+ আরও তথ্য (পদবি, পিতার নাম, মোবাইল, লিংক)'}
+              </Text>
+            </TouchableOpacity>
 
-            <View style={styles.twoCol}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>🏠 বাসা কোথায় (পাড়া/গ্রাম/বাড়ি)</Text>
+            {showExtraStep1 && (
+              <View style={{ marginTop: 6 }}>
+                <Text style={styles.label}>ব্যক্তির পরিচয় / পদবি (ঐচ্ছিক)</Text>
                 <TextInput
                   style={styles.input}
-                  value={accusedHomeAddress}
-                  onChangeText={setAccusedHomeAddress}
-                  placeholder="যেমন: পূর্বপাড়া, মণ্ডল বাড়ি"
+                  value={accusedRole}
+                  onChangeText={setAccusedRole}
+                  placeholder="যেমন: ওয়ার্ড নেতা / প্রতিপক্ষ কর্মী"
                   placeholderTextColor="#64748b"
                 />
-              </View>
-              <View style={{ flex: 1 }}>
+
+                <Text style={styles.label}>পিতা / স্বামীর নাম বা চেনার উপায় (ঐচ্ছিক)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={accusedIdentifier}
+                  onChangeText={setAccusedIdentifier}
+                  placeholder="যেমন: পিতা: আঃ রহিম / বাজারপাড়া"
+                  placeholderTextColor="#64748b"
+                />
+
                 <Text style={styles.label}>📍 কোন ইউনিয়ন / ওয়ার্ডে থাকে</Text>
                 <TextInput
                   style={styles.input}
@@ -460,33 +479,33 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
                   placeholder={unionName || 'ইউনিয়ন ও ওয়ার্ড নং'}
                   placeholderTextColor="#64748b"
                 />
-              </View>
-            </View>
 
-            <View style={styles.twoCol}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>মোবাইল নম্বর (জানা থাকলে)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={accusedPhone}
-                  onChangeText={setAccusedPhone}
-                  keyboardType="phone-pad"
-                  placeholder="017xxxxxxxx"
-                  placeholderTextColor="#64748b"
-                />
+                <View style={styles.twoCol}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>মোবাইল নম্বর</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={accusedPhone}
+                      onChangeText={setAccusedPhone}
+                      keyboardType="phone-pad"
+                      placeholder="017xxxxxxxx"
+                      placeholderTextColor="#64748b"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>ফেসবুক / ভিডিও লিংক</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={socialLink}
+                      onChangeText={setSocialLink}
+                      placeholder="fb.com/..."
+                      placeholderTextColor="#64748b"
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>ফেসবুক / ভিডিও লিংক (থাকলে)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={socialLink}
-                  onChangeText={setSocialLink}
-                  placeholder="fb.com/... বা লিংক"
-                  placeholderTextColor="#64748b"
-                  autoCapitalize="none"
-                />
-              </View>
-            </View>
+            )}
 
             <TouchableOpacity
               style={[styles.submitBtn, { marginTop: 12 }]}
@@ -563,23 +582,45 @@ export const ComplaintScreen: React.FC<ComplaintScreenProps> = ({
               placeholderTextColor="#64748b"
             />
 
-            <Text style={styles.label}>🗣️ এই বিষয়ে আর কে জানে? (নাম ও মোবাইল)</Text>
-            <TextInput
-              style={styles.input}
-              value={whoKnowsAboutThis}
-              onChangeText={setWhoKnowsAboutThis}
-              placeholder="এলাকার কোন নেতা বা কর্মী এই বিষয়ে জানেন (নাম/নম্বর)"
-              placeholderTextColor="#64748b"
-            />
+            <TouchableOpacity
+              onPress={() => setShowExtraStep2((v) => !v)}
+              style={{
+                marginTop: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: '#334155',
+                backgroundColor: '#0f172a',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '800' }}>
+                {showExtraStep2 ? '▲ সাক্ষী ও কে জানে লুকান' : '+ এই বিষয়ে কে জানে ও সাক্ষী যোগ করুন (ঐচ্ছিক)'}
+              </Text>
+            </TouchableOpacity>
 
-            <Text style={styles.label}>সাক্ষী / উপস্থিত ছিলেন এমন কেউ (ঐচ্ছিক)</Text>
-            <TextInput
-              style={styles.input}
-              value={witnessInfo}
-              onChangeText={setWitnessInfo}
-              placeholder="সাক্ষীর নাম ও মোবাইল নম্বর (যদি থাকে)"
-              placeholderTextColor="#64748b"
-            />
+            {showExtraStep2 && (
+              <View style={{ marginTop: 6 }}>
+                <Text style={styles.label}>🗣️ এই বিষয়ে আর কে জানে? (নাম ও মোবাইল)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={whoKnowsAboutThis}
+                  onChangeText={setWhoKnowsAboutThis}
+                  placeholder="এলাকার কোন নেতা বা কর্মী এই বিষয়ে জানেন"
+                  placeholderTextColor="#64748b"
+                />
+
+                <Text style={styles.label}>সাক্ষী / উপস্থিত ছিলেন এমন কেউ (ঐচ্ছিক)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={witnessInfo}
+                  onChangeText={setWitnessInfo}
+                  placeholder="সাক্ষীর নাম ও মোবাইল নম্বর"
+                  placeholderTextColor="#64748b"
+                />
+              </View>
+            )}
 
             <Text style={styles.sectionHeader}>📷 ছবিসহ প্রমাণ যুক্ত করুন (ঐচ্ছিক)</Text>
             <View style={styles.twoCol}>
@@ -708,8 +749,8 @@ const baseStyles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
   },
-  bannerTitle: { color: '#fda4af', fontSize: 15, fontWeight: '900' },
-  bannerSub: { color: '#cbd5e1', fontSize: 11, marginTop: 4, lineHeight: 16 },
+  bannerTitle: { color: '#fda4af', fontSize: 16, fontWeight: '900' },
+  bannerSub: { color: '#cbd5e1', fontSize: 12.5, marginTop: 4, lineHeight: 18 },
   catRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   catCardHalf: {
@@ -718,7 +759,7 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
     borderRadius: 16,
-    padding: 12,
+    padding: 13,
   },
   catCard: {
     flex: 1,
@@ -726,14 +767,14 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
     borderRadius: 16,
-    padding: 12,
+    padding: 13,
   },
   catCardAmber: { borderColor: '#f59e0b', backgroundColor: '#f59e0b22' },
   catCardBlue: { borderColor: '#38bdf8', backgroundColor: '#38bdf822' },
   catCardOrange: { borderColor: '#f97316', backgroundColor: '#f9731620' },
   catCardRed: { borderColor: '#e11d48', backgroundColor: '#e11d4820' },
-  catTitle: { color: '#fff', fontSize: 12, fontWeight: '900' },
-  catSub: { color: '#94a3b8', fontSize: 10, marginTop: 3 },
+  catTitle: { color: '#fff', fontSize: 13.5, fontWeight: '900' },
+  catSub: { color: '#94a3b8', fontSize: 11.5, marginTop: 3 },
   card: {
     backgroundColor: '#0f172a',
     borderRadius: 20,
@@ -741,18 +782,18 @@ const baseStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
   },
-  sectionHeader: { color: '#34d399', fontSize: 12, fontWeight: '900', marginTop: 10, marginBottom: 6 },
+  sectionHeader: { color: '#34d399', fontSize: 13.5, fontWeight: '900', marginTop: 10, marginBottom: 6 },
   twoCol: { flexDirection: 'row', gap: 10 },
-  label: { color: '#94a3b8', fontSize: 11, fontWeight: '700', marginTop: 8, marginBottom: 4 },
+  label: { color: '#cbd5e1', fontSize: 12.5, fontWeight: '700', marginTop: 10, marginBottom: 5 },
   input: {
     backgroundColor: '#080d1a',
     borderWidth: 1,
     borderColor: '#1e293b',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     color: '#fff',
-    fontSize: 13,
+    fontSize: 14,
   },
   proofBtn: {
     flex: 1,

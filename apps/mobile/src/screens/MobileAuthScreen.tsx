@@ -89,6 +89,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [villageInput, setVillageInput] = useState('ঝাউচর পূর্বপাড়া');
   const [cityCorporationInput, setCityCorporationInput] = useState('');
   const [wardInput, setWardInput] = useState('');
+  const [showAllRoles, setShowAllRoles] = useState(false);
 
   // Phone Registration Name & Phone
   const [regName, setRegName] = useState('');
@@ -427,7 +428,12 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
       <Text style={styles.inputLabel}>১. আপনি কোন পর্যায়ের কর্মী বা নেতা? *</Text>
       <View style={styles.rolePillRow}>
-        {SELECTABLE_ROLES.map((item) => (
+        {(showAllRoles
+          ? SELECTABLE_ROLES
+          : SELECTABLE_ROLES.filter((r) =>
+              ['CADRE_VILLAGE', 'LEADER_WARD', 'LEADER_UNION', 'LEADER_UPAZILA'].includes(r.role)
+            )
+        ).map((item) => (
           <TouchableOpacity
             key={item.role}
             style={[styles.rolePill, selectedRole === item.role && styles.rolePillActive]}
@@ -444,6 +450,14 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
           </TouchableOpacity>
         ))}
       </View>
+      <TouchableOpacity
+        onPress={() => setShowAllRoles((v) => !v)}
+        style={{ marginTop: 6, alignSelf: 'flex-start' }}
+      >
+        <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: '800' }}>
+          {showAllRoles ? '▲ কম পদবি দেখুন' : '+ আরও পদবি দেখুন (সিটি / থানা / এমপি / জেলা / বিভাগ)'}
+        </Text>
+      </TouchableOpacity>
 
       <Text style={styles.inputLabel}>২. আপনার সম্পূর্ণ ঠিকানা (বিভাগ → জেলা → উপজেলা → ইউনিয়ন → গ্রাম) *</Text>
       <BdAddressPicker

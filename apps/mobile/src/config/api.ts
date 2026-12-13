@@ -54,7 +54,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-const DEFAULT_API_BASE = 'https://incomplete-obviously-safe-decisions.trycloudflare.com/api';
+const DEFAULT_API_BASE = 'https://die-sacrifice-aka-institutional.trycloudflare.com/api';
 let activeApiBase = DEFAULT_API_BASE;
 let activeAuthToken: string | null = null;
 

@@ -1,5 +1,197 @@
 [
   {
+    "date_iso": "2026-12-13",
+    "platform": "YOUTUBE",
+    "source_name": "Howl.Link",
+    "post_url": "https://news.google.com/rss/articles/CBMiO0FVX3lxTFA2TXVNUzNqdmJ4WHFGWDVFQUdsZjRJVWJjVGxYYUxBQmFldDRYQnRreTNmV1Fqc0xVWU5F?oc=5",
+    "title_or_excerpt": "২২জেলায় সরকারের নিয়ন্ত্রণ নেই | এগুলোতে ডিসি এসপিরা কাজ করছে না | আওয়ামী লীগ | Amin | BIPUL TALK - YouTube - Howl.Link",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163782820-269",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "NEWS_PORTAL",
+    "source_name": "বাংলাদেশ টাইমস",
+    "post_url": "https://news.google.com/rss/articles/CBMi5ARBVV95cUxQRjJTdW45eVBjSy1nNTRZT1J3VlBtU00xT1FKYU10WVByQ2JiWXpMWE56Y2t2U21JZzNKN3c5SHBNTzkxV2g5T2VYV1h2WXA4TFhuWDMtZjhQc0Z5VVZsV2VRUElJMzJCRUlvdXNENUxZQldYbnUxZHhNdHFfOWJMamFWSzl5YjU4U2xqdDJ5dXBMYnRRQTNsM1RPemVHVHpFMFI2WFRTdDNvQmFIZFJHLTZvM3ZRdEl2Yy1mUUE1THRLVEJyVFZJejF2S2hnTTd1dGZjOG9FRXlsWmlQcTAyVUhiN3dwT2xrWk1TTHpYdmFONlk5TV9vT2FxdWxST3duWlZDN1B1ZC1NQTFLMy1OSVo3U1RjTHBIRXlLMmF3ZHNhU3NtVTZ6bmJkLVpsUjZXWEM1RFRUN1Z6Q0RUbndNUHNBU2VLMWptelNEUGEweldoQWw1VkZtUl9NZWVBMV9GYmZxR2ZsaUVmSTZOb2ZuREtEa1BpTEdxWjl6QlJ2Y1Zaamk4Vm5UVFAzQmNkRTJzQUdxZURBTnVlQmRmZWp2cE1rR2ZRdjIyYkJzOFh3dFYtcEFmeTRWSjg2UHRUaXNHa0I1bzNWTld5NU41X3hCSmhHRTR0clNKT19WNmdNRlVwRGsyUjNqdkl6ajlRSFpmWDI4d0pjWXh0bWdORlZxUktlZzBoQjZRbnNpMEVGVGEzYWR0RWZJVl9UMVJqLTRIT3NMc3Q4eWs2SEpDUUtENHRTdHpUcUZldS1ia3JKN3RTTGstMnhYRG92allnS3JiR2IwVjBxbzdtUGpBSnZNWXRnQkk?oc=5",
+    "title_or_excerpt": "‘ভারতের আগামী জাতীয় নির্বাচনে অংশগ্রহণ করবে আ. লীগ’ - বাংলাদেশ টাইমস",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি",
+      "আন্তর্জাতিক ও কূটনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163780626-836",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "NEWS_PORTAL",
+    "source_name": "The Daily Ittefaq",
+    "post_url": "https://news.google.com/rss/articles/CBMipARBVV95cUxPa3FZRUdFckJFUDJBYkNjb1o4WTNoV2VSMk1qY2Z6TWhxcEFPbG1aSWcwOGJpZzlMNGhCVS00OGloYVJkVnNOU1RZNzFRR2NXWTBaUlJTa19zMTlXOHFMWXZEVllaZFRPVERJT3AwVEJjcnlBYmx6ZThzUDkyM1o3cW1qNmp1NEszMHo0QVFPQzJPWmlBMU9jY0ZGT3lVZURGRDlUNU82T1VlM3ZLYWVfbUptYUxCa2MyRG5WRUZQZndZLWRkdDdKNXdFZXVWQnByMkREWW05OG5ObklYNTA4LXhYcnBiRG12bXo1dEhzbWlSWDBMQ1BPanlrbUZDcWEwX1dETXg4cVh3RDJaQnBnWnRIX0V0UWdfbl9fekpsS3NqR1psdUdXQ01qcUI2VjA0dEo3X0hSTWp5LTRGMzE0V1AyMkJfN2lrN1BZb0pzTnBfU09rclFGRlZWNnJwQXFJUHBiVENydXlkWkZwQWlDQXZLTUlrYXo0Y1kwRHlzanNjckNKbmxMVW1mN2lsSFR5dV9tUGhxamhUOTFVSHVrdTJDb0NBdm1SSmpVb2wzdDh2RU9YeWFHdUZWTHQzaWIxTU9WXzFRYy1jY3J1NjF6TnVPTE9GX0loUGU1UDZUa3dvVUxGbDRGdm9FZmtGSVpvamR0N2J6YzhBZ1RIQS1HejN5eTdjREhpWmdFOEN1RWlBVWxTOEtfWVktMnZwTVFmMXd1aNIBqgRBVV95cUxQMVpINWdMWXZncElfVjN1UUo5WURKN19Nb3o1cE91Zm9OQlMtdG5qWWd0cDQ4YjFNU3QxMG4wNTg1dklmNXdKZzM3Y25la2JIeFFuNlN2SW5sekpGMF9MdGdrZnFMeFZsQ0oxb2tMbmZhUlA5aUJSZE5NS0VZek84Z09CN3N6M1dkUHFwelNZR3FzVzg1aUVFa3FCTm8xaWh5TnZ5Q2xPbEJjM19mSzZuU29pa3gxVFZhMnh3cEVhTV9JdjRabGRGbHpaSUJ0d3JERDlNN3ZSaDA4M0NhWDFXWm5SOV93ekUyT19XN3JxelBWX2ZOOHdLbUpETlA3N01CNGtzMlJRNzNqYlZqWTUwUHRsTzd0SDdYLXFUTU5PczdoNklEczItU2doNUtoN1BSSzNMWHk3S1pUMjdGUmt1OVFvVTFnb1FSWWphZzFVT0JvMjl2bDltVkRBSURYV1h4MnVnMmYyUFQzWlpvakptd0pudV9TZWpLV3B2VVh0ZGVtUWI5eldQR3VWTXRxbFZBdzVOMWJhS1d2OEpmZy1lTVJGLWF5MFd0YUh5U1NaaE5IT0t0ZXRwR1dMREdDdWVLREpJVU5hYkxiT01lNEozREwya3NMOUN4MmZJMENPbkxuWHVwSG5SdGxOTWQ0Z0xxS1R6WW9WNU9hSVFkbVFWR1ZvX09UVE0tS0RRSy1JZTcyTTNLMHBSTHNzN3FlU1o1YVNiek8zLTF6UQ?oc=5",
+    "title_or_excerpt": "‘আওয়ামী লীগকে আন্তর্জাতিক রাজনৈতিক দল ঘোষণার প্ল্যান নরেন্দ্র মোদির’ - The Daily Ittefaq",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163779625-345",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE9oalVQYThJeWxFTHQwVDVjSEo4WFpZQXVEQzJqVVg0MzV1eTJVTFp1V3FMTkNmZWpvUGxVX2JZUnc3WW5Od2JBdHgwaGZDZXl5b0dwUjh6bDJJSmd0LXRzNTlpcEhwMFk?oc=5",
+    "title_or_excerpt": "জাজিরায় মুহুর্মহু বিস্ফোরণ-আগুন, পুলিশ-বিজিবির সঙ্গে আওয়ামী লীগের পাল্টাপাল্টি ধাওয়া - bdnews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163779262-411",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9iQmZCSWlGSjhZYmhONVVvNXVzV2dFenkxbXpDSV9aMmo5bXdfbWRlNXV4V2l2V3pJX2ExR2Ezd0ZfNG9jS3hEOFJSanJScWM5MHBTVTktRU5YWHM?oc=5",
+    "title_or_excerpt": "আফতাবনগরে বাসে আগুনের ঘটনায় আওয়ামী লীগ কর্মী গ্রেপ্তার - bdnews24.com",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "মামলা ও গ্রেপ্তার"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163779261-144",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bangladesh Sangbad Sangstha (BSS)",
+    "post_url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1fa3Nxc0w2dGZQX2UzX3d6Vm53ZWczLXQ5QkhfZnFla0ROOTB2Y3kyV0lqYzlLYWJWZ1ZBMEoxOVR3RjdtY1BJMFVKWEJWYkE0WDJ2LQ?oc=5",
+    "title_or_excerpt": "রাজধানী থেকে ফরিদপুর জেলা মহিলা আওয়ামী লীগের সভাপতি গ্রেফতার | খবর | বাংলাদেশ সংবাদ সংস্থা (বাসস) - Bangladesh Sangbad Sangstha (BSS)",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163779196-518",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-13",
+    "platform": "YOUTUBE",
+    "source_name": "Jamuna TV (YouTube Official)",
+    "post_url": "https://www.youtube.com/watch?v=OIpISRu0vNQ",
+    "title_or_excerpt": "মাদারীপুরে নিষিদ্ধ আ.লীগ ও বিএনপির সংঘর্ষ; দেশীয় অস্ত্র নিয়ে মহড়া | Awami League | BNP | Jamuna TV",
+    "thumbnail_url": "https://i.ytimg.com/vi/OIpISRu0vNQ/hqdefault.jpg",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "awami league"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "WATCHLIST_RSS",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
+    "id": "sm-1797163770144-458",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-12",
+    "platform": "NEWS_PORTAL",
+    "source_name": "প্রথম আলো",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5fN011RURuaTNCWWJjcUtYaVE5WXRwUTRFTjcyS3hhSDhUSTI0ajNUWVZOS215c1Q1aHREbDd3cDVqVUVqS1BuallOQmZCalVQY2o1RFV0cEVKQdIBZ0FVX3lxTFBicnFnSUJLa0xqZUVGY0xOeTFxa1oyVEd0V3JWYWNHX09EZkZBaFp0MDltdEFQU0hKS0pLMjJWb0UzUW5Fa3VsUy15RlBLTnZXYVpOd3FZSG13eWRvS2JiZHBTWlVnZEU?oc=5",
+    "title_or_excerpt": "শেখ হাসিনা ও আওয়ামী লীগ ছাড়া কেউ দিল্লির কাছে মাথা নত করে না: রিজভী - প্রথম আলো",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "আন্তর্জাতিক ও কূটনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163780789-77",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-12",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Jagonews24",
+    "post_url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5jZXNsM2pDNXB2X3Z6ZXd0aC1aMWxtR3JxdmgwRlAwblJFcnBUZG9fcUJUd18wYU15WS01bDR5bDdhcC0wM1dnUkVPSUc4dkdIVEpKcDZkc2VmSDdG?oc=5",
+    "title_or_excerpt": "কার্যক্রম নিষিদ্ধ আওয়ামী লীগের সদস্য উত্তরায় গ্রেফতার - Jagonews24",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163779194-521",
+    "created_at": "০৬:০৯ PM"
+  },
+  {
+    "date_iso": "2026-12-12",
+    "platform": "NEWS_PORTAL",
+    "source_name": "কালবেলা",
+    "post_url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE5NcGNFVjZVSjZDWVVGSnBPSjR5dEJxTVlQN0drME83TEhpaXVaVU1Yb0VSdVFBN1ZFWGE1dDRCdmVDV3ZwOGpQeHVvYnNDSXpmNTNWV293?oc=5",
+    "title_or_excerpt": "কার্যক্রম নিষিদ্ধ আওয়ামী লীগ নেতা গ্রেপ্তার - কালবেলা",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "মামলা ও গ্রেপ্তার"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797062943768-111",
+    "created_at": "০২:০৯ PM"
+  },
+  {
     "date_iso": "2026-12-12",
     "platform": "YOUTUBE",
     "source_name": "Somoy TV (YouTube Official)",
@@ -56,6 +248,25 @@
     "logged_by_name": "লাইভ অটো-স্ক্যানার",
     "id": "sm-1797051440271-645",
     "created_at": "১০:৫৭ AM"
+  },
+  {
+    "date_iso": "2026-12-11",
+    "platform": "NEWS_PORTAL",
+    "source_name": "দৈনিক সংগ্রাম",
+    "post_url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE55UnktaWxXTzA0RWhMV3lXQzd1OEJnZG1rbm1TVVdxcHl0a2lxR2R3eThwLUJfRlJWTG9Pbzc2dVljTUlWM29sa2F4LW1sT21LZnNyaVZNbEtpNU1fcFZSZUpVVVVUaUtfYmY2c3l3?oc=5",
+    "title_or_excerpt": "কার্যক্রম নিষিদ্ধ আওয়ামী লীগ এখন কী করবে - দৈনিক সংগ্রাম",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797062943772-760",
+    "created_at": "০২:০৯ PM"
   },
   {
     "date_iso": "2026-12-11",
@@ -265,6 +476,25 @@
     "logged_by_name": "লাইভ অটো-স্ক্যানার",
     "id": "sm-1796967077019-555",
     "created_at": "১১:৩১ AM"
+  },
+  {
+    "date_iso": "2026-12-10",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Thikana News",
+    "post_url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE9ySHRaa1d0NFVwZmlKRXpXZEJSbWpCem1IRmNGdkZ2ckpialJnYnVlSVRmRWpXTm1rUDR2bGFVMHg1SmNYeXJvTk1MQUxsVF9nN2ZjeFYwSQ?oc=5",
+    "title_or_excerpt": "বিএনপির প্রশ্রয়ে আওয়ামী লীগ সংগঠিত হওয়ার সুযোগ পেয়েছে : নাহিদ ইসলাম - Thikana News",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1797163787189-152",
+    "created_at": "০৬:০৯ PM"
   },
   {
     "date_iso": "2026-12-10",
