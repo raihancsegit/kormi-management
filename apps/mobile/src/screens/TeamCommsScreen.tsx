@@ -398,7 +398,7 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       Alert.alert('তথ্য দিন', 'কর্মীর নাম ও সঠিক ১১-সংখ্যার মোবাইল নম্বর আবশ্যক।');
       return;
     }
-    const { user: regUser, syncedToServer } = await mobileApi.registerCadre({
+    const { user: regUser, syncedToServer, error: regError } = await mobileApi.registerCadre({
       full_name: subName.trim(),
       phone: subPhone.trim(),
       role: 'CADRE_VILLAGE',
@@ -410,7 +410,11 @@ export const TeamCommsScreen: React.FC<TeamCommsScreenProps> = ({
       requested_leader_id: currentUser.id,
       requested_leader_name: currentUser.full_name,
     });
-    let finalCadre = regUser;
+    if (regError || !regUser) {
+      Alert.alert('⚠️ নিবন্ধন ব্যর্থ', regError || 'সদস্য যোগ করা যায়নি।');
+      return;
+    }
+    let finalCadre: CadreUser = regUser;
     if (syncedToServer) {
       const approved = await mobileApi.approveOrRejectCadre(regUser.id, {
         status: 'APPROVED',

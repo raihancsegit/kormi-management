@@ -361,9 +361,18 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       return;
     }
 
+    if (regEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail.trim())) {
+      Alert.alert('ভুল ইমেইল', 'অনুগ্রহ করে সঠিক ইমেইল ঠিকানা লিখুন।');
+      return;
+    }
+    if (regPin.trim() && !/^\d{4,6}$/.test(regPin.trim())) {
+      Alert.alert('ভুল পিন', 'লগইন পিন অবশ্যই ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে।');
+      return;
+    }
+
     setLoading(true);
     try {
-      const { user, syncedToServer } = await mobileApi.registerCadre({
+      const { user, syncedToServer, error } = await mobileApi.registerCadre({
         full_name: regName.trim(),
         phone: regPhone.trim(),
         email: regEmail.trim() || undefined,
@@ -381,11 +390,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         pin: regPin.trim() || undefined,
       });
       setServerOnline(syncedToServer);
-      if (!syncedToServer) {
-        Alert.alert(
-          '⚠️ সার্ভার সংযোগ ব্যর্থ',
-          'সার্ভারের সাথে সংযোগ পাওয়া যায়নি। অনুগ্রহ করে ইন্টারনেট বা Server URL চেক করে আবার চেষ্টা করুন।'
-        );
+      if (error || !user) {
+        Alert.alert('⚠️ নিবন্ধন ব্যর্থ', error || 'নিবন্ধন সম্পন্ন করা যায়নি।');
         return;
       }
       if (user.approval_status === 'PENDING') {

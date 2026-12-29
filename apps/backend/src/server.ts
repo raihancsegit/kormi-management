@@ -2998,7 +2998,14 @@ const server = http.createServer(async (req, res) => {
     // 17. Auth Login
     if (pathname === '/api/auth/login' && method === 'POST') {
       const body = await parseJsonBody(req);
-      const identifier = (body.identifier || body.phone || '').trim();
+      const rawId = (body.identifier || body.phone || '').trim();
+      const digitsOnly = rawId.replace(/[\s-]/g, '');
+      const normalizedPhone = digitsOnly.startsWith('+880')
+        ? `0${digitsOnly.slice(4)}`
+        : digitsOnly.startsWith('880')
+        ? `0${digitsOnly.slice(3)}`
+        : digitsOnly;
+      const identifier = /^01[3-9]\d{8}$/.test(normalizedPhone) ? normalizedPhone : rawId;
       const lowerId = identifier.toLowerCase();
       const users = dbStore.getUsers();
       const user = users.find(
@@ -3119,18 +3126,63 @@ const server = http.createServer(async (req, res) => {
     // 18. Auth Register
     if (pathname === '/api/auth/register' && method === 'POST') {
       const body = await parseJsonBody(req);
-      if (!body.full_name || !body.phone || !body.nid_number) {
+      const cleanName = String(body.full_name || '').trim();
+      const rawPhone = String(body.phone || '').replace(/[\s-]/g, '').trim();
+      const cleanPhone = rawPhone.startsWith('+880')
+        ? `0${rawPhone.slice(4)}`
+        : rawPhone.startsWith('880')
+        ? `0${rawPhone.slice(3)}`
+        : rawPhone;
+      const cleanNid = String(body.nid_number || '').trim();
+      const cleanEmail = body.email ? String(body.email).trim().toLowerCase() : '';
+      const cleanPin = String(body.password || body.pin || '').trim();
+
+      if (cleanName.length < 2 || !cleanPhone || !cleanNid) {
         return sendJson(res, 400, {
           success: false,
-          error: 'নাম, মোবাইল নম্বর এবং জাতীয় পরিচয়পত্র আবশ্যক।'
+          error: 'সঠিক নাম, মোবাইল নম্বর এবং জাতীয় পরিচয়পত্র আবশ্যক।'
+        });
+      }
+      if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।'
+        });
+      }
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'সঠিক ইমেইল ঠিকানা দিন।'
+        });
+      }
+      if (cleanPin && cleanPin.length < 4) {
+        return sendJson(res, 400, {
+          success: false,
+          error: 'পাসওয়ার্ড / পিন কমপক্ষে ৪ অক্ষরের হতে হবে।'
         });
       }
 
-      const existing = dbStore.getUsers().find(u => u.phone === body.phone.trim());
-      if (existing) {
+      const usersList = dbStore.getUsers();
+      const normalizeExisting = (p?: string) => {
+        const d = String(p || '').replace(/[\s-]/g, '').trim();
+        return d.startsWith('+880') ? `0${d.slice(4)}` : d.startsWith('880') ? `0${d.slice(3)}` : d;
+      };
+      if (usersList.some((u) => normalizeExisting(u.phone) === cleanPhone)) {
         return sendJson(res, 409, {
           success: false,
-          error: 'এই মোবাইল নম্বর দিয়ে ইতিমধ্যে একজন কর্মী নিবন্ধিত আছেন।'
+          error: 'এই মোবাইল নম্বর দিয়ে ইতিমধ্যে একজন কর্মী নিবন্ধিত আছেন। অনুগ্রহ করে লগইন করুন।'
+        });
+      }
+      if (cleanEmail && usersList.some((u) => (u.email || '').trim().toLowerCase() === cleanEmail)) {
+        return sendJson(res, 409, {
+          success: false,
+          error: 'এই ইমেইল দিয়ে ইতিমধ্যে একজন কর্মী নিবন্ধিত আছেন। অনুগ্রহ করে লগইন করুন।'
+        });
+      }
+      if (usersList.some((u) => (u.nid_number || '').trim() === cleanNid)) {
+        return sendJson(res, 409, {
+          success: false,
+          error: 'এই জাতীয় পরিচয়পত্র (NID) দিয়ে ইতিমধ্যে একজন কর্মী নিবন্ধিত আছেন।'
         });
       }
 
@@ -3156,10 +3208,10 @@ const server = http.createServer(async (req, res) => {
 
       const newCadre = {
         id: `user-${Date.now()}`,
-        full_name: body.full_name.trim(),
-        phone: body.phone.trim(),
-        email: body.email?.trim() || undefined,
-        nid_number: body.nid_number.trim(),
+        full_name: cleanName,
+        phone: cleanPhone,
+        email: cleanEmail || undefined,
+        nid_number: cleanNid,
         blood_group: body.blood_group || 'O+',
         role: applicantRole,
         wing: sanitizeWing(body.wing),
@@ -3533,7 +3585,23 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (body.phone?.trim()) {
-        const existingByPhone = dbStore.getUsers().find((u) => u.phone === body.phone.trim());
+        const rawSoc = String(body.phone).replace(/[\s-]/g, '').trim();
+        const socPhone = rawSoc.startsWith('+880')
+          ? `0${rawSoc.slice(4)}`
+          : rawSoc.startsWith('880')
+          ? `0${rawSoc.slice(3)}`
+          : rawSoc;
+        if (!/^01[3-9]\d{8}$/.test(socPhone)) {
+          return sendJson(res, 400, {
+            success: false,
+            error: 'সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।'
+          });
+        }
+        const existingByPhone = dbStore.getUsers().find((u) => {
+          const d = String(u.phone || '').replace(/[\s-]/g, '').trim();
+          const n = d.startsWith('+880') ? `0${d.slice(4)}` : d.startsWith('880') ? `0${d.slice(3)}` : d;
+          return n === socPhone;
+        });
         if (existingByPhone) {
           return sendJson(res, 409, {
             success: false,

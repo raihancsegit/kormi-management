@@ -24,8 +24,10 @@
     "link_id": "user-1798523849068",
     "sender_avatar": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
     "id": "noti-1798523849074-892",
-    "is_read": false,
-    "read_by_ids": [],
+    "is_read": true,
+    "read_by_ids": [
+      "user-001"
+    ],
     "created_at": "১১:৫৭ AM"
   },
   {
@@ -51,7 +53,9 @@
     "link_tab": "community",
     "id": "noti-1798470630277-303",
     "is_read": false,
-    "read_by_ids": [],
+    "read_by_ids": [
+      "user-001"
+    ],
     "created_at": "০৯:১০ PM"
   },
   {

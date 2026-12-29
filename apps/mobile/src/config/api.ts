@@ -1081,7 +1081,7 @@ export const mobileApi = {
     requested_leader_name?: string;
     pin?: string;
     password?: string;
-  }): Promise<{ user: CadreUser; syncedToServer: boolean }> => {
+  }): Promise<{ user: CadreUser | null; syncedToServer: boolean; error?: string }> => {
     const fullUnit = [data.village_name_bn, data.union_name_bn, data.upazila_name_bn, data.district_name_bn]
       .filter(Boolean)
       .join(' • ');
@@ -1101,46 +1101,23 @@ export const mobileApi = {
         signal: controller.signal,
       });
       clearTimeout(t);
-      if (res.ok) {
-        const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data?.user) {
         if (json.data?.token) setAuthToken(json.data.token);
-        if (json.data?.user) return { user: json.data.user, syncedToServer: true };
+        return { user: json.data.user, syncedToServer: true };
       }
+      return {
+        user: null,
+        syncedToServer: true,
+        error: json.error || 'নিবন্ধন ব্যর্থ হয়েছে। সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।',
+      };
     } catch {
-      await enqueueOfflineRequest({
-        endpoint: '/auth/register',
-        method: 'POST',
-        body: payload,
-        labelBn: `নতুন কর্মী আবেদন: ${data.full_name}`,
-      });
+      return {
+        user: null,
+        syncedToServer: false,
+        error: 'সার্ভারের সাথে সংযোগ পাওয়া যায়নি। অনুগ্রহ করে ইন্টারনেট বা Server URL চেক করুন।',
+      };
     }
-    return {
-      syncedToServer: false,
-      user: {
-        id: `user-${Date.now()}`,
-        full_name: data.full_name,
-        phone: data.phone,
-        email: data.email,
-        role: data.role,
-        designation_bn: ROLE_LABELS_BN[data.role],
-        unit_id: `unit-${Date.now()}`,
-        unit_name_bn: fullUnit || `${data.district_name_bn} ইউনিট`,
-        division_name_bn: data.division_name_bn,
-        district_name_bn: data.district_name_bn,
-        upazila_name_bn: data.upazila_name_bn,
-        union_name_bn: data.union_name_bn,
-        village_name_bn: data.village_name_bn,
-        requested_leader_id: data.requested_leader_id || 'user-001',
-        requested_leader_name: data.requested_leader_name || 'সংশ্লিষ্ট এলাকার নেতা / অ্যাডমিন',
-        auth_provider: 'phone',
-        approval_status: 'PENDING',
-        blood_group: 'O+',
-        is_verified: false,
-        is_active: false,
-        loyalty_points: 100,
-        qr_code_token: `QR-KS-${Math.floor(10000 + Math.random() * 90000)}-REG`,
-      },
-    };
   },
 
   getCadreById: async (id: string): Promise<CadreUser | null> => {
