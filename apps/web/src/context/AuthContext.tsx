@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { CadreUser, MobileAppConfig } from '@kormi/shared-types';
 import { dbStore, DEFAULT_MOBILE_APP_CONFIG } from '@kormi/database';
-import { api, setStoredAuthToken } from '@/lib/api';
+import { api, getStoredAuthToken, setStoredAuthToken } from '@/lib/api';
 import {
   getSupabaseClient,
   getSupabaseCredentials,
@@ -65,7 +65,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshSupabaseConfig();
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      const token = getStoredAuthToken();
+      if (saved && token) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.id) {
           const freshSeed = dbStore.getUserById(parsed.id);
@@ -76,12 +77,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(merged);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
         }
+      } else if (saved && !token) {
+        localStorage.removeItem(STORAGE_KEY);
       }
     } catch (e) {
       console.error('Failed to parse saved auth session:', e);
     } finally {
       setIsLoading(false);
     }
+
+    const handleExpired = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      setStoredAuthToken(null);
+      setUser(null);
+      setAuthError('সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।');
+    };
+    window.addEventListener('kormi-auth-expired', handleExpired);
+    return () => window.removeEventListener('kormi-auth-expired', handleExpired);
   }, []);
 
   const isRoleAllowedOnWebAdmin = async (role: CadreUser['role']): Promise<boolean> => {

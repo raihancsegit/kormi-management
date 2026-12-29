@@ -2,6 +2,46 @@
   {
     "date_iso": "2026-12-29",
     "platform": "NEWS_PORTAL",
+    "source_name": "BBC",
+    "post_url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFBqa2xSMkN4bDM2YU4wcWhVekJwbE9oNWZRQXF3SjRjS2p5SklFQWxXMmFyZnNIa0F2ZGRyVElxYnBCRG1GOUNFanNKNGFYVTR6aXYxNnFoWmtFYXU0WVhN0gFkQVVfeXFMUHJHcDhHM3R6RElGYTJHV2Z4cFVpbXh0RkNQOXRxM2tLSUJDS3FGSUtzbERxa3d6YXcxMzk4MzMzdXdWVGg0eUhXQ1RkeUUtdEVuSXh3NXRmLUNlLXFZcGRoVHJ1NQ?oc=5",
+    "title_or_excerpt": "পত্রিকা (২৯শে ডিসেম্বর): 'সর্বদলীয় বৈঠকে আওয়ামী লীগকে প্রতিরোধের ডাক' - BBC",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798524131109-896",
+    "created_at": "১২:০২ PM"
+  },
+  {
+    "date_iso": "2026-12-29",
+    "platform": "YOUTUBE",
+    "source_name": "Jamuna TV (YouTube Official)",
+    "post_url": "https://www.youtube.com/watch?v=0_xb6ci8Tgo",
+    "title_or_excerpt": "শেখ হাসিনার দেশে প্রবেশের চেষ্টা; ভারতীয় হাইকমিশনারকে তলব | Dinesh Trivedi | BD Politics | Jamuna TV",
+    "thumbnail_url": "https://i.ytimg.com/vi/0_xb6ci8Tgo/hqdefault.jpg",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "শেখ হাসিনা"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি",
+      "আন্তর্জাতিক ও কূটনীতি"
+    ],
+    "source_type": "WATCHLIST_RSS",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
+    "id": "sm-1798524129288-720",
+    "created_at": "১২:০২ PM"
+  },
+  {
+    "date_iso": "2026-12-29",
+    "platform": "NEWS_PORTAL",
     "source_name": "Dainik Shiksha",
     "post_url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxPcTcySllEbnY0SUNVajV6bTd4Nm11dDZTdUJ3cG9LZXMySGVUVGZoQ0VvUm5rdGI0UEZQZjZtZ1VwOGYtcVU0ZzNyNWxRdzRNZ05tNEpOcFpsY3VzMWV0R0k0YlpjQUpndl9sdF9IaDR6aGs2UXFPQk5IOXQ1dllfVXZ1V2RyR0wxLTRtazJCalN3bG04MHlTMGE5cWFZX08tSUU0d2JscDUwMWJRWlBxY0JnWmpISklLbGhBRFM5Q3NOMkhXWktpZA?oc=5",
     "title_or_excerpt": "প্রধানমন্ত্রীর সর্বদলীয় বৈঠক থেকে আওয়ামী লীগের বিরুদ্ধে যে সিদ্ধান্ত এলো - Dainik Shiksha",
@@ -133,6 +173,44 @@
     "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
     "id": "sm-1798520261988-475",
     "created_at": "১০:৫৭ AM"
+  },
+  {
+    "date_iso": "2026-12-28",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bangla Tribune",
+    "post_url": "https://news.google.com/rss/articles/CBMi2gRBVV95cUxQdkFkaE05YzB6ZnQ3d2ctUVdwbjlLTTltbzA0Q01VYTIxdEJyWnhYTmpxcTFZb2tXRGs1ejdSbWJ1ZktMM0ZwSDZPY2VvZkZVV1VDb2Q3MFlKWHVGeFp2d2IyZ3dRNUF2YmVNQWt2R2hkNXdzelBOdWdyMGhFT09vaEFHWGl5eEREYkF6dzNHbWNaeklNb1JrZGN4NHlGR1c1MlUtSVo5TnNSZDVWNGQ0alA2ZVU4Q2xqYjJoYl9kYl9QekFQLWZhR3Z0UHhtaTl4TDVNb1AxV0JQOUFpNnh6NjR6cDdzYXlTUEhxM3hWWDdMOW5qRzdzUXR2azJYc09UcUhNaGNSSnNXcWxLSXBUbmRUU2lZa1FxbmNaM3dHaEpiU0JvVE5JZzcwMU5lS3hQRGx6dWpwd21vVVZpNUVwNmVreEtILTRiVlZFMWxiTzl4dkZrdVZsSGdiTjVBM0FJakE1V0d2NEI2QlVlblN3Mm9rZUJZT1p2RlQySDZNU0FFODRscS03d0NBcHg1cFhfYUZWVGRPUnZQanF0eno0WlBvSUtJS3lvRUhObWpnOW1xQVFITEYzVGpOSk5WM2RMeVN0ZHNXeDE0a1hZa25TVXBRaGMzR1pDbThvTUJVTUx6cVZCZXhLYkJKVGRwU0tUTk4tS3JhNU1vSjBWeGFFazdMUEdiaWJWVXQ1MWhmcmhNZ3dsRWN3OG9nY2VncUNiWXdIeWhjbUV5UGNSSl9VRkVpQjBkV3BfWkEyeGZrVk5nVzJqV2R6OTB6YjNhNlRTVy03cnJGc1lvZ9IB3wRBVV95cUxNMzdEQ0g5RXZnemVyMFgzaDg3cmZuNVdERGpDX2g5SDlKSmFvcGozcElETXJNRHUyRHRwa0JDcXF6VjlpRGxjek9RVGJRRk5Ja0RHcEoxeEJGUXFYWXJvZUxCTV9IWk9QTXdYZl9RY0x0c1BsRmhPXzFRdzBwaDRnNXpxUnI3ZEY5TTk2azJ6NzN0QW5tZnpZYkVyNXhfcW96RmVOdmZuQ1dXSHRLQkJqZmtpR2FLeDNORmZnNnNQdU5xcXJRSTVlQ21ZNG5uYzE3V1JYWk91aWV4WHZoUEwyQ2dRQ3dKUzdZY3VxLW9fbkVuWGlUWFhhSnBjWG9mRXFIZFdCdHZZRGk1N25lYzZoelpIU3BUTy1LR1NwQWRUMHVpd1BiSVJfVVp6SUcyYjhvV3VhZFo2S3pES3lVV2lhLXNybUpDQ1Jnc3FaWDlVdWh5cGljOXIzdWNiMmZRdjlmdDdfaFM5YnlxSkcwRjFvNGhRVEl6NjU0OWRaMThSMDlCd3ZkUTJuLVc4TnNrX3QwbDlER0NjZHdtU05TTmU0YlM4TmlHVTgydnVlMVM5QTdOeUVOYjMzeDVtQ242d2FRZnRKMEZGTmRMRVJ1RUFUcVF3ZExyR2w4M2h6UVZueFJkMVRPUlRsU2JxY253Qkw2T0syeWJRamh0c2hzcThIQkNRQlQzOHFTZWsyME9aRWp2cVppNTdyTFRoSm5iN1VjMV9MeUUwS3ZkUXJvaXhuSUhidTh4d0JNNGtSSk1idlRLTVhic0poOWZyT1lrYWlub25vQ0tSaTZDcWdVVXJn?oc=5",
+    "title_or_excerpt": "‘আওয়ামী লীগের রাজনীতিতে ফেরার সুযোগ নেই’, একাট্টা সরকার-বিরোধী দল - Bangla Tribune",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798524131115-587",
+    "created_at": "১২:০২ PM"
+  },
+  {
+    "date_iso": "2026-12-28",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE85b0hoVlBGVENTaGpPNmdRa0JKd1c3c0ZJNkpKc09MMzRGOVBzTENMM3VNRmVDNVFndW85d1RKQmdSdGlfNWVmT2NMUmI2aUloWFhhQUVkQzNLZzdwRWY5bnl2dw?oc=5",
+    "title_or_excerpt": "কলকাতায় আওয়ামী লীগ সমর্থকদের বাস বহর - bdnews24.com",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798524131106-592",
+    "created_at": "১২:০২ PM"
   },
   {
     "date_iso": "2026-12-28",
@@ -1409,6 +1487,45 @@
     "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
     "id": "sm-1798464000005-273",
     "created_at": "০৭:২০ PM"
+  },
+  {
+    "date_iso": "2026-12-27",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Rumor Scanner",
+    "post_url": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBCaE85NHRfM3VUek81V2k3VnR2NGk5NzVQMGwyU2lHN0lqaUliVDlId0p5U2pzXzZaZHZvTjBNUFRZaW5YREU0MnR5MUZuMXRTUGFqOUlwbFlDdWNNdnR2VnFqQjA0SV9Zd0Z5MnJSc1IybDBE?oc=5",
+    "title_or_excerpt": "হবিগঞ্জে আওয়ামী লীগের বিক্ষোভ দাবিতে ইন্দোনেশিয়ার ভিডিও প্রচার - Rumor Scanner",
+    "sentiment": "DISINFO_RUMOR",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "গুজব ও অপপ্রচার",
+      "আন্দোলন ও বিক্ষোভ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798524131822-667",
+    "created_at": "১২:০২ PM"
+  },
+  {
+    "date_iso": "2026-12-27",
+    "platform": "NEWS_PORTAL",
+    "source_name": "BBC",
+    "post_url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFAwX0ozaU1OdlphdjNfVXlVdDczckpfaFpGbGFla1JjZTdZVm1tWXczWDJkVjRCY0xlUGtSeWhxMXhDU0lzX05vdHk5YVE2b1ptR0pjbEdJUnJ6ZHRwWHpJ0gFkQVVfeXFMTnVkYkQwaUVySEdMYV9WNEtTTWo3ZlRaeXdQWTBPQ0k1OEtCOGRoTlNHMTZsVXJsTjRib3FfQS1MM2YtWGJTMTFDSlFsZDNTa3RJNmhBelBxS1haOHBnaXJlVEpzcw?oc=5",
+    "title_or_excerpt": "২৮শে ডিসেম্বর ঘিরে কী করছে সরকার, বিএনপি ও আওয়ামী লীগ - BBC",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798524131105-566",
+    "created_at": "১২:০২ PM"
   },
   {
     "date_iso": "2026-12-27",

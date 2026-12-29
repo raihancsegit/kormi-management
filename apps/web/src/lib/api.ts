@@ -89,6 +89,13 @@ async function safeFetch<T>(endpoint: string, fallback: () => T, options?: Reque
       // Short timeout to fallback quickly if API is unreachable
       signal: AbortSignal.timeout(3000)
     });
+    if (res.status === 401) {
+      setStoredAuthToken(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('kormi-auth-expired'));
+      }
+      throw new Error('HTTP error 401');
+    }
     if (!res.ok) throw new Error(`HTTP error ${res.status}`);
     const json = await res.json();
     return json.data !== undefined ? json.data : json;
