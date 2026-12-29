@@ -170,6 +170,18 @@ export interface CadreUser {
   loyalty_points: number;
   qr_code_token?: string;
   joined_at?: string;
+  is_former_leader?: boolean;
+  tenure_start_date?: string;
+  tenure_end_date?: string;
+  former_designation_bn?: string;
+  tenure_history?: {
+    role: UserRole;
+    designation_bn: string;
+    unit_name_bn: string;
+    start_date: string;
+    end_date?: string;
+    is_current: boolean;
+  }[];
   bio_bn?: string;
   profile_updated_at?: string;
   referral_code?: string;
@@ -796,7 +808,69 @@ export type DetentionStatus =
   | 'IN_JAIL'
   | 'RE_ARRESTED_AT_GATE'
   | 'BAIL_GRANTED_RELEASED'
-  | 'MISSING_UNTRACED';
+  | 'MISSING_UNTRACED'
+  | 'INJURED_MOVEMENT'
+  | 'MARTYR_DECEASED';
+
+export type DossierSectorCategory =
+  | 'CIVILIAN_POLITICAL'
+  | 'POLICE'
+  | 'BGB'
+  | 'ARMY'
+  | 'RAB_DB_INTEL'
+  | 'GOVT_ADMIN'
+  | 'MEDIA_JOURNALIST'
+  | 'OTHER_OFFICIAL';
+
+export interface MediaDossierEvidenceItem {
+  id: string;
+  date_iso: string;
+  platform: 'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'X_TWITTER' | 'NEWS_PORTAL';
+  post_url?: string;
+  excerpt: string;
+  screenshot_data_url?: string;
+  added_by_id?: string;
+  added_by_name?: string;
+  added_at: string;
+}
+
+export interface MobileMediaDossierEntry {
+  id: string;
+  date_iso: string;
+  platform: 'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'X_TWITTER' | 'NEWS_PORTAL';
+  source_name: string;
+  speaker_name?: string;
+  speaker_identity_bn?: string;
+  speaker_photo_url?: string;
+  sector_category?: DossierSectorCategory;
+  posting_unit_bn?: string;
+  post_url: string;
+  title_or_excerpt: string;
+  screenshot_data_url?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  evidences?: MediaDossierEvidenceItem[];
+  sentiment: string;
+  response_status: string;
+  verification_status?: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  logged_by_id?: string;
+  logged_by_name?: string;
+  created_at: string;
+}
+
+export interface KormiSubmissionStat {
+  user_id: string;
+  full_name: string;
+  role: UserRole;
+  district_name_bn: string;
+  upazila_name_bn: string;
+  detention_count: number;
+  media_dossier_count: number;
+  total_count: number;
+}
 
 export type BailStatus =
   | 'NOT_APPLIED'

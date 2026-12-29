@@ -51,7 +51,7 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
         <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
           <h3 className="text-sm font-black text-rose-300">⚖️ চলমান কারাবন্দি ও কোর্ট হাজিরা ({detentions.length})</h3>
           {detentions.slice((detPage - 1) * PAGE_SIZE, detPage * PAGE_SIZE).map((d) => (
-            <div key={d.id} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
+            <div key={d.id} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <strong className="text-white">{d.full_name}</strong>
                 <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black">
@@ -69,6 +69,33 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
                   <Phone className="w-3 h-3" /> {d.assigned_lawyer_bn} {d.lawyer_phone ? `(${d.lawyer_phone})` : ''}
                 </p>
               )}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="px-2 py-0.5 rounded bg-slate-800 text-amber-300 text-[10px] font-bold">
+                  স্ট্যাটাস: {d.current_status}
+                </span>
+                {d.current_status !== 'BAIL_GRANTED_RELEASED' && (
+                  <>
+                    <button
+                      onClick={async () => {
+                        const updated = await api.updateDetentionBailStatus(d.id, 'IN_JAIL');
+                        if (updated) setDetentions((prev) => prev.map((x) => (x.id === d.id ? updated : x)));
+                      }}
+                      className="px-2 py-0.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 text-[10px] font-bold"
+                    >
+                      ⚖️ কারাগার / জামিন আবেদন
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const updated = await api.updateDetentionBailStatus(d.id, 'BAIL_GRANTED_RELEASED');
+                        if (updated) setDetentions((prev) => prev.map((x) => (x.id === d.id ? updated : x)));
+                      }}
+                      className="px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 text-[10px] font-bold"
+                    >
+                      ✅ জামিন মঞ্জুর / মুক্তি
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           ))}
           <div className="rounded-xl overflow-hidden border border-slate-800">

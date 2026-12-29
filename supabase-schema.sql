@@ -536,3 +536,86 @@ BEGIN
     CREATE POLICY "Admin only security_audit_logs" ON public.security_audit_logs
       FOR SELECT USING (auth.role() = 'service_role');
 END $$;
+
+-- ============================================================================
+-- 17. Opposition, Sector (Police/BGB/Army/Govt) & Social Media Evidence Dossiers
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.social_monitor_entries (
+    id TEXT PRIMARY KEY,
+    date_iso TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    speaker_name TEXT,
+    speaker_identity_bn TEXT,
+    speaker_photo_url TEXT,
+    sector_category TEXT DEFAULT 'CIVILIAN_POLITICAL',
+    posting_unit_bn TEXT,
+    post_url TEXT,
+    title_or_excerpt TEXT NOT NULL,
+    thumbnail_url TEXT,
+    screenshot_data_url TEXT,
+    division_name_bn TEXT,
+    district_name_bn TEXT,
+    upazila_name_bn TEXT,
+    union_name_bn TEXT,
+    village_name_bn TEXT,
+    evidences JSONB DEFAULT '[]'::jsonb,
+    sentiment TEXT DEFAULT 'CRITICAL_OPPOSITION',
+    keywords_matched JSONB DEFAULT '[]'::jsonb,
+    top_topics JSONB DEFAULT '[]'::jsonb,
+    source_type TEXT DEFAULT 'MEDIA_CELL_LOG',
+    response_status TEXT DEFAULT 'PENDING_REVIEW',
+    counter_response_bn TEXT,
+    logged_by_id TEXT,
+    logged_by_name TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_social_monitor_sector ON public.social_monitor_entries (sector_category, date_iso DESC);
+CREATE INDEX IF NOT EXISTS idx_social_monitor_reporter ON public.social_monitor_entries (logged_by_id);
+
+ALTER TABLE public.social_monitor_entries ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Scoped read social_monitor_entries" ON public.social_monitor_entries;
+    CREATE POLICY "Scoped read social_monitor_entries" ON public.social_monitor_entries
+      FOR SELECT USING (auth.role() = 'service_role' OR logged_by_id = auth.uid()::text);
+END $$;
+
+-- ============================================================================
+-- 18. Tenure History, Former Leader Badge, Notice Read-Receipts & Task Check-ins
+-- ============================================================================
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS is_former_leader BOOLEAN DEFAULT false;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS tenure_start_date TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS tenure_end_date TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS former_designation_bn TEXT;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS tenure_history JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS account_status TEXT DEFAULT 'ACTIVE';
+ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS login_pin_hash TEXT;
+
+ALTER TABLE public.field_tasks ADD COLUMN IF NOT EXISTS checkins JSONB DEFAULT '[]'::jsonb;
+
+CREATE TABLE IF NOT EXISTS public.sos_alerts (
+    id TEXT PRIMARY KEY,
+    cadre_id TEXT NOT NULL,
+    cadre_name TEXT NOT NULL,
+    cadre_phone TEXT,
+    unit_name_bn TEXT,
+    district_name_bn TEXT,
+    upazila_name_bn TEXT,
+    union_name_bn TEXT,
+    message_bn TEXT NOT NULL,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    status TEXT DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.sos_alerts ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Service role full sos_alerts" ON public.sos_alerts;
+    CREATE POLICY "Service role full sos_alerts" ON public.sos_alerts
+      FOR ALL USING (auth.role() = 'service_role' OR cadre_id = auth.uid()::text);
+END $$;

@@ -20,6 +20,7 @@ import { Header } from '@/components/Header';
 import { MiniChatPopup } from '@/components/MiniChatPopup';
 import { Sidebar, WebTabType } from '@/components/Sidebar';
 import { OverviewCockpit } from '@/components/OverviewCockpit';
+import { CommandOpsCenter } from '@/components/CommandOpsCenter';
 import { CadreDirectory } from '@/components/CadreDirectory';
 import { VigilanceKanban } from '@/components/VigilanceKanban';
 import { TeamCommandComms } from '@/components/TeamCommandComms';
@@ -517,6 +518,10 @@ function DashboardInner() {
               onNavigateToDossier={handleNavigateToDossier}
               onNavigateToCadres={() => setActiveTab('cadres')}
             />
+          )}
+
+          {activeTab === 'command_ops' && (
+            <CommandOpsCenter currentUser={user} onNavigateTab={setActiveTab} />
           )}
 
           {activeTab === 'cadres' && (

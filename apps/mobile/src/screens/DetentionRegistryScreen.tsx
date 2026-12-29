@@ -13,8 +13,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
+  Image,
 } from 'react-native';
-import { CadreUser, DetentionDocument, DetentionRecord, DetentionStatus } from '../types';
+import {
+  CadreUser,
+  DetentionDocument,
+  DetentionRecord,
+  DetentionStatus,
+  DossierSectorCategory,
+  KormiSubmissionStat,
+  MobileMediaDossierEntry,
+} from '../types';
 import { mobileApi, ROLE_RANK } from '../config/api';
 import { BdAddressPicker } from '../components/BdAddressPicker';
 import { PaginationControls } from '../components/PaginationControls';
@@ -32,6 +41,8 @@ const STATUS_LABEL: Record<DetentionStatus, { text: string; color: string }> = {
   IN_CUSTODY_THANA: { text: '🚔 থানা/ডিবি হেফাজতে', color: '#ea580c' },
   MISSING_UNTRACED: { text: '⚠️ নিখোঁজ / সন্ধানহীন', color: '#9333ea' },
   BAIL_GRANTED_RELEASED: { text: '✅ জামিনে মুক্ত', color: '#059669' },
+  INJURED_MOVEMENT: { text: '🩹 আন্দোলনে আহত', color: '#ea580c' },
+  MARTYR_DECEASED: { text: '🕊️ শহীদ / নিহত', color: '#be123c' },
 };
 
 export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = ({
@@ -42,7 +53,35 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
   const styles = useMemo(() => adaptStylesForTheme(baseStyles, isLight), [isLight]);
 
   const myRank = ROLE_RANK[currentUser.role] ?? 1;
+  const isLeaderOrAdmin = myRank >= 2;
+  const [activeTab, setActiveTab] = useState<'detentions' | 'media' | 'stats'>('detentions');
   const [records, setRecords] = useState<DetentionRecord[]>([]);
+  const [mediaDossiers, setMediaDossiers] = useState<MobileMediaDossierEntry[]>([]);
+  const [kormiLeaderboard, setKormiLeaderboard] = useState<KormiSubmissionStat[]>([]);
+
+  // Media Dossier Modal State
+  const [showMediaModal, setShowMediaModal] = useState(false);
+  const [mediaPlatform, setMediaPlatform] = useState<'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK'>('FACEBOOK');
+  const [mediaSector, setMediaSector] = useState<DossierSectorCategory>('CIVILIAN_POLITICAL');
+  const [mediaPostingUnit, setMediaPostingUnit] = useState('');
+  const [mediaSourceName, setMediaSourceName] = useState('');
+  const [mediaSpeakerName, setMediaSpeakerName] = useState('');
+  const [mediaIdentity, setMediaIdentity] = useState('');
+  const [mediaUnion, setMediaUnion] = useState(currentUser.union_name_bn || '');
+  const [mediaVillage, setMediaVillage] = useState(currentUser.village_name_bn || '');
+  const [mediaPostUrl, setMediaPostUrl] = useState('');
+  const [mediaExcerpt, setMediaExcerpt] = useState('');
+  const [mediaScreenshot, setMediaScreenshot] = useState('');
+  const [submittingMedia, setSubmittingMedia] = useState(false);
+
+  // Append Evidence & Profile View Modal (Mobile)
+  const [appendTarget, setAppendTarget] = useState<MobileMediaDossierEntry | null>(null);
+  const [appendExcerpt, setAppendExcerpt] = useState('');
+  const [appendUrl, setAppendUrl] = useState('');
+  const [appendScreenshot, setAppendScreenshot] = useState('');
+  const [appendingEv, setAppendingEv] = useState(false);
+  const [viewProfileItem, setViewProfileItem] = useState<MobileMediaDossierEntry | null>(null);
+  const [panicDisguise, setPanicDisguise] = useState(false);
   const [summary, setSummary] = useState({
     total_records: 0,
     my_submissions: 0,
@@ -145,6 +184,13 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     });
     setRecords(res.items);
     setSummary(res.summary);
+    if (res.kormi_leaderboard) setKormiLeaderboard(res.kormi_leaderboard);
+
+    const mRes = await mobileApi.getMediaDossiers(currentUser.id);
+    setMediaDossiers(mRes.items);
+    if (mRes.kormi_leaderboard && mRes.kormi_leaderboard.length > 0) {
+      setKormiLeaderboard(mRes.kormi_leaderboard);
+    }
   }, [currentUser.id, filterMode, searchQ]);
 
   useEffect(() => {
@@ -233,6 +279,99 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     }
   };
 
+  const handlePickMediaScreenshot = async () => {
+    const outcome = await pickPhotoFromGalleryDetailed();
+    if (outcome.status === 'ok') {
+      setMediaScreenshot(outcome.photo.uri);
+    } else {
+      Alert.alert('ছবি নির্বাচন', 'গ্যালারি থেকে স্ক্রিনশট নির্বাচন করা যায়নি।');
+    }
+  };
+
+  const handleSubmitMediaDossier = async () => {
+    if (!mediaSourceName.trim() || !mediaExcerpt.trim()) {
+      Alert.alert('তথ্য দিন', 'পেজ/আইডির নাম এবং কী বলেছেন তার বিবরণ লিখুন।');
+      return;
+    }
+    setSubmittingMedia(true);
+    try {
+      const res = await mobileApi.submitMediaDossier({
+        logged_by_id: currentUser.id,
+        logged_by_name: currentUser.full_name,
+        platform: mediaPlatform,
+        source_name: mediaSourceName.trim(),
+        speaker_name: mediaSpeakerName.trim() || undefined,
+        speaker_identity_bn: mediaIdentity.trim() || undefined,
+        sector_category: mediaSector,
+        posting_unit_bn: mediaPostingUnit.trim() || undefined,
+        post_url: mediaPostUrl.trim(),
+        title_or_excerpt: mediaExcerpt.trim(),
+        screenshot_data_url: mediaScreenshot || undefined,
+        division_name_bn: currentUser.division_name_bn,
+        district_name_bn: currentUser.district_name_bn,
+        upazila_name_bn: currentUser.upazila_name_bn,
+        union_name_bn: mediaUnion.trim() || undefined,
+        village_name_bn: mediaVillage.trim() || undefined,
+      });
+      if (res.item) {
+        setShowMediaModal(false);
+        setMediaSourceName('');
+        setMediaSpeakerName('');
+        setMediaIdentity('');
+        setMediaSector('CIVILIAN_POLITICAL');
+        setMediaPostingUnit('');
+        setMediaPostUrl('');
+        setMediaExcerpt('');
+        setMediaScreenshot('');
+        Alert.alert('✅ সংরক্ষিত হয়েছে', 'অপপ্রচার ও স্ক্রিনশট প্রমাণ আর্কাইভে জমা হয়েছে।');
+        loadData();
+      } else {
+        Alert.alert('ব্যর্থ', res.error || 'জমা দেওয়া যায়নি।');
+      }
+    } finally {
+      setSubmittingMedia(false);
+    }
+  };
+
+  const handlePickAppendScreenshot = async () => {
+    const outcome = await pickPhotoFromGalleryDetailed();
+    if (outcome.status === 'ok') {
+      setAppendScreenshot(outcome.photo.uri);
+    } else {
+      Alert.alert('ছবি নির্বাচন', 'গ্যালারি থেকে স্ক্রিনশট নির্বাচন করা যায়নি।');
+    }
+  };
+
+  const handleAppendEvidenceMobile = async () => {
+    if (!appendTarget || (!appendExcerpt.trim() && !appendScreenshot)) {
+      Alert.alert('তথ্য দিন', 'অতিরিক্ত বিবরণ অথবা স্ক্রিনশট দিন।');
+      return;
+    }
+    setAppendingEv(true);
+    try {
+      const res = await mobileApi.addMediaDossierEvidence(appendTarget.id, {
+        platform: appendTarget.platform,
+        post_url: appendUrl.trim() || undefined,
+        excerpt: appendExcerpt.trim() || 'অতিরিক্ত স্ক্রিনশট প্রমাণ',
+        screenshot_data_url: appendScreenshot || undefined,
+        added_by_id: currentUser.id,
+        added_by_name: currentUser.full_name,
+      });
+      if (res.item) {
+        setAppendTarget(null);
+        setAppendExcerpt('');
+        setAppendUrl('');
+        setAppendScreenshot('');
+        Alert.alert('✅ যুক্ত হয়েছে', 'নতুন প্রমাণ ও স্ক্রিনশট প্রোফাইলে সংযুক্ত হয়েছে।');
+        loadData();
+      } else {
+        Alert.alert('ব্যর্থ', res.error || 'যোগ করা যায়নি।');
+      }
+    } finally {
+      setAppendingEv(false);
+    }
+  };
+
   const handleShareLawyerBrief = async (rec: DetentionRecord) => {
     const latest = rec.episodes[rec.episodes.length - 1];
     await Share.share({
@@ -240,20 +379,230 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     });
   };
 
+  if (panicDisguise) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff', padding: 20, justifyContent: 'space-between' }}>
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontSize: 20, fontWeight: '800', color: '#0f172a' }}>📝 দৈনিক বাজার ও হিসাব নোট</Text>
+          <View style={{ padding: 14, borderRadius: 12, backgroundColor: '#f1f5f9', gap: 6 }}>
+            <Text style={{ fontSize: 14, color: '#334155' }}>• চাল ৫ কেজি — ৩৫০ টাকা</Text>
+            <Text style={{ fontSize: 14, color: '#334155' }}>• তেল ২ লিটার — ৩৪০ টাকা</Text>
+            <Text style={{ fontSize: 14, color: '#334155' }}>• সবজি ও মসলা — ২৬০ টাকা</Text>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0f172a', marginTop: 6 }}>মোট: ৯৫০ টাকা</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          onLongPress={() => setPanicDisguise(false)}
+          onPress={() => setPanicDisguise(false)}
+          style={{ padding: 14, borderRadius: 12, backgroundColor: '#e2e8f0', alignItems: 'center' }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>নোট রিফ্রেশ করুন</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      {/* Strict Privacy Scope Header */}
-      <View style={styles.securityStrip}>
-        <Text style={styles.securityStripText}>
-          🔐 গোপনীয় কারাবন্দি ও পুনঃগ্রেপ্তার রেজিস্ট্রি —{' '}
+      {/* Strict Privacy Scope Header + 1-Tap Panic Disguise Lock */}
+      <View style={[styles.securityStrip, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }]}>
+        <Text style={[styles.securityStripText, { flex: 1 }]}>
+          🔐 গোপনীয় রেজিস্ট্রি —{' '}
           {myRank >= 7
-            ? 'সারাদেশ (কেন্দ্রীয় লিগ্যাল সেল)'
-            : myRank >= 3
-            ? 'শুধুমাত্র আপনার অনুমোদিত এলাকার তালিকা'
-            : 'শুধুমাত্র আপনার নিজের রিপোর্টকৃত তালিকা'}
+            ? 'সারাদেশ (কেন্দ্রীয় সেল)'
+            : myRank >= 2
+            ? 'আপনার অনুমোদিত এলাকা'
+            : 'শুধু আপনার নিজের রিপোর্ট'}
         </Text>
+        <TouchableOpacity
+          onPress={() => setPanicDisguise(true)}
+          style={{ backgroundColor: '#f59e0b', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+        >
+          <Text style={{ color: '#0f172a', fontSize: 10, fontWeight: '900' }}>🛡️ সেফ লক</Text>
+        </TouchableOpacity>
       </View>
 
+      {/* Top Sub-Tabs: Movement/Detentions | Social Media Dossier | Leader Stats */}
+      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingTop: 10 }}>
+        <TouchableOpacity
+          onPress={() => setActiveTab('detentions')}
+          style={{
+            flex: 1,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: activeTab === 'detentions' ? '#e11d48' : '#1e293b',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>🏛️ বন্দি/আহত/শহীদ</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setActiveTab('media')}
+          style={{
+            flex: 1,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: activeTab === 'media' ? '#e11d48' : '#1e293b',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>📸 অপপ্রচার ডসিয়ার</Text>
+        </TouchableOpacity>
+        {isLeaderOrAdmin && (
+          <TouchableOpacity
+            onPress={() => setActiveTab('stats')}
+            style={{
+              flex: 1,
+              paddingVertical: 9,
+              borderRadius: 10,
+              backgroundColor: activeTab === 'stats' ? '#f59e0b' : '#1e293b',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: activeTab === 'stats' ? '#0f172a' : '#fff', fontSize: 11, fontWeight: '800' }}>
+              📊 কর্মী হিসাব
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {activeTab === 'media' && (
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 12 }}>
+          <TouchableOpacity
+            onPress={() => setShowMediaModal(true)}
+            style={{
+              backgroundColor: '#e11d48',
+              paddingVertical: 13,
+              borderRadius: 12,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>
+              + Facebook / Instagram অপপ্রচার ও স্ক্রিনশট জমা দিন
+            </Text>
+          </TouchableOpacity>
+
+          {mediaDossiers.length === 0 ? (
+            <View style={{ padding: 24, alignItems: 'center' }}>
+              <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '700' }}>
+                এখনও কোনো সোশ্যাল মিডিয়া ডসিয়ার জমা হয়নি।
+              </Text>
+            </View>
+          ) : (
+            mediaDossiers.map((m) => (
+              <View
+                key={m.id}
+                style={{
+                  backgroundColor: '#0f172a',
+                  borderColor: '#1e293b',
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 12,
+                  gap: 6,
+                }}
+              >
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ color: '#38bdf8', fontSize: 11, fontWeight: '800' }}>
+                    {m.platform} • {m.source_name}
+                  </Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 10 }}>{m.date_iso}</Text>
+                </View>
+                {m.speaker_name ? (
+                  <Text style={{ color: '#fda4af', fontSize: 12, fontWeight: '800' }}>
+                    👤 বক্তা: {m.speaker_name} {m.speaker_identity_bn ? `(${m.speaker_identity_bn})` : ''}
+                  </Text>
+                ) : null}
+                {m.sector_category && m.sector_category !== 'CIVILIAN_POLITICAL' ? (
+                  <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '800' }}>
+                    🛡️ সেক্টর: {m.sector_category} {m.posting_unit_bn ? `• ${m.posting_unit_bn}` : ''}
+                  </Text>
+                ) : null}
+                {(m.village_name_bn || m.union_name_bn || m.upazila_name_bn || m.district_name_bn) ? (
+                  <Text style={{ color: '#94a3b8', fontSize: 10.5 }}>
+                    📍 {[m.village_name_bn, m.union_name_bn, m.upazila_name_bn, m.district_name_bn].filter(Boolean).join(', ')}
+                  </Text>
+                ) : null}
+                <Text style={{ color: '#f8fafc', fontSize: 12, lineHeight: 18 }}>{m.title_or_excerpt}</Text>
+                {m.screenshot_data_url ? (
+                  <Image
+                    source={{ uri: m.screenshot_data_url }}
+                    style={{ width: '100%', height: 160, borderRadius: 10, marginTop: 4 }}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                  <TouchableOpacity
+                    onPress={() => setViewProfileItem(m)}
+                    style={{ flex: 1, backgroundColor: '#1e293b', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}
+                  >
+                    <Text style={{ color: '#38bdf8', fontSize: 11, fontWeight: '800' }}>
+                      👤 প্রোফাইল ({m.evidences?.length || 1} প্রমাণ)
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setAppendTarget(m)}
+                    style={{ flex: 1, backgroundColor: '#be123c', paddingVertical: 8, borderRadius: 8, alignItems: 'center' }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>
+                      + আরও স্ক্রিনশট/তথ্য
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                {m.post_url ? (
+                  <TouchableOpacity onPress={() => Linking.openURL(m.post_url)}>
+                    <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '700' }}>🔗 পোস্ট লিংক দেখুন</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
+
+      {activeTab === 'stats' && isLeaderOrAdmin && (
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 10 }}>
+          <View style={{ padding: 12, borderRadius: 12, backgroundColor: '#1e293b' }}>
+            <Text style={{ color: '#fbbf24', fontSize: 13, fontWeight: '900' }}>
+              📊 কোন কর্মী কতটি জমা দিয়েছেন (শুধু নেতা ও অ্যাডমিন)
+            </Text>
+            <Text style={{ color: '#cbd5e1', fontSize: 11, marginTop: 2 }}>
+              সাধারণ কর্মীরা এই তালিকা দেখতে পারবেন না।
+            </Text>
+          </View>
+          {kormiLeaderboard.map((k, idx) => (
+            <View
+              key={k.user_id}
+              style={{
+                backgroundColor: '#0f172a',
+                borderColor: '#334155',
+                borderWidth: 1,
+                borderRadius: 12,
+                padding: 12,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>
+                  #{idx + 1} {k.full_name}
+                </Text>
+                <Text style={{ color: '#94a3b8', fontSize: 11 }}>
+                  {k.upazila_name_bn || k.district_name_bn}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ color: '#fbbf24', fontSize: 14, fontWeight: '900' }}>{k.total_count} টি</Text>
+                <Text style={{ color: '#94a3b8', fontSize: 10 }}>
+                  বন্দি/শহীদ: {k.detention_count} • মিডিয়া: {k.media_dossier_count}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+
+      {activeTab === 'detentions' && (
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 12 }}>
         {/* KPI Summary Row */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -534,6 +883,284 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           </>
         )}
       </ScrollView>
+      )}
+
+      {/* Media Opposition Dossier & Screenshot Modal */}
+      <Modal visible={showMediaModal} animationType="slide" onRequestClose={() => setShowMediaModal(false)}>
+        <SafeAreaView style={styles.container}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.nameText}>📸 অপপ্রচার ও স্ক্রিনশট জমা দিন</Text>
+              <TouchableOpacity onPress={() => setShowMediaModal(false)}>
+                <Text style={{ color: '#f43f5e', fontWeight: '800', fontSize: 13 }}>বন্ধ করুন</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {(['FACEBOOK', 'INSTAGRAM', 'YOUTUBE', 'TIKTOK'] as const).map((pl) => (
+                  <TouchableOpacity
+                    key={pl}
+                    onPress={() => setMediaPlatform(pl)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 8,
+                      borderRadius: 8,
+                      backgroundColor: mediaPlatform === pl ? '#e11d48' : '#1e293b',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{pl}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '800' }}>কোন সেক্টর / বাহিনী? (চিহ্নিত করুন)</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {(
+                  [
+                    { id: 'CIVILIAN_POLITICAL', label: '🧑 সাধারণ/রাজনৈতিক' },
+                    { id: 'POLICE', label: '👮 পুলিশ' },
+                    { id: 'BGB', label: '🛡️ বিজিবি' },
+                    { id: 'ARMY', label: '🪖 সেনাবাহিনী' },
+                    { id: 'RAB_DB_INTEL', label: '🕵️ র‍্যাব/ডিবি' },
+                    { id: 'GOVT_ADMIN', label: '🏛️ সরকারি কর্মকর্তা' },
+                  ] as const
+                ).map((sec) => (
+                  <TouchableOpacity
+                    key={sec.id}
+                    onPress={() => setMediaSector(sec.id)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      backgroundColor: mediaSector === sec.id ? '#f59e0b' : '#1e293b',
+                    }}
+                  >
+                    <Text style={{ color: mediaSector === sec.id ? '#0f172a' : '#fff', fontSize: 10.5, fontWeight: '800' }}>
+                      {sec.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <TextInput
+                style={styles.input}
+                placeholder="কর্মস্থল / থানা / ব্যাটালিয়ন / দপ্তর (যেমন: মিরপুর থানা, বিজিবি)"
+                placeholderTextColor="#64748b"
+                value={mediaPostingUnit}
+                onChangeText={setMediaPostingUnit}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="পেজ / প্রোফাইল / আইডির নাম *"
+                placeholderTextColor="#64748b"
+                value={mediaSourceName}
+                onChangeText={setMediaSourceName}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="যিনি দলের বিপক্ষে বলেছেন তার নাম"
+                placeholderTextColor="#64748b"
+                value={mediaSpeakerName}
+                onChangeText={setMediaSpeakerName}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="পরিচয় / পেশা (যেমন: স্থানীয় নেতা, ব্যবসায়ী)"
+                placeholderTextColor="#64748b"
+                value={mediaIdentity}
+                onChangeText={setMediaIdentity}
+              />
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TextInput
+                  style={[styles.input, { flex: 1 }]}
+                  placeholder="ইউনিয়ন / ওয়ার্ড"
+                  placeholderTextColor="#64748b"
+                  value={mediaUnion}
+                  onChangeText={setMediaUnion}
+                />
+                <TextInput
+                  style={[styles.input, { flex: 1 }]}
+                  placeholder="গ্রাম / মহল্লা"
+                  placeholderTextColor="#64748b"
+                  value={mediaVillage}
+                  onChangeText={setMediaVillage}
+                />
+              </View>
+              <TextInput
+                style={styles.input}
+                placeholder="Facebook / Instagram পোস্টের লিংক (ঐচ্ছিক)"
+                placeholderTextColor="#64748b"
+                value={mediaPostUrl}
+                onChangeText={setMediaPostUrl}
+              />
+              <TextInput
+                style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+                multiline
+                placeholder="কী বলেছেন বা লিখেছেন তার বিবরণ *"
+                placeholderTextColor="#64748b"
+                value={mediaExcerpt}
+                onChangeText={setMediaExcerpt}
+              />
+              <TouchableOpacity
+                onPress={handlePickMediaScreenshot}
+                style={{
+                  backgroundColor: '#1e293b',
+                  borderColor: '#f59e0b',
+                  borderWidth: 1,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fbbf24', fontSize: 12, fontWeight: '800' }}>
+                  {mediaScreenshot ? '✅ স্ক্রিনশট যুক্ত হয়েছে (পরিবর্তন করতে ট্যাপ করুন)' : '🖼️ গ্যালারি থেকে স্ক্রিনশট যুক্ত করুন'}
+                </Text>
+              </TouchableOpacity>
+              {mediaScreenshot ? (
+                <Image
+                  source={{ uri: mediaScreenshot }}
+                  style={{ width: '100%', height: 150, borderRadius: 10 }}
+                  resizeMode="cover"
+                />
+              ) : null}
+              <TouchableOpacity
+                disabled={submittingMedia}
+                onPress={handleSubmitMediaDossier}
+                style={{
+                  backgroundColor: '#059669',
+                  paddingVertical: 14,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  marginTop: 6,
+                }}
+              >
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>
+                  {submittingMedia ? 'সংরক্ষণ হচ্ছে...' : '✅ প্রমাণসহ জমা দিন'}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+
+      {/* Append More Evidence Modal (Mobile) */}
+      <Modal visible={appendTarget !== null} animationType="slide" onRequestClose={() => setAppendTarget(null)}>
+        <SafeAreaView style={styles.container}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.nameText}>+ আরও প্রমাণ/স্ক্রিনশট যোগ করুন</Text>
+              <TouchableOpacity onPress={() => setAppendTarget(null)}>
+                <Text style={{ color: '#f43f5e', fontWeight: '800', fontSize: 13 }}>বন্ধ করুন</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 10 }}>
+              <Text style={{ color: '#fbbf24', fontSize: 12, fontWeight: '800' }}>
+                বক্তা: {appendTarget?.speaker_name || appendTarget?.source_name}
+              </Text>
+              <TextInput
+                style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+                multiline
+                placeholder="নতুন কী বলেছেন বা করেছেন তার বিবরণ..."
+                placeholderTextColor="#64748b"
+                value={appendExcerpt}
+                onChangeText={setAppendExcerpt}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="নতুন পোস্টের লিংক (ঐচ্ছিক)"
+                placeholderTextColor="#64748b"
+                value={appendUrl}
+                onChangeText={setAppendUrl}
+              />
+              <TouchableOpacity
+                onPress={handlePickAppendScreenshot}
+                style={{
+                  backgroundColor: '#1e293b',
+                  borderColor: '#f59e0b',
+                  borderWidth: 1,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fbbf24', fontSize: 12, fontWeight: '800' }}>
+                  {appendScreenshot ? '✅ নতুন স্ক্রিনশট যুক্ত হয়েছে' : '🖼️ গ্যালারি থেকে নতুন স্ক্রিনশট দিন'}
+                </Text>
+              </TouchableOpacity>
+              {appendScreenshot ? (
+                <Image source={{ uri: appendScreenshot }} style={{ width: '100%', height: 150, borderRadius: 10 }} resizeMode="cover" />
+              ) : null}
+              <TouchableOpacity
+                disabled={appendingEv}
+                onPress={handleAppendEvidenceMobile}
+                style={{ backgroundColor: '#059669', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+              >
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>
+                  {appendingEv ? 'সংযুক্ত হচ্ছে...' : '✅ অতিরিক্ত প্রমাণ সেভ করুন'}
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
+
+      {/* Person Profile Dossier Modal (Mobile) */}
+      <Modal visible={viewProfileItem !== null} animationType="slide" onRequestClose={() => setViewProfileItem(null)}>
+        <SafeAreaView style={styles.container}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.nameText}>👤 ব্যক্তি প্রোফাইল ও প্রমাণসমূহ</Text>
+            <TouchableOpacity onPress={() => setViewProfileItem(null)}>
+              <Text style={{ color: '#f43f5e', fontWeight: '800', fontSize: 13 }}>বন্ধ করুন</Text>
+            </TouchableOpacity>
+          </View>
+          {viewProfileItem && (
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+              <View style={styles.card}>
+                <Text style={styles.nameText}>{viewProfileItem.speaker_name || viewProfileItem.source_name}</Text>
+                {viewProfileItem.speaker_identity_bn ? (
+                  <Text style={{ color: '#fbbf24', fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                    পরিচয়: {viewProfileItem.speaker_identity_bn}
+                  </Text>
+                ) : null}
+                <Text style={styles.subText}>
+                  📍 {[viewProfileItem.village_name_bn, viewProfileItem.union_name_bn, viewProfileItem.upazila_name_bn, viewProfileItem.district_name_bn, viewProfileItem.division_name_bn].filter(Boolean).join(', ') || 'অনির্ধারিত এলাকা'}
+                </Text>
+                <Text style={{ color: '#38bdf8', fontSize: 11, fontWeight: '800', marginTop: 4 }}>
+                  মোট প্রমাণ: {viewProfileItem.evidences?.length || 1}টি
+                </Text>
+              </View>
+              {(viewProfileItem.evidences && viewProfileItem.evidences.length > 0
+                ? viewProfileItem.evidences
+                : [
+                    {
+                      id: 'init',
+                      date_iso: viewProfileItem.date_iso,
+                      platform: viewProfileItem.platform,
+                      post_url: viewProfileItem.post_url,
+                      excerpt: viewProfileItem.title_or_excerpt,
+                      screenshot_data_url: viewProfileItem.screenshot_data_url,
+                      added_by_name: viewProfileItem.logged_by_name,
+                      added_at: viewProfileItem.created_at,
+                    },
+                  ]
+              ).map((ev, idx) => (
+                <View key={ev.id} style={styles.card}>
+                  <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '800' }}>
+                    প্রমাণ #{idx + 1} • {ev.platform} • {ev.date_iso}
+                  </Text>
+                  <Text style={{ color: '#f8fafc', fontSize: 12, marginTop: 4, lineHeight: 18 }}>{ev.excerpt}</Text>
+                  {ev.screenshot_data_url ? (
+                    <Image
+                      source={{ uri: ev.screenshot_data_url }}
+                      style={{ width: '100%', height: 180, borderRadius: 10, marginTop: 8 }}
+                      resizeMode="cover"
+                    />
+                  ) : null}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </SafeAreaView>
+      </Modal>
 
       {/* Report New Arrest Modal (Easy 2-Step Wizard + Sticky Footer) */}
       <Modal visible={showCreate} animationType="slide" onRequestClose={() => setShowCreate(false)}>

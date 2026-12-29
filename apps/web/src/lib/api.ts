@@ -20,6 +20,7 @@ import {
   PointActionType,
   DailyMissionItem,
   FactCheckItem,
+  KormiSubmissionStat,
   WelfareCaseItem,
   BoothVoterFamily,
   AppNotificationItem,
@@ -845,9 +846,12 @@ export const api = {
       repeat_detainees: number;
       re_arrested_at_gate: number;
       released_on_bail: number;
+      martyrs_count?: number;
+      injured_count?: number;
       upcoming_hearings_7d: number;
       total_legal_fund_bdt: number;
     };
+    kormi_leaderboard?: KormiSubmissionStat[];
   }> => {
     const qs = new URLSearchParams();
     if (params?.requesterId) qs.set('requesterId', params.requesterId);
@@ -872,9 +876,12 @@ export const api = {
             repeat_detainees: 0,
             re_arrested_at_gate: 0,
             released_on_bail: 0,
+            martyrs_count: 0,
+            injured_count: 0,
             upcoming_hearings_7d: 0,
             total_legal_fund_bdt: 0
-          }
+          },
+          kormi_leaderboard: Array.isArray(json.kormi_leaderboard) ? json.kormi_leaderboard : undefined
         };
       }
     } catch {}
@@ -999,22 +1006,28 @@ export const api = {
     safeFetch('/sos', () => dbStore.getSosAlerts()),
 
   getMediaMonitor: async (params?: {
+    requesterId?: string;
     date?: string;
     platform?: string;
     sentiment?: string;
+    sector?: string;
     topic?: string;
     query?: string;
   }): Promise<{
     items: SocialMediaMonitorEntry[];
     day_summary: Record<string, { total: number; critical: number; disinfo: number; neutral?: number; supportive?: number }>;
     platform_summary: Record<string, number>;
+    district_sector_summary?: Record<string, { total: number; police: number; bgb: number; army: number; govt: number }>;
     topic_summary: Record<string, number>;
     daily_series: { date: string; total: number; critical: number; disinfo: number; neutral: number; supportive: number }[];
+    kormi_leaderboard?: KormiSubmissionStat[];
   }> => {
     const qs = new URLSearchParams();
+    if (params?.requesterId) qs.set('requesterId', params.requesterId);
     if (params?.date && params.date !== 'ALL') qs.set('date', params.date);
     if (params?.platform && params.platform !== 'ALL') qs.set('platform', params.platform);
     if (params?.sentiment && params.sentiment !== 'ALL') qs.set('sentiment', params.sentiment);
+    if (params?.sector && params.sector !== 'ALL') qs.set('sector', params.sector);
     if (params?.topic && params.topic !== 'ALL') qs.set('topic', params.topic);
     if (params?.query?.trim()) qs.set('query', params.query.trim());
     try {
@@ -1028,8 +1041,10 @@ export const api = {
           items: Array.isArray(json.data) ? json.data : [],
           day_summary: json.day_summary || {},
           platform_summary: json.platform_summary || {},
+          district_sector_summary: json.district_sector_summary || {},
           topic_summary: json.topic_summary || {},
-          daily_series: Array.isArray(json.daily_series) ? json.daily_series : []
+          daily_series: Array.isArray(json.daily_series) ? json.daily_series : [],
+          kormi_leaderboard: Array.isArray(json.kormi_leaderboard) ? json.kormi_leaderboard : undefined
         };
       }
     } catch {}
@@ -1043,6 +1058,42 @@ export const api = {
         headers: buildHeaders(),
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(5000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  addMediaDossierEvidence: async (
+    id: string,
+    payload: {
+      platform?: string;
+      post_url?: string;
+      excerpt: string;
+      screenshot_data_url?: string;
+      added_by_id?: string;
+      added_by_name?: string;
+    }
+  ): Promise<SocialMediaMonitorEntry | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/${encodeURIComponent(id)}/evidence`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  mergeMediaDossiers: async (primaryId: string, duplicateIds: string[]): Promise<SocialMediaMonitorEntry | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/media-monitor/merge`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ primary_id: primaryId, duplicate_ids: duplicateIds }),
+        signal: AbortSignal.timeout(8000)
       });
       if (res.ok) return (await res.json()).data || null;
     } catch {}
@@ -1699,6 +1750,7 @@ export const api = {
       designation_bn?: string;
       constituency_name_bn?: string;
       constituency_upazilas?: string[];
+      end_tenure?: boolean;
     }
   ): Promise<{ ok: boolean; data?: CadreUser; message?: string }> => {
     try {
@@ -1756,6 +1808,166 @@ export const api = {
   } | null> => {
     try {
       const res = await fetch(`${API_BASE}/cadres/verify-qr?token=${encodeURIComponent(token)}`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getCommandSummary: async (): Promise<{
+    totals: {
+      active_sos: number;
+      total_detentions: number;
+      total_martyrs: number;
+      total_injured: number;
+      upcoming_hearings_3d: number;
+      pending_aid_bdt: number;
+      total_media_dossiers: number;
+      total_cadres: number;
+    };
+    district_heatmap: {
+      district_bn: string;
+      detentions: number;
+      martyrs: number;
+      injured: number;
+      media_dossiers: number;
+      active_sos: number;
+      total_incidents: number;
+    }[];
+    sector_breakdown: { sector: string; count: number }[];
+    duplicate_alerts: { type: 'DETENTION' | 'MEDIA'; key: string; label: string; count: number; ids: string[] }[];
+  } | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/analytics/command-summary`, {
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getNoticesList: async (): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/notices`, { headers: buildHeaders(), signal: AbortSignal.timeout(8000) });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  createNoticeItem: async (payload: {
+    title_bn: string;
+    full_body_bn: string;
+    category?: string;
+    issued_by_bn?: string;
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/notices`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  ackNoticeItem: async (noticeId: string, userId: string, userName: string): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/notices/${encodeURIComponent(noticeId)}/ack`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify({ user_id: userId, user_name: userName }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  checkinFieldTaskItem: async (
+    taskId: string,
+    payload: { cadre_id: string; cadre_name: string; latitude?: number; longitude?: number; note?: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/field-tasks/${encodeURIComponent(taskId)}/checkin`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getAidList: async (): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/aid`, { headers: buildHeaders(), signal: AbortSignal.timeout(8000) });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  updateAidItemStatus: async (id: string, status: 'PENDING' | 'APPROVED' | 'DISBURSED' | 'REJECTED'): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/aid/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ status }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  updateDetentionBailStatus: async (id: string, status: string, next_hearing_date?: string): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: buildHeaders(),
+        body: JSON.stringify({ current_status: status, ...(next_hearing_date ? { next_hearing_date } : {}) }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  createDossierShareLink: async (payload: {
+    kind: 'DETENTION' | 'MEDIA';
+    target_id: string;
+    password: string;
+    ttl_hours?: number;
+  }): Promise<{ token: string; expires_in_hours: number; share_path: string } | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/dossiers/share`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch {}
+    return null;
+  },
+
+  getTransferRequests: async (): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/transfers`, { headers: buildHeaders(), signal: AbortSignal.timeout(8000) });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  approveTransferRequest: async (id: string): Promise<any | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/transfers/${encodeURIComponent(id)}/approve`, {
+        method: 'POST',
         headers: buildHeaders(),
         signal: AbortSignal.timeout(8000)
       });

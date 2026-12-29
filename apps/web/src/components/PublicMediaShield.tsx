@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
+  DossierSectorCategory,
   FactCheckItem,
   MediaMonitorConfig,
   MonitorSentiment,
@@ -10,7 +11,7 @@ import {
   SocialPlatform
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
-import { exportBengaliPdfReport } from '@/lib/pdfExport';
+import { exportBengaliPdfReport, exportMediaDossierProfilePdf } from '@/lib/pdfExport';
 import { PaginationBar } from './PaginationBar';
 import {
   Megaphone,
@@ -51,6 +52,17 @@ const SENTIMENT_META: Record<MonitorSentiment, { label: string; cls: string }> =
   SUPPORTIVE: { label: '🟢 ইতিবাচক / সমর্থন', cls: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' }
 };
 
+const SECTOR_META: Record<DossierSectorCategory, { label: string; cls: string }> = {
+  CIVILIAN_POLITICAL: { label: '🧑 রাজনৈতিক / সাধারণ', cls: 'bg-slate-800 text-slate-300 border-slate-700' },
+  POLICE: { label: '👮 পুলিশ (Police)', cls: 'bg-blue-900/40 text-blue-300 border-blue-500/40' },
+  BGB: { label: '🛡️ বিজিবি (BGB)', cls: 'bg-emerald-900/40 text-emerald-300 border-emerald-500/40' },
+  ARMY: { label: '🪖 সেনাবাহিনী (Army)', cls: 'bg-lime-900/40 text-lime-300 border-lime-500/40' },
+  RAB_DB_INTEL: { label: '🕵️ র‍্যাব / ডিবি / গোয়েন্দা', cls: 'bg-purple-900/40 text-purple-300 border-purple-500/40' },
+  GOVT_ADMIN: { label: '🏛️ প্রশাসন / সরকারি কর্মকর্তা', cls: 'bg-amber-900/40 text-amber-300 border-amber-500/40' },
+  MEDIA_JOURNALIST: { label: '📰 মিডিয়া / সাংবাদিক', cls: 'bg-cyan-900/40 text-cyan-300 border-cyan-500/40' },
+  OTHER_OFFICIAL: { label: '📋 অন্যান্য দপ্তর', cls: 'bg-slate-800 text-slate-300 border-slate-700' },
+};
+
 const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
   WATCHLIST_RSS: { label: '📡 ওয়াচলিস্ট ফিড', cls: 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30' },
   YOUTUBE_API_V3: { label: '▶️ YouTube API v3', cls: 'bg-red-600/20 text-red-300 border-red-500/30' },
@@ -68,7 +80,13 @@ export const PublicMediaShield: React.FC = () => {
     Record<string, { total: number; critical: number; disinfo: number; neutral?: number; supportive?: number }>
   >({});
   const [platformSummary, setPlatformSummary] = useState<Record<string, number>>({});
+  const [districtSectorSummary, setDistrictSectorSummary] = useState<
+    Record<string, { total: number; police: number; bgb: number; army: number; govt: number }>
+  >({});
   const [topicSummary, setTopicSummary] = useState<Record<string, number>>({});
+  const [verifyFilter, setVerifyFilter] = useState<'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED'>('ALL');
+  const [mergeSelectedIds, setMergeSelectedIds] = useState<string[]>([]);
+  const [merging, setMerging] = useState(false);
   const [dailySeries, setDailySeries] = useState<
     { date: string; total: number; critical: number; disinfo: number; neutral: number; supportive: number }[]
   >([]);
@@ -76,6 +94,7 @@ export const PublicMediaShield: React.FC = () => {
   const [dateFilter, setDateFilter] = useState('ALL');
   const [platformFilter, setPlatformFilter] = useState('ALL');
   const [sentimentFilter, setSentimentFilter] = useState('ALL');
+  const [sectorFilter, setSectorFilter] = useState('ALL');
   const [topicFilter, setTopicFilter] = useState('ALL');
   const [searchQ, setSearchQ] = useState('');
 
@@ -102,9 +121,20 @@ export const PublicMediaShield: React.FC = () => {
   const [newPlatform, setNewPlatform] = useState<SocialPlatform>('FACEBOOK');
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newSourceName, setNewSourceName] = useState('');
+  const [newSpeakerName, setNewSpeakerName] = useState('');
+  const [newSectorCategory, setNewSectorCategory] = useState<DossierSectorCategory>('CIVILIAN_POLITICAL');
+  const [newPostingUnit, setNewPostingUnit] = useState('');
+  const [newDistrictName, setNewDistrictName] = useState('');
   const [newPostUrl, setNewPostUrl] = useState('');
   const [newExcerpt, setNewExcerpt] = useState('');
   const [newThumbUrl, setNewThumbUrl] = useState('');
+  const [newScreenshotDataUrl, setNewScreenshotDataUrl] = useState('');
+  const [zoomScreenshot, setZoomScreenshot] = useState<string | null>(null);
+  const [profileEntry, setProfileEntry] = useState<SocialMediaMonitorEntry | null>(null);
+  const [addEvExcerpt, setAddEvExcerpt] = useState('');
+  const [addEvUrl, setAddEvUrl] = useState('');
+  const [addEvScreenshot, setAddEvScreenshot] = useState('');
+  const [savingEv, setSavingEv] = useState(false);
   const [newSentiment, setNewSentiment] = useState<MonitorSentiment>('CRITICAL_OPPOSITION');
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [fetchUrlMsg, setFetchUrlMsg] = useState<string | null>(null);
@@ -145,15 +175,17 @@ export const PublicMediaShield: React.FC = () => {
       date: dateFilter,
       platform: platformFilter,
       sentiment: sentimentFilter,
+      sector: sectorFilter,
       topic: topicFilter,
       query: searchQ
     });
     setEntries(res.items);
     setDaySummary(res.day_summary);
     setPlatformSummary(res.platform_summary);
+    setDistrictSectorSummary(res.district_sector_summary || {});
     setTopicSummary(res.topic_summary);
     setDailySeries(res.daily_series);
-  }, [dateFilter, platformFilter, sentimentFilter, topicFilter, searchQ]);
+  }, [dateFilter, platformFilter, sentimentFilter, sectorFilter, topicFilter, searchQ]);
 
   const loadConfig = useCallback(async () => {
     const cfg = await api.getMediaMonitorConfig();
@@ -223,19 +255,82 @@ export const PublicMediaShield: React.FC = () => {
       date_iso: newDate,
       platform: newPlatform,
       source_name: newSourceName.trim(),
+      speaker_name: newSpeakerName.trim() || undefined,
+      sector_category: newSectorCategory,
+      posting_unit_bn: newPostingUnit.trim() || undefined,
+      district_name_bn: newDistrictName.trim() || undefined,
       post_url: newPostUrl.trim(),
       title_or_excerpt: newExcerpt.trim(),
       thumbnail_url: newThumbUrl.trim() || undefined,
+      screenshot_data_url: newScreenshotDataUrl || undefined,
       sentiment: newSentiment
     });
     if (created) {
       setShowAddModal(false);
       setNewSourceName('');
+      setNewSpeakerName('');
+      setNewSectorCategory('CIVILIAN_POLITICAL');
+      setNewPostingUnit('');
+      setNewDistrictName('');
       setNewPostUrl('');
       setNewExcerpt('');
       setNewThumbUrl('');
+      setNewScreenshotDataUrl('');
       setFetchUrlMsg(null);
       loadMonitor();
+    }
+  };
+
+  const handleAppendEvidence = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profileEntry || (!addEvExcerpt.trim() && !addEvScreenshot)) return;
+    setSavingEv(true);
+    try {
+      const updated = await api.addMediaDossierEvidence(profileEntry.id, {
+        platform: profileEntry.platform,
+        post_url: addEvUrl.trim() || undefined,
+        excerpt: addEvExcerpt.trim() || 'অতিরিক্ত স্ক্রিনশট প্রমাণ',
+        screenshot_data_url: addEvScreenshot || undefined,
+      });
+      if (updated) {
+        setProfileEntry(updated);
+        setAddEvExcerpt('');
+        setAddEvUrl('');
+        setAddEvScreenshot('');
+        loadMonitor();
+      }
+    } finally {
+      setSavingEv(false);
+    }
+  };
+
+  const handleVerifyEntry = async (entry: SocialMediaMonitorEntry, status: 'VERIFIED' | 'REJECTED') => {
+    await api.updateMediaMonitorEntry(entry.id, {
+      verification_status: status,
+      verified_by_name: 'অ্যাডমিন / মিডিয়া সেল',
+    });
+    loadMonitor();
+  };
+
+  const handleToggleMergeId = (id: string) => {
+    setMergeSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleMergeSelected = async () => {
+    if (mergeSelectedIds.length < 2) return;
+    setMerging(true);
+    try {
+      const [primaryId, ...dupIds] = mergeSelectedIds;
+      const merged = await api.mergeMediaDossiers(primaryId, dupIds);
+      if (merged) {
+        setMergeSelectedIds([]);
+        setProfileEntry(merged);
+        loadMonitor();
+      }
+    } finally {
+      setMerging(false);
     }
   };
 
@@ -572,7 +667,87 @@ export const PublicMediaShield: React.FC = () => {
                 ✅ {scanBanner}
               </div>
             )}
+
+            {/* Sector Filter Pills (Police, BGB, Army, Govt Admin, Civilian) */}
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSectorFilter('ALL')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                  sectorFilter === 'ALL' ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700'
+                }`}
+              >
+                🌐 সব সেক্টর
+              </button>
+              {(Object.keys(SECTOR_META) as DossierSectorCategory[]).map((secKey) => (
+                <button
+                  key={secKey}
+                  type="button"
+                  onClick={() => setSectorFilter(secKey)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                    sectorFilter === secKey ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700'
+                  }`}
+                >
+                  {SECTOR_META[secKey].label}
+                </button>
+              ))}
+            </div>
+
+            {/* Verification Filter + Merge Selected Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'PENDING', 'VERIFIED', 'REJECTED'] as const).map((vf) => (
+                  <button
+                    key={vf}
+                    type="button"
+                    onClick={() => setVerifyFilter(vf)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                      verifyFilter === vf
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                        : 'bg-slate-900 text-slate-300 border-slate-700'
+                    }`}
+                  >
+                    {vf === 'ALL' ? 'সব স্ট্যাটাস' : vf === 'PENDING' ? '⏳ পেন্ডিং' : vf === 'VERIFIED' ? '✅ ভেরিফাইড' : '❌ বাতিল'}
+                  </button>
+                ))}
+              </div>
+              {mergeSelectedIds.length >= 2 && (
+                <button
+                  type="button"
+                  disabled={merging}
+                  onClick={handleMergeSelected}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black"
+                >
+                  {merging ? 'মার্জ হচ্ছে...' : `🔗 নির্বাচিত ${mergeSelectedIds.length}টি প্রোফাইল মার্জ করুন`}
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* District & Sector Analytics Strip */}
+          {Object.keys(districtSectorSummary).length > 0 && (
+            <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-2.5">
+              <p className="text-xs font-black text-amber-300">
+                📍 জেলা ও সেক্টর-ভিত্তিক ডসিয়ার পরিসংখ্যান (Police / BGB / Army / Govt)
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                {Object.entries(districtSectorSummary)
+                  .sort((a, b) => b[1].total - a[1].total)
+                  .slice(0, 6)
+                  .map(([dist, st]) => (
+                    <div key={dist} className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px]">
+                      <div className="flex justify-between font-black text-white">
+                        <span className="truncate">{dist}</span>
+                        <span className="text-amber-300">{st.total}</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        পুলিশ:{st.police} • বিজিবি:{st.bgb} • সেনা:{st.army} • সর:{st.govt}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           {/* Day-Wise Visual Trend Bar Chart (Last 14 Days) + Top Narrative Topics */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -759,20 +934,42 @@ export const PublicMediaShield: React.FC = () => {
                     </div>
                   </div>
 
-                  {dayItems.map((item) => {
+                  {dayItems
+                    .filter((item) => verifyFilter === 'ALL' || (item.verification_status || 'PENDING') === verifyFilter)
+                    .map((item) => {
                     const pm = PLATFORM_META[item.platform] || PLATFORM_META.NEWS_PORTAL;
                     const sm = SENTIMENT_META[item.sentiment] || SENTIMENT_META.NEUTRAL_NEWS;
                     const srcBadge = SOURCE_BADGE[item.source_type] || SOURCE_BADGE.LIVE_AUTO_SCAN;
                     const hasComments = Array.isArray(item.public_comments_preview) && item.public_comments_preview.length > 0;
+                    const vStatus = item.verification_status || 'PENDING';
                     return (
                       <div key={item.id} className="glass-card rounded-2xl p-4 border border-slate-800 space-y-2.5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                          {item.thumbnail_url && (
-                            <img
-                              src={item.thumbnail_url}
-                              alt={item.source_name}
-                              className="w-24 h-16 object-cover rounded-xl border border-slate-700 shrink-0"
+                          <label className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-400 cursor-pointer pt-1">
+                            <input
+                              type="checkbox"
+                              checked={mergeSelectedIds.includes(item.id)}
+                              onChange={() => handleToggleMergeId(item.id)}
+                              className="w-3.5 h-3.5 accent-amber-400"
                             />
+                            মার্জ
+                          </label>
+                          {(item.screenshot_data_url || item.thumbnail_url) && (
+                            <button
+                              type="button"
+                              onClick={() => setZoomScreenshot(item.screenshot_data_url || item.thumbnail_url || null)}
+                              className="relative group shrink-0"
+                              title="স্ক্রিনশট বড় করে দেখুন"
+                            >
+                              <img
+                                src={item.screenshot_data_url || item.thumbnail_url}
+                                alt={item.source_name}
+                                className="w-24 h-16 object-cover rounded-xl border border-slate-700 group-hover:border-amber-400 transition-colors"
+                              />
+                              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-amber-300">
+                                🔍 জুম
+                              </span>
+                            </button>
                           )}
                           <div className="space-y-1.5 flex-1 min-w-[240px]">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -786,6 +983,22 @@ export const PublicMediaShield: React.FC = () => {
                                 {srcBadge.label}
                               </span>
                               <span className="text-xs font-black text-white">{item.source_name}</span>
+                              {item.speaker_name && (
+                                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/30 text-rose-200 text-[10px] font-bold">
+                                  👤 বক্তা: {item.speaker_name}
+                                </span>
+                              )}
+                              {item.sector_category && SECTOR_META[item.sector_category] && (
+                                <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${SECTOR_META[item.sector_category].cls}`}>
+                                  {SECTOR_META[item.sector_category].label}
+                                  {item.posting_unit_bn ? ` • ${item.posting_unit_bn}` : ''}
+                                </span>
+                              )}
+                              {item.district_name_bn && (
+                                <span className="text-[10px] text-slate-400 font-semibold">
+                                  📍 {item.upazila_name_bn ? `${item.upazila_name_bn}, ` : ''}{item.district_name_bn}
+                                </span>
+                              )}
                               {item.response_status === 'FACT_CHECK_PUBLISHED' && (
                                 <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center gap-1">
                                   <CheckCircle2 className="w-3 h-3" /> ফ্যাক্ট-চেক প্রকাশিত
@@ -837,6 +1050,27 @@ export const PublicMediaShield: React.FC = () => {
                               >
                                 <ExternalLink className="w-3.5 h-3.5" /> পোস্ট দেখুন
                               </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setProfileEntry(item)}
+                              className="px-3 py-1.5 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 border border-rose-500/40 text-rose-200 text-xs font-black flex items-center gap-1"
+                            >
+                              👤 প্রোফাইল ও PDF ({item.evidences?.length || 1})
+                            </button>
+                            {vStatus !== 'VERIFIED' && (
+                              <button
+                                type="button"
+                                onClick={() => handleVerifyEntry(item, 'VERIFIED')}
+                                className="px-2.5 py-1.5 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold"
+                              >
+                                ✅ ভেরিফাই
+                              </button>
+                            )}
+                            {vStatus === 'VERIFIED' && (
+                              <span className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[10px] font-black">
+                                ✅ ভেরিফাইড
+                              </span>
                             )}
                             <button
                               onClick={() => {
@@ -1294,9 +1528,66 @@ export const PublicMediaShield: React.FC = () => {
               required
               value={newSourceName}
               onChange={(e) => setNewSourceName(e.target.value)}
-              placeholder="পাবলিক পেজ / চ্যানেল / পোর্টালের নাম *"
+              placeholder="পাবলিক পেজ / প্রোফাইল / চ্যানেলের নাম *"
               className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newSectorCategory}
+                onChange={(e) => setNewSectorCategory(e.target.value as DossierSectorCategory)}
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+              >
+                {(Object.keys(SECTOR_META) as DossierSectorCategory[]).map((secKey) => (
+                  <option key={secKey} value={secKey}>
+                    {SECTOR_META[secKey].label}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={newPostingUnit}
+                onChange={(e) => setNewPostingUnit(e.target.value)}
+                placeholder="থানা / ব্যাটালিয়ন / কর্মস্থল (ঐচ্ছিক)"
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={newSpeakerName}
+                onChange={(e) => setNewSpeakerName(e.target.value)}
+                placeholder="যিনি বিপক্ষে বলেছেন তার নাম"
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
+              <input
+                value={newDistrictName}
+                onChange={(e) => setNewDistrictName(e.target.value)}
+                placeholder="জেলা / এলাকা"
+                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+              />
+            </div>
+            <div className="p-2.5 rounded-xl bg-slate-900/80 border border-dashed border-slate-700 space-y-1.5">
+              <label className="block text-[11px] font-bold text-amber-300">
+                📸 স্ক্রিনশট আপলোড করুন (Facebook / Instagram প্রমাণ)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 3 * 1024 * 1024) {
+                    alert('স্ক্রিনশট সর্বোচ্চ ৩ MB হতে হবে');
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => setNewScreenshotDataUrl(String(reader.result || ''));
+                  reader.readAsDataURL(file);
+                }}
+                className="w-full text-[11px] text-slate-300"
+              />
+              {newScreenshotDataUrl && (
+                <img src={newScreenshotDataUrl} alt="Screenshot preview" className="w-28 h-20 object-cover rounded-lg border border-slate-700" />
+              )}
+            </div>
             <select
               value={newSentiment}
               onChange={(e) => setNewSentiment(e.target.value as MonitorSentiment)}
@@ -1339,6 +1630,158 @@ export const PublicMediaShield: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Person Profile Dossier + Multi-Evidence + Photo PDF Modal */}
+      {profileEntry && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="glass-card rounded-2xl p-6 border border-slate-700 w-full max-w-3xl max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-rose-600/20 text-rose-300 border border-rose-500/30">
+                  দলীয় শৃঙ্খলা ও অপপ্রচার প্রোফাইল ডসিয়ার
+                </span>
+                <h3 className="text-lg font-black text-white mt-1">
+                  {profileEntry.speaker_name || profileEntry.source_name}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {profileEntry.speaker_identity_bn ? `${profileEntry.speaker_identity_bn} • ` : ''}
+                  {profileEntry.source_name} ({profileEntry.platform}) • 📍{' '}
+                  {[
+                    profileEntry.village_name_bn,
+                    profileEntry.union_name_bn,
+                    profileEntry.upazila_name_bn,
+                    profileEntry.district_name_bn,
+                    profileEntry.division_name_bn,
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'অনির্ধারিত এলাকা'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => exportMediaDossierProfilePdf(profileEntry)}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
+                >
+                  🖨️ ছবি ও প্রমাণসহ PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProfileEntry(null)}
+                  className="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold"
+                >
+                  বন্ধ করুন
+                </button>
+              </div>
+            </div>
+
+            {/* All Evidences List */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-black text-amber-300 uppercase">
+                সংরক্ষিত প্রমাণসমূহ ({profileEntry.evidences?.length || 1}টি)
+              </h4>
+              {(profileEntry.evidences && profileEntry.evidences.length > 0
+                ? profileEntry.evidences
+                : [
+                    {
+                      id: 'init',
+                      date_iso: profileEntry.date_iso,
+                      platform: profileEntry.platform,
+                      post_url: profileEntry.post_url,
+                      excerpt: profileEntry.title_or_excerpt,
+                      screenshot_data_url: profileEntry.screenshot_data_url || profileEntry.thumbnail_url,
+                      added_by_name: profileEntry.logged_by_name,
+                      added_at: profileEntry.created_at,
+                    },
+                  ]
+              ).map((ev, i) => (
+                <div key={ev.id} className="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+                  <div className="flex justify-between text-[11px] text-slate-400 font-bold">
+                    <span>প্রমাণ #{i + 1} • {ev.platform}</span>
+                    <span>{ev.date_iso} {ev.added_by_name ? `• ${ev.added_by_name}` : ''}</span>
+                  </div>
+                  <p className="text-xs text-slate-100 leading-relaxed">{ev.excerpt}</p>
+                  {ev.post_url && (
+                    <a href={ev.post_url} target="_blank" rel="noreferrer" className="text-[11px] text-cyan-300 underline block truncate">
+                      {ev.post_url}
+                    </a>
+                  )}
+                  {ev.screenshot_data_url && (
+                    <img
+                      src={ev.screenshot_data_url}
+                      alt={`Evidence ${i + 1}`}
+                      onClick={() => setZoomScreenshot(ev.screenshot_data_url || null)}
+                      className="max-h-56 rounded-xl border border-slate-700 cursor-pointer"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Append More Evidence Form */}
+            <form onSubmit={handleAppendEvidence} className="p-4 rounded-xl bg-slate-900/70 border border-amber-500/30 space-y-2.5">
+              <h4 className="text-xs font-black text-amber-300">+ এই ব্যক্তির বিরুদ্ধে আরও প্রমাণ / স্ক্রিনশট যোগ করুন</h4>
+              <textarea
+                rows={2}
+                value={addEvExcerpt}
+                onChange={(e) => setAddEvExcerpt(e.target.value)}
+                placeholder="নতুন কী বলেছেন বা করেছেন তার বিবরণ লিখুন..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  value={addEvUrl}
+                  onChange={(e) => setAddEvUrl(e.target.value)}
+                  placeholder="পোস্ট লিংক (ঐচ্ছিক)"
+                  className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => setAddEvScreenshot(String(reader.result || ''));
+                    reader.readAsDataURL(f);
+                  }}
+                  className="text-[11px] text-slate-300"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingEv}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black"
+              >
+                {savingEv ? 'যোগ হচ্ছে...' : '✅ অতিরিক্ত প্রমাণ সংযুক্ত করুন'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Screenshot Preview Modal */}
+      {zoomScreenshot && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          onClick={() => setZoomScreenshot(null)}
+        >
+          <div className="max-w-3xl w-full space-y-3 text-center">
+            <img
+              src={zoomScreenshot}
+              alt="Evidence Screenshot"
+              className="max-h-[82vh] mx-auto rounded-2xl border border-slate-700 shadow-2xl"
+            />
+            <button
+              type="button"
+              onClick={() => setZoomScreenshot(null)}
+              className="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black"
+            >
+              বন্ধ করুন
+            </button>
+          </div>
         </div>
       )}
     </div>

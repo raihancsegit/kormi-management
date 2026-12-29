@@ -161,6 +161,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   const [promoRoleDraft, setPromoRoleDraft] = useState<UserRole>('CADRE_VILLAGE');
   const [promoConstituencyDraft, setPromoConstituencyDraft] = useState('');
   const [promoUpazilasDraft, setPromoUpazilasDraft] = useState('');
+  const [promoEndTenure, setPromoEndTenure] = useState(false);
   const [promoSaving, setPromoSaving] = useState(false);
   const [showQrVerifyModal, setShowQrVerifyModal] = useState(false);
   const [qrInputToken, setQrInputToken] = useState('');
@@ -172,6 +173,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
       setPromoRoleDraft(activeCadreForModal.role);
       setPromoConstituencyDraft(activeCadreForModal.constituency_name_bn || '');
       setPromoUpazilasDraft((activeCadreForModal.constituency_upazilas || []).join(', '));
+      setPromoEndTenure(false);
     }
   }, [activeCadreForModal?.id]);
 
@@ -981,9 +983,49 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
 
                   {/* Role & Wing */}
                   <td className="py-3.5 px-4">
-                    <div className="font-semibold text-slate-200">
-                      {cadre.designation_bn || 'সক্রিয় কর্মী'}
+                    <div className="font-semibold text-slate-200 flex flex-wrap items-center gap-1.5">
+                      <span>{cadre.designation_bn || 'সক্রিয় কর্মী'}</span>
+                      {cadre.role === 'MP_CONSTITUENCY' && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                          🏛️ এমপি
+                        </span>
+                      )}
+                      {['PRIME_MINISTER', 'CENTRAL_PRESIDIUM', 'HIGH_COMMAND_CENTRAL'].includes(cadre.role) && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                          🛡️ কেন্দ্রীয়
+                        </span>
+                      )}
+                      {['LEADER_DIVISION', 'LEADER_METROPOLITAN', 'LEADER_DISTRICT', 'LEADER_UPAZILA', 'LEADER_THANA', 'LEADER_POURASHAVA', 'LEADER_UNION', 'LEADER_WARD'].includes(cadre.role) && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                          ⭐ নেতা
+                        </span>
+                      )}
+                      {['PAGE_PRAMUKH', 'POLLING_AGENT', 'CADRE_VILLAGE', 'PUBLIC_CITIZEN'].includes(cadre.role) && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                          ✊ কর্মী
+                        </span>
+                      )}
+                      {cadre.is_former_leader && (
+                        <span
+                          title={cadre.former_designation_bn ? `সাবেক: ${cadre.former_designation_bn}` : 'প্রাক্তন নেতা'}
+                          className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                        >
+                          🏅 প্রাক্তন নেতা
+                        </span>
+                      )}
                     </div>
+                    {(cadre.tenure_start_date || cadre.former_designation_bn) && (
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {cadre.former_designation_bn && (
+                          <span className="text-amber-300/90 mr-2">সাবেক: {cadre.former_designation_bn}</span>
+                        )}
+                        {cadre.tenure_start_date && (
+                          <span className="font-mono">
+                            ({cadre.tenure_start_date} — {cadre.tenure_end_date || 'চলমান'})
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="flex flex-wrap items-center gap-1.5 mt-1">
                       <span
                         className="text-[10px] px-2 py-0.5 rounded-full font-bold text-white whitespace-nowrap"
@@ -1197,9 +1239,24 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   <h4 className="text-sm font-black text-white truncate">
                     {activeCadreForModal.full_name}
                   </h4>
-                  <p className="text-[11px] font-bold text-emerald-400 truncate">
-                    {activeCadreForModal.designation_bn}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className="text-[11px] font-bold text-emerald-400 truncate">
+                      {activeCadreForModal.designation_bn}
+                    </p>
+                    {activeCadreForModal.is_former_leader && (
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                        🏅 প্রাক্তন নেতা
+                      </span>
+                    )}
+                  </div>
+                  {(activeCadreForModal.tenure_start_date || activeCadreForModal.former_designation_bn) && (
+                    <p className="text-[10px] text-amber-300/90 truncate">
+                      {activeCadreForModal.former_designation_bn ? `সাবেক: ${activeCadreForModal.former_designation_bn} • ` : ''}
+                      {activeCadreForModal.tenure_start_date
+                        ? `দায়িত্বকাল: ${activeCadreForModal.tenure_start_date} — ${activeCadreForModal.tenure_end_date || 'চলমান'}`
+                        : ''}
+                    </p>
+                  )}
                   <p className="text-[10px] text-slate-300 flex items-center gap-1 truncate">
                     <MapPin className="w-3 h-3 text-cyan-400 shrink-0" />
                     {activeCadreForModal.unit_name_bn}
@@ -1341,6 +1398,7 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                             designation_bn: ROLE_LABELS_BN[promoRoleDraft],
                             constituency_name_bn: promoRoleDraft === 'MP_CONSTITUENCY' ? promoConstituencyDraft.trim() : undefined,
                             constituency_upazilas: promoRoleDraft === 'MP_CONSTITUENCY' ? upzList : undefined,
+                            end_tenure: promoEndTenure || undefined,
                           });
                           if (res.ok && res.data) {
                             onUpdateStatus(activeCadreForModal.id, res.data);
@@ -1357,6 +1415,26 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                       {promoSaving ? 'সংরক্ষণ হচ্ছে...' : 'রোল সেভ করুন'}
                     </button>
                   </div>
+                  <label className="flex items-center gap-2 text-[11px] text-amber-300 cursor-pointer select-none pt-1">
+                    <input
+                      type="checkbox"
+                      checked={promoEndTenure}
+                      onChange={(e) => setPromoEndTenure(e.target.checked)}
+                      className="rounded border-slate-700 bg-slate-900 text-rose-500"
+                    />
+                    <span>দায়িত্বের মেয়াদ শেষ / প্রাক্তন নেতা (🏅) হিসেবে চিহ্নিত করুন</span>
+                  </label>
+                  {activeCadreForModal.tenure_history && activeCadreForModal.tenure_history.length > 0 && (
+                    <div className="mt-2 pt-2 border-t border-slate-800 space-y-1">
+                      <div className="text-[10px] font-bold text-slate-400">দলীয় দায়িত্বের ইতিহাস:</div>
+                      {activeCadreForModal.tenure_history.map((th, idx) => (
+                        <div key={idx} className="text-[10px] text-slate-300 flex items-center justify-between bg-slate-900/60 px-2 py-1 rounded">
+                          <span>{th.designation_bn} {th.unit_name_bn ? `(${th.unit_name_bn})` : ''}</span>
+                          <span className="font-mono text-slate-400">{th.start_date} — {th.end_date || 'চলমান'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {promoRoleDraft === 'MP_CONSTITUENCY' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                       <input

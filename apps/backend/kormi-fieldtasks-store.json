@@ -14,7 +14,18 @@
     "longitude": 90.26,
     "id": "ft-1796287324359",
     "timestamp": "০৩/১২/২০২৬, ০২:৪২ PM",
-    "verified_status": "PENDING"
+    "verified_status": "PENDING",
+    "checkins": [
+      {
+        "cadre_id": "user-001",
+        "cadre_name": "মাহবুবউল আলম হানিফ",
+        "unit_name_bn": "বাংলাদেশ আওয়ামী লীগ কেন্দ্রীয় কার্যালয় • ২৩ বঙ্গবন্ধু এভিনিউ",
+        "latitude": 24.37,
+        "longitude": 88.6,
+        "note": "GPS উপস্থিতি নিশ্চিত",
+        "checked_in_at": "2026-12-28T15:10:30.294Z"
+      }
+    ]
   },
   {
     "task_type": "MEETING_UTTHAN",

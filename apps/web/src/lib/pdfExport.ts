@@ -330,3 +330,144 @@ export function exportAppointmentLetterPdf(cadre: {
   win.document.write(html);
   win.document.close();
 }
+
+export function exportMediaDossierProfilePdf(entry: {
+  speaker_name?: string;
+  speaker_identity_bn?: string;
+  speaker_photo_url?: string;
+  sector_category?: string;
+  posting_unit_bn?: string;
+  source_name: string;
+  platform: string;
+  date_iso: string;
+  post_url?: string;
+  title_or_excerpt: string;
+  screenshot_data_url?: string;
+  thumbnail_url?: string;
+  division_name_bn?: string;
+  district_name_bn?: string;
+  upazila_name_bn?: string;
+  union_name_bn?: string;
+  village_name_bn?: string;
+  logged_by_name?: string;
+  evidences?: Array<{
+    date_iso: string;
+    platform: string;
+    post_url?: string;
+    excerpt: string;
+    screenshot_data_url?: string;
+    added_by_name?: string;
+  }>;
+}) {
+  if (typeof window === 'undefined') return;
+  const win = window.open('', '_blank', 'width=1024,height=800');
+  if (!win) {
+    alert('পপ-আপ ব্লক করা আছে — অনুগ্রহ করে ব্রাউজারে পপ-আপ অনুমতি দিন।');
+    return;
+  }
+
+  const locationParts = [
+    entry.village_name_bn,
+    entry.union_name_bn,
+    entry.upazila_name_bn,
+    entry.district_name_bn,
+    entry.division_name_bn,
+  ].filter(Boolean);
+  const fullLocation = locationParts.length > 0 ? locationParts.join(', ') : 'অনির্ধারিত এলাকা';
+
+  const evidencesList =
+    entry.evidences && entry.evidences.length > 0
+      ? entry.evidences
+      : [
+          {
+            date_iso: entry.date_iso,
+            platform: entry.platform,
+            post_url: entry.post_url,
+            excerpt: entry.title_or_excerpt,
+            screenshot_data_url: entry.screenshot_data_url || entry.thumbnail_url,
+            added_by_name: entry.logged_by_name,
+          },
+        ];
+
+  const evidenceHtml = evidencesList
+    .map(
+      (ev, idx) => `
+      <div class="ev-card">
+        <div class="ev-head">
+          <span>প্রমাণ #${idx + 1} • ${escapeHtml(ev.platform)}</span>
+          <span>তারিখ: ${escapeHtml(ev.date_iso)} ${ev.added_by_name ? `• রিপোর্টার: ${escapeHtml(ev.added_by_name)}` : ''}</span>
+        </div>
+        <p class="ev-text">${escapeHtml(ev.excerpt)}</p>
+        ${ev.post_url ? `<div class="ev-url">লিংক: ${escapeHtml(ev.post_url)}</div>` : ''}
+        ${
+          ev.screenshot_data_url
+            ? `<div class="ev-img-wrap"><img src="${ev.screenshot_data_url}" alt="Screenshot ${idx + 1}" /></div>`
+            : ''
+        }
+      </div>`
+    )
+    .join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<title>অপপ্রচার ও প্রমাণ ডসিয়ার — ${escapeHtml(entry.speaker_name || entry.source_name)}</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm; }
+  body { font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 18px; line-height: 1.55; }
+  .top { border-bottom: 3px solid #be123c; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .badge { display: inline-block; background: #ffe4e6; color: #be123c; font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+  h1 { font-size: 20px; margin: 6px 0 4px; }
+  .meta { font-size: 12px; color: #475569; }
+  .photo { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; border: 2px solid #cbd5e1; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; font-size: 12px; }
+  .lbl { font-size: 10.5px; font-weight: 700; color: #64748b; }
+  .val { font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .ev-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; margin-bottom: 14px; page-break-inside: avoid; }
+  .ev-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #0f172a; background: #f1f5f9; padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; }
+  .ev-text { font-size: 12.5px; margin: 0 0 6px; white-space: pre-line; }
+  .ev-url { font-size: 10.5px; color: #2563eb; word-break: break-all; margin-bottom: 8px; }
+  .ev-img-wrap img { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid #cbd5e1; display: block; margin-top: 6px; }
+  .btn { display: block; margin: 0 auto 14px; background: #be123c; color: #fff; border: none; padding: 10px 20px; border-radius: 10px; font-weight: 800; cursor: pointer; }
+  @media print { .btn { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <button class="btn" onclick="window.print()">🖨️ ছবি ও প্রমাণসহ PDF ডাউনলোড / প্রিন্ট করুন</button>
+  <div class="top">
+    <div>
+      <span class="badge">দলীয় শৃঙ্খলা ও মিডিয়া প্রমাণ ডসিয়ার</span>
+      <h1>${escapeHtml(entry.speaker_name || entry.source_name)}</h1>
+      <div class="meta">
+        ${entry.sector_category ? `সেক্টর/বাহিনী: <strong>${escapeHtml(entry.sector_category)}</strong> • ` : ''}
+        ${entry.posting_unit_bn ? `কর্মস্থল/পোস্টিং: <strong>${escapeHtml(entry.posting_unit_bn)}</strong> • ` : ''}
+        ${entry.speaker_identity_bn ? `পরিচয়/পেশা: <strong>${escapeHtml(entry.speaker_identity_bn)}</strong> • ` : ''}
+        পেজ/আইডি: <strong>${escapeHtml(entry.source_name)}</strong> (${escapeHtml(entry.platform)})
+      </div>
+    </div>
+    ${entry.speaker_photo_url ? `<img class="photo" src="${entry.speaker_photo_url}" alt="Photo" />` : ''}
+  </div>
+
+  <div class="info-grid">
+    <div class="info-box">
+      <div class="lbl">বিস্তারিত ঠিকানা / এলাকা</div>
+      <div class="val">${escapeHtml(fullLocation)}</div>
+    </div>
+    <div class="info-box">
+      <div class="lbl">মোট সংরক্ষিত প্রমাণ ও তারিখ</div>
+      <div class="val">${evidencesList.length} টি প্রমাণ • রিপোর্ট: ${escapeHtml(entry.date_iso)}</div>
+    </div>
+  </div>
+
+  <h2 style="font-size:15px;margin:0 0 10px;">সংরক্ষিত প্রমাণ ও স্ক্রিনশটসমূহ:</h2>
+  ${evidenceHtml}
+
+  <script>setTimeout(() => { window.print(); }, 400);</script>
+</body>
+</html>`;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}

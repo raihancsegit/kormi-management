@@ -18,10 +18,12 @@ import {
   FactCheckItem,
   FieldTaskReport,
   HumanitarianAidRequest,
+  KormiSubmissionStat,
   LearningModuleItem,
   LocalDirectoryEntry,
   MessageConversationSummary,
   MobileAppConfig,
+  MobileMediaDossierEntry,
   PartyDirectiveItem,
   PartyEventItem,
   PartyFundTransaction,
@@ -2033,9 +2035,12 @@ export const mobileApi = {
       currently_in_jail: number;
       on_remand: number;
       repeat_detainees: number;
+      martyrs_count?: number;
+      injured_count?: number;
       upcoming_hearings_7d: number;
       total_legal_fund_bdt: number;
     };
+    kormi_leaderboard?: KormiSubmissionStat[];
   }> => {
     const qs = new URLSearchParams();
     qs.set('requesterId', params.requesterId);
@@ -2057,9 +2062,12 @@ export const mobileApi = {
             currently_in_jail: json.summary?.currently_in_jail ?? 0,
             on_remand: json.summary?.on_remand ?? 0,
             repeat_detainees: json.summary?.repeat_detainees ?? 0,
+            martyrs_count: json.summary?.martyrs_count ?? 0,
+            injured_count: json.summary?.injured_count ?? 0,
             upcoming_hearings_7d: json.summary?.upcoming_hearings_7d ?? 0,
             total_legal_fund_bdt: json.summary?.total_legal_fund_bdt ?? 0,
           },
+          kormi_leaderboard: Array.isArray(json.kormi_leaderboard) ? json.kormi_leaderboard : undefined,
         };
       }
     } catch { }
@@ -2088,7 +2096,83 @@ export const mobileApi = {
       if (res.ok && json.data) return { item: json.data };
       return { item: null, error: json.error || 'তথ্য সংরক্ষণ করা যায়নি।' };
     } catch {
-      return { item: null, error: 'সার্ভারে সংযোগ পাওয়া যায়নি।' };
+      return { item: null, error: 'নেটওয়ার্ক ত্রুটি।' };
+    }
+  },
+
+  getMediaDossiers: async (requesterId: string): Promise<{
+    items: MobileMediaDossierEntry[];
+    kormi_leaderboard?: KormiSubmissionStat[];
+  }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/media-monitor?requesterId=${encodeURIComponent(requesterId)}`, {
+        headers: getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          items: Array.isArray(json.data) ? json.data : [],
+          kormi_leaderboard: Array.isArray(json.kormi_leaderboard) ? json.kormi_leaderboard : undefined,
+        };
+      }
+    } catch { }
+    return { items: [] };
+  },
+
+  submitMediaDossier: async (payload: {
+    logged_by_id: string;
+    logged_by_name: string;
+    platform: string;
+    source_name: string;
+    speaker_name?: string;
+    speaker_identity_bn?: string;
+    sector_category?: string;
+    posting_unit_bn?: string;
+    post_url?: string;
+    title_or_excerpt: string;
+    screenshot_data_url?: string;
+    division_name_bn?: string;
+    district_name_bn?: string;
+    upazila_name_bn?: string;
+    union_name_bn?: string;
+    village_name_bn?: string;
+  }): Promise<{ item: MobileMediaDossierEntry | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/media-monitor`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ ...payload, sentiment: 'CRITICAL_OPPOSITION' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'সংরক্ষণ করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'নেটওয়ার্ক ত্রুটি।' };
+    }
+  },
+
+  addMediaDossierEvidence: async (
+    id: string,
+    payload: {
+      platform?: string;
+      post_url?: string;
+      excerpt: string;
+      screenshot_data_url?: string;
+      added_by_id: string;
+      added_by_name: string;
+    }
+  ): Promise<{ item: MobileMediaDossierEntry | null; error?: string }> => {
+    try {
+      const res = await fetch(`${activeApiBase}/media-monitor/${encodeURIComponent(id)}/evidence`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.data) return { item: json.data };
+      return { item: null, error: json.error || 'প্রমাণ যোগ করা যায়নি।' };
+    } catch {
+      return { item: null, error: 'নেটওয়ার্ক ত্রুটি।' };
     }
   },
 
@@ -2532,6 +2616,33 @@ export const mobileApi = {
     try {
       const res = await fetch(`${activeApiBase}/cadres/verify-qr?token=${encodeURIComponent(token)}`, {
         headers: getHeaders(),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch { }
+    return null;
+  },
+
+  ackNoticeItem: async (noticeId: string, userId: string, userName: string): Promise<any | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/notices/${encodeURIComponent(noticeId)}/ack`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ user_id: userId, user_name: userName }),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch { }
+    return null;
+  },
+
+  checkinFieldTaskItem: async (
+    taskId: string,
+    payload: { cadre_id: string; cadre_name: string; latitude?: number; longitude?: number; note?: string }
+  ): Promise<any | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/field-tasks/${encodeURIComponent(taskId)}/checkin`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
       });
       if (res.ok) return (await res.json()).data || null;
     } catch { }

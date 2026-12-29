@@ -506,7 +506,63 @@ function canViewDetentionRecord(viewer: CadreUser, rec: DetentionRecord): boolea
   const rank = ROLE_RANK[viewer.role] ?? 0;
   if (rank >= 8) return true;
   if (rec.reported_by_id === viewer.id || rec.cadre_id === viewer.id) return true;
+  if (rank <= 1) return false;
   return matchesLeaderJurisdiction(viewer, rec);
+}
+
+function computeKormiLeaderboard(viewer?: CadreUser) {
+  if (!viewer || (ROLE_RANK[viewer.role] ?? 0) < 2) {
+    return undefined;
+  }
+  const map = new Map<
+    string,
+    {
+      user_id: string;
+      full_name: string;
+      role: UserRole;
+      district_name_bn: string;
+      upazila_name_bn: string;
+      detention_count: number;
+      media_dossier_count: number;
+      total_count: number;
+    }
+  >();
+
+  const ensureEntry = (uid: string, fallbackName?: string) => {
+    if (!map.has(uid)) {
+      const u = dbStore.getUserById(uid);
+      map.set(uid, {
+        user_id: uid,
+        full_name: u?.full_name || fallbackName || 'কর্মী',
+        role: u?.role || 'CADRE_VILLAGE',
+        district_name_bn: u?.district_name_bn || '',
+        upazila_name_bn: u?.upazila_name_bn || '',
+        detention_count: 0,
+        media_dossier_count: 0,
+        total_count: 0,
+      });
+    }
+    return map.get(uid)!;
+  };
+
+  for (const rec of dbStore.getDetentionRecords()) {
+    if (!canViewDetentionRecord(viewer, rec)) continue;
+    const uid = rec.reported_by_id;
+    if (!uid) continue;
+    const row = ensureEntry(uid, rec.reported_by_name);
+    row.detention_count += 1;
+    row.total_count += 1;
+  }
+
+  for (const entry of dbStore.getSocialMonitorEntries()) {
+    const uid = entry.logged_by_id;
+    if (!uid) continue;
+    const row = ensureEntry(uid, entry.logged_by_name);
+    row.media_dossier_count += 1;
+    row.total_count += 1;
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.total_count - a.total_count);
 }
 
 function sanitizeDetentionForViewer(viewer: CadreUser | undefined, rec: DetentionRecord): DetentionRecord {
@@ -1448,10 +1504,26 @@ interface JsonResponse {
   error?: string;
 }
 
+function resolveCorsOrigin(req?: http.IncomingMessage): string {
+  const origin = String(req?.headers?.origin || '').trim();
+  const configured = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (configured.length > 0) {
+    return configured.includes(origin) ? origin : configured[0];
+  }
+  if (!origin) return '*';
+  if (/^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?$/i.test(origin)) {
+    return origin;
+  }
+  return 'http://localhost:3000';
+}
+
 function sendJson(res: http.ServerResponse, statusCode: number, data: JsonResponse, extraHeaders?: Record<string, string>) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': resolveCorsOrigin((res as any).req),
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder',
     ...SECURITY_HEADERS,
@@ -1520,7 +1592,7 @@ const server = http.createServer(async (req, res) => {
   // Handle CORS preflight
   if (method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': resolveCorsOrigin(req),
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, bypass-tunnel-reminder',
       ...SECURITY_HEADERS
@@ -1595,6 +1667,26 @@ const server = http.createServer(async (req, res) => {
           version: '3.0.0',
           timestamp: new Date().toISOString()
         }
+      });
+    }
+
+    // Global Strict JWT Auth Gate for all protected /api/* endpoints
+    const isPublicRoute =
+      pathname === '/api/auth/login' ||
+      pathname === '/api/auth/register' ||
+      pathname === '/api/auth/otp' ||
+      pathname === '/api/auth/social' ||
+      pathname === '/api/auth/google' ||
+      pathname === '/api/auth/facebook' ||
+      (pathname === '/api/app-config' && method === 'GET') ||
+      (pathname === '/api/cadres/verify-qr' && method === 'GET') ||
+      ((pathname === '/api/divisions' || pathname === '/api/districts') && method === 'GET') ||
+      (pathname.startsWith('/api/shared/') && method === 'GET');
+
+    if (pathname.startsWith('/api/') && !isPublicRoute && !authToken) {
+      return sendJson(res, 401, {
+        success: false,
+        error: 'অননুমোদিত অ্যাক্সেস! অনুগ্রহ করে লগইন করুন।'
       });
     }
 
@@ -1921,6 +2013,66 @@ const server = http.createServer(async (req, res) => {
         if (!matchesLeaderJurisdiction(actor, target)) {
           return sendJson(res, 403, { success: false, error: '🔒 শুধুমাত্র আপনার নিজ এলাকার অধীনস্থ কর্মীদের পদোন্নতি দিতে পারবেন।' });
         }
+      }
+
+      const ROLE_LABELS: Record<string, string> = {
+        PRIME_MINISTER: 'মাননীয় প্রধানমন্ত্রী / দলীয় প্রধান',
+        CENTRAL_PRESIDIUM: 'প্রেসিডিয়াম সদস্য / মন্ত্রী-প্রতিমন্ত্রী',
+        HIGH_COMMAND_CENTRAL: 'কেন্দ্রীয় হাই-কমান্ড',
+        LEADER_DIVISION: 'বিভাগীয় নেতা / সমন্বয়ক',
+        LEADER_METROPOLITAN: 'মহানগর / সিটি কর্পোরেশন নেতা',
+        LEADER_DISTRICT: 'জেলা নেতা',
+        MP_CONSTITUENCY: 'সংসদ সদস্য (MP / আসন প্রধান)',
+        LEADER_UPAZILA: 'উপজেলা সর্বোচ্চ নেতা',
+        LEADER_THANA: 'মেট্রো থানা নেতা (সিটি)',
+        LEADER_POURASHAVA: 'পৌরসভা নেতা',
+        LEADER_UNION: 'ইউনিয়ন নেতা',
+        LEADER_WARD: 'ওয়ার্ড নেতা',
+        PAGE_PRAMUKH: 'পেইজ প্রমুখ / বুথ প্রধান',
+        POLLING_AGENT: 'ভোটকেন্দ্র / পোলিং এজেন্ট',
+        CADRE_VILLAGE: 'গ্রাম / মহল্লা / সিটি কর্মী',
+        PUBLIC_CITIZEN: 'সাধারণ সমর্থক',
+      };
+      const prevRole = target.role;
+      const prevDesig = target.designation_bn || ROLE_LABELS[prevRole] || prevRole;
+      const todayIso = new Date().toISOString().split('T')[0];
+
+      // Automatic "প্রাক্তন নেতা" (Former Leader) transition when stepping down or role reduced
+      if (body.end_tenure === true || (targetRank >= 2 && nextRank < targetRank)) {
+        target.is_former_leader = true;
+        target.tenure_end_date = todayIso;
+        target.former_designation_bn = prevDesig;
+        if (!Array.isArray(target.tenure_history)) target.tenure_history = [];
+        const openItem = target.tenure_history.find((h) => h.is_current);
+        if (openItem) {
+          openItem.is_current = false;
+          openItem.end_date = todayIso;
+        } else {
+          target.tenure_history.push({
+            role: prevRole,
+            designation_bn: prevDesig,
+            unit_name_bn: target.unit_name_bn || `${target.upazila_name_bn || ''} • ${target.district_name_bn || ''}`,
+            start_date: target.tenure_start_date || target.joined_at || '2022-01-01',
+            end_date: todayIso,
+            is_current: false,
+          });
+        }
+      } else if (nextRank >= 2 && nextRank !== targetRank) {
+        target.tenure_start_date = todayIso;
+        if (!Array.isArray(target.tenure_history)) target.tenure_history = [];
+        target.tenure_history.forEach((h) => {
+          if (h.is_current) {
+            h.is_current = false;
+            h.end_date = todayIso;
+          }
+        });
+        target.tenure_history.push({
+          role: newRole,
+          designation_bn: body.designation_bn ? String(body.designation_bn).trim() : ROLE_LABELS[newRole],
+          unit_name_bn: target.unit_name_bn || `${target.upazila_name_bn || ''} • ${target.district_name_bn || ''}`,
+          start_date: todayIso,
+          is_current: true,
+        });
       }
 
       target.role = newRole;
@@ -4394,6 +4546,8 @@ const server = http.createServer(async (req, res) => {
         repeat_detainees: list.filter((r) => (r.arrest_count || 1) >= 2).length,
         re_arrested_at_gate: list.filter((r) => r.current_status === 'RE_ARRESTED_AT_GATE').length,
         released_on_bail: list.filter((r) => r.current_status === 'BAIL_GRANTED_RELEASED').length,
+        martyrs_count: list.filter((r) => r.current_status === 'MARTYR_DECEASED').length,
+        injured_count: list.filter((r) => r.current_status === 'INJURED_MOVEMENT').length,
         upcoming_hearings_7d: list.filter((r) => {
           if (!r.next_hearing_date) return false;
           const t = Date.parse(r.next_hearing_date);
@@ -4434,7 +4588,11 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
-      return sendList(res, list, urlObj, { summary });
+      const kormi_leaderboard = computeKormiLeaderboard(viewer);
+      return sendList(res, list, urlObj, {
+        summary,
+        ...(kormi_leaderboard ? { kormi_leaderboard } : {}),
+      });
     }
 
     if (pathname === '/api/detentions' && method === 'POST') {
@@ -4622,15 +4780,25 @@ const server = http.createServer(async (req, res) => {
     // 39. DAY-WISE PUBLIC SOCIAL MEDIA MONITOR, WATCHLIST, API v3 & OPENGRAPH
     // =========================================================================
     if (pathname === '/api/media-monitor' && method === 'GET') {
+      const requesterId = urlObj.searchParams.get('requesterId') || authToken?.sub || undefined;
+      const viewer = requesterId ? dbStore.getUserById(requesterId) : undefined;
+      const viewerRank = viewer ? (ROLE_RANK[viewer.role] ?? 0) : 7;
+
       const dateFilter = urlObj.searchParams.get('date') || '';
       const platformFilter = urlObj.searchParams.get('platform') || 'ALL';
       const sentimentFilter = urlObj.searchParams.get('sentiment') || 'ALL';
+      const sectorFilter = urlObj.searchParams.get('sector') || 'ALL';
       const topicFilter = (urlObj.searchParams.get('topic') || '').trim();
       const q = (urlObj.searchParams.get('query') || '').trim().toLowerCase();
 
-      const allItems = dbStore.getSocialMonitorEntries();
+      let allItems = dbStore.getSocialMonitorEntries();
+      if (viewer && viewerRank <= 1) {
+        allItems = allItems.filter((i) => i.logged_by_id === viewer.id);
+      }
       const daySummary: Record<string, { total: number; critical: number; disinfo: number; neutral: number; supportive: number }> = {};
       const platformSummary: Record<string, number> = {};
+      const sectorSummary: Record<string, number> = {};
+      const districtSectorSummary: Record<string, { total: number; police: number; bgb: number; army: number; govt: number }> = {};
       const topicSummary: Record<string, number> = {};
 
       for (const item of allItems) {
@@ -4642,6 +4810,17 @@ const server = http.createServer(async (req, res) => {
         else if (item.sentiment === 'SUPPORTIVE') daySummary[d].supportive += 1;
         else daySummary[d].neutral += 1;
         platformSummary[item.platform] = (platformSummary[item.platform] || 0) + 1;
+        const secKey = item.sector_category || 'CIVILIAN_POLITICAL';
+        sectorSummary[secKey] = (sectorSummary[secKey] || 0) + 1;
+        const dist = (item.district_name_bn || 'অনির্ধারিত').trim();
+        if (!districtSectorSummary[dist]) {
+          districtSectorSummary[dist] = { total: 0, police: 0, bgb: 0, army: 0, govt: 0 };
+        }
+        districtSectorSummary[dist].total += 1;
+        if (secKey === 'POLICE') districtSectorSummary[dist].police += 1;
+        else if (secKey === 'BGB') districtSectorSummary[dist].bgb += 1;
+        else if (secKey === 'ARMY') districtSectorSummary[dist].army += 1;
+        else if (secKey === 'GOVT_ADMIN' || secKey === 'RAB_DB_INTEL') districtSectorSummary[dist].govt += 1;
 
         const topics = item.top_topics && item.top_topics.length > 0 ? item.top_topics : extractNarrativeTopics(item.title_or_excerpt);
         for (const t of topics) {
@@ -4667,6 +4846,9 @@ const server = http.createServer(async (req, res) => {
       if (sentimentFilter && sentimentFilter !== 'ALL') {
         filtered = filtered.filter((i) => i.sentiment === sentimentFilter);
       }
+      if (sectorFilter && sectorFilter !== 'ALL') {
+        filtered = filtered.filter((i) => (i.sector_category || 'CIVILIAN_POLITICAL') === sectorFilter);
+      }
       if (topicFilter && topicFilter !== 'ALL') {
         filtered = filtered.filter((i) => {
           const topics = i.top_topics && i.top_topics.length > 0 ? i.top_topics : extractNarrativeTopics(i.title_or_excerpt);
@@ -4682,11 +4864,15 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
+      const kormi_leaderboard = computeKormiLeaderboard(viewer);
       return sendList(res, filtered, urlObj, {
         day_summary: daySummary,
         platform_summary: platformSummary,
+        sector_summary: sectorSummary,
+        district_sector_summary: districtSectorSummary,
         topic_summary: topicSummary,
-        daily_series: dailySeries
+        daily_series: dailySeries,
+        ...(kormi_leaderboard ? { kormi_leaderboard } : {}),
       });
     }
 
@@ -4704,18 +4890,146 @@ const server = http.createServer(async (req, res) => {
         date_iso: (body.date_iso || new Date().toISOString().split('T')[0]).slice(0, 10),
         platform,
         source_name: String(body.source_name).trim(),
+        speaker_name: body.speaker_name ? String(body.speaker_name).trim() : undefined,
+        speaker_identity_bn: body.speaker_identity_bn ? String(body.speaker_identity_bn).trim() : undefined,
+        speaker_photo_url: body.speaker_photo_url ? String(body.speaker_photo_url).trim() : undefined,
+        sector_category: body.sector_category ? String(body.sector_category).trim() as any : 'CIVILIAN_POLITICAL',
+        posting_unit_bn: body.posting_unit_bn ? String(body.posting_unit_bn).trim() : undefined,
         post_url: postUrl,
         title_or_excerpt: excerpt,
         thumbnail_url: body.thumbnail_url ? String(body.thumbnail_url).trim() : undefined,
+        screenshot_data_url: body.screenshot_data_url ? String(body.screenshot_data_url) : undefined,
+        division_name_bn: body.division_name_bn ? String(body.division_name_bn).trim() : actor?.division_name_bn,
+        district_name_bn: body.district_name_bn ? String(body.district_name_bn).trim() : actor?.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn ? String(body.upazila_name_bn).trim() : actor?.upazila_name_bn,
+        union_name_bn: body.union_name_bn ? String(body.union_name_bn).trim() : undefined,
+        village_name_bn: body.village_name_bn ? String(body.village_name_bn).trim() : undefined,
+        evidences: [
+          {
+            id: `ev-${Date.now()}`,
+            date_iso: (body.date_iso || new Date().toISOString().split('T')[0]).slice(0, 10),
+            platform,
+            post_url: postUrl || undefined,
+            excerpt,
+            screenshot_data_url: body.screenshot_data_url ? String(body.screenshot_data_url) : undefined,
+            added_by_id: actorId,
+            added_by_name: actor?.full_name || body.logged_by_name || 'মিডিয়া সেল',
+            added_at: new Date().toISOString()
+          }
+        ],
         sentiment: (body.sentiment || classifyNarrativeSentiment(excerpt)) as MonitorSentiment,
         keywords_matched: Array.isArray(body.keywords_matched) ? body.keywords_matched : ['আওয়ামী লীগ'],
         top_topics: Array.isArray(body.top_topics) && body.top_topics.length > 0 ? body.top_topics : extractNarrativeTopics(excerpt),
         source_type: 'MEDIA_CELL_LOG',
         response_status: 'PENDING_REVIEW',
+        verification_status: 'PENDING',
+        logged_by_id: actorId,
         logged_by_name: actor?.full_name || body.logged_by_name || 'মিডিয়া সেল'
       });
       saveMediaMonitorToDisk();
       return sendJson(res, 201, { success: true, data: created });
+    }
+
+    // Append additional screenshot / post / text evidence to an existing person's dossier
+    if (pathname.startsWith('/api/media-monitor/') && pathname.endsWith('/evidence') && method === 'POST') {
+      const id = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const excerpt = String(body.excerpt || '').trim();
+      if (!excerpt && !body.screenshot_data_url) {
+        return sendJson(res, 400, { success: false, error: 'অতিরিক্ত বক্তব্য অথবা স্ক্রিনশট আবশ্যক।' });
+      }
+      const actorId = authToken?.sub || body.added_by_id || 'user-007';
+      const actor = dbStore.getUserById(actorId);
+      const entry = dbStore.getSocialMonitorEntries().find((e) => e.id === id);
+      if (!entry) {
+        return sendJson(res, 404, { success: false, error: 'ডসিয়ার পাওয়া যায়নি।' });
+      }
+      const nextItem = {
+        id: `ev-${Date.now()}`,
+        date_iso: (body.date_iso || new Date().toISOString().split('T')[0]).slice(0, 10),
+        platform: (body.platform || entry.platform) as SocialPlatform,
+        post_url: body.post_url ? String(body.post_url).trim() : undefined,
+        excerpt: excerpt || 'অতিরিক্ত স্ক্রিনশট প্রমাণ সংযুক্ত',
+        screenshot_data_url: body.screenshot_data_url ? String(body.screenshot_data_url) : undefined,
+        added_by_id: actorId,
+        added_by_name: actor?.full_name || body.added_by_name || 'কর্মী',
+        added_at: new Date().toISOString()
+      };
+      if (!Array.isArray(entry.evidences)) {
+        entry.evidences = [
+          {
+            id: `ev-init-${entry.id}`,
+            date_iso: entry.date_iso,
+            platform: entry.platform,
+            post_url: entry.post_url,
+            excerpt: entry.title_or_excerpt,
+            screenshot_data_url: entry.screenshot_data_url || entry.thumbnail_url,
+            added_by_id: entry.logged_by_id,
+            added_by_name: entry.logged_by_name,
+            added_at: entry.created_at
+          }
+        ];
+      }
+      entry.evidences.push(nextItem);
+      saveMediaMonitorToDisk();
+      return sendJson(res, 201, { success: true, data: entry });
+    }
+
+    // Merge duplicate dossiers into one primary person profile
+    if (pathname === '/api/media-monitor/merge' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const primaryId = String(body.primary_id || '');
+      const duplicateIds: string[] = Array.isArray(body.duplicate_ids)
+        ? body.duplicate_ids.map(String).filter((id: string) => id && id !== primaryId)
+        : [];
+      if (!primaryId || duplicateIds.length === 0) {
+        return sendJson(res, 400, { success: false, error: 'প্রাথমিক প্রোফাইল ও কমপক্ষে ১টি ডুপ্লিকেট আইডি প্রয়োজন।' });
+      }
+      const entries = dbStore.getSocialMonitorEntries();
+      const primary = entries.find((e) => e.id === primaryId);
+      if (!primary) return sendJson(res, 404, { success: false, error: 'প্রাথমিক প্রোফাইল পাওয়া যায়নি।' });
+
+      if (!Array.isArray(primary.evidences)) {
+        primary.evidences = [
+          {
+            id: `ev-init-${primary.id}`,
+            date_iso: primary.date_iso,
+            platform: primary.platform,
+            post_url: primary.post_url,
+            excerpt: primary.title_or_excerpt,
+            screenshot_data_url: primary.screenshot_data_url || primary.thumbnail_url,
+            added_by_id: primary.logged_by_id,
+            added_by_name: primary.logged_by_name,
+            added_at: primary.created_at
+          }
+        ];
+      }
+
+      for (const dupId of duplicateIds) {
+        const idx = entries.findIndex((e) => e.id === dupId);
+        if (idx === -1) continue;
+        const dup = entries[idx];
+        const dupEvs =
+          Array.isArray(dup.evidences) && dup.evidences.length > 0
+            ? dup.evidences
+            : [
+                {
+                  id: `ev-dup-${dup.id}`,
+                  date_iso: dup.date_iso,
+                  platform: dup.platform,
+                  post_url: dup.post_url,
+                  excerpt: dup.title_or_excerpt,
+                  screenshot_data_url: dup.screenshot_data_url || dup.thumbnail_url,
+                  added_by_id: dup.logged_by_id,
+                  added_by_name: dup.logged_by_name,
+                  added_at: dup.created_at
+                }
+              ];
+        primary.evidences.push(...dupEvs);
+        entries.splice(idx, 1);
+      }
+      saveMediaMonitorToDisk();
+      return sendJson(res, 200, { success: true, data: primary });
     }
 
     if (pathname === '/api/media-monitor/config' && method === 'GET') {
@@ -4929,7 +5243,9 @@ const server = http.createServer(async (req, res) => {
       const updated = dbStore.updateSocialMonitorEntry(id, {
         response_status: body.response_status,
         counter_response_bn: body.counter_response_bn,
-        sentiment: body.sentiment
+        sentiment: body.sentiment,
+        ...(body.verification_status ? { verification_status: body.verification_status } : {}),
+        ...(body.verified_by_name ? { verified_by_name: body.verified_by_name } : {})
       });
       if (!updated) return sendJson(res, 404, { success: false, error: 'এন্ট্রি পাওয়া যায়নি।' });
       if (body.publish_fact_check && body.counter_response_bn) {
@@ -5830,6 +6146,300 @@ const server = http.createServer(async (req, res) => {
         saveGroupsToDisk();
         return sendJson(res, 200, { success: true, message: 'গ্রুপ মুছে ফেলা হয়েছে।' });
       }
+    }
+
+    // 25. Notice Read-Receipt Confirmation (Leader -> Kormi Read-Receipt)
+    if (pathname.startsWith('/api/notices/') && pathname.endsWith('/ack') && (method === 'POST' || method === 'PATCH')) {
+      const noticeId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const userId = authToken?.sub || body.user_id || 'user-007';
+      const user = dbStore.getUserById(userId);
+      const notice = dbStore.getNotices().find((n: any) => n.id === noticeId) as any;
+      if (!notice) {
+        return sendJson(res, 404, { success: false, error: 'নোটিশ পাওয়া যায়নি।' });
+      }
+      if (!Array.isArray(notice.read_by)) notice.read_by = [];
+      if (!notice.read_by.some((r: any) => r.user_id === userId)) {
+        notice.read_by.push({
+          user_id: userId,
+          user_name: user?.full_name || body.user_name || 'কর্মী',
+          unit_name_bn: user?.unit_name_bn || '',
+          read_at: new Date().toISOString()
+        });
+        saveCommunityToDisk();
+      }
+      return sendJson(res, 200, { success: true, message: '✅ নোটিশ পড়া নিশ্চিত হয়েছে।', data: notice });
+    }
+
+    // 26. Field Task / Rally GPS Check-in
+    if (pathname.startsWith('/api/field-tasks/') && pathname.endsWith('/checkin') && method === 'POST') {
+      const taskId = pathname.split('/')[3];
+      const body = await parseJsonBody(req);
+      const task = dbStore.fieldTasks.find((t: any) => t.id === taskId) as any;
+      if (!task) {
+        return sendJson(res, 404, { success: false, error: 'টাস্ক পাওয়া যায়নি।' });
+      }
+      const cadreId = authToken?.sub || body.cadre_id || 'user-007';
+      const cadre = dbStore.getUserById(cadreId);
+      if (!Array.isArray(task.checkins)) task.checkins = [];
+      if (!task.checkins.some((c: any) => c.cadre_id === cadreId)) {
+        task.checkins.push({
+          cadre_id: cadreId,
+          cadre_name: cadre?.full_name || body.cadre_name || 'কর্মী',
+          unit_name_bn: cadre?.unit_name_bn || '',
+          latitude: Number(body.latitude) || 23.8103,
+          longitude: Number(body.longitude) || 90.4125,
+          note: String(body.note || 'GPS উপস্থিতি নিশ্চিত').trim(),
+          checked_in_at: new Date().toISOString()
+        });
+        task.attendees_count = Math.max(Number(task.attendees_count) || 0, task.checkins.length);
+        if (cadre) {
+          cadre.loyalty_points = (cadre.loyalty_points || 0) + 15;
+          saveCadresToDisk();
+        }
+        saveFieldTasksToDisk();
+      }
+      return sendJson(res, 200, {
+        success: true,
+        message: '📍 উপস্থিতি (GPS Check-in) সফল হয়েছে (+১৫ পয়েন্ট)!',
+        data: task
+      });
+    }
+
+    // 27. Central Command Summary Analytics (District Heatmap, Sector Breakdown, Smart Dedup)
+    if (pathname === '/api/analytics/command-summary' && method === 'GET') {
+      const detentions = dbStore.getDetentionRecords();
+      const media = dbStore.getSocialMonitorEntries();
+      const sosAlerts = dbStore.getSosAlerts();
+      const aidRequests = dbStore.getAidRequests();
+      const users = dbStore.getUsers();
+
+      const districtMap = new Map<string, {
+        district_bn: string;
+        detentions: number;
+        martyrs: number;
+        injured: number;
+        media_dossiers: number;
+        active_sos: number;
+        total_incidents: number;
+      }>();
+
+      const getBucket = (raw?: string) => {
+        const key = (raw || 'অনির্ধারিত').trim();
+        let b = districtMap.get(key);
+        if (!b) {
+          b = { district_bn: key, detentions: 0, martyrs: 0, injured: 0, media_dossiers: 0, active_sos: 0, total_incidents: 0 };
+          districtMap.set(key, b);
+        }
+        return b;
+      };
+
+      const nowMs = Date.now();
+      const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+      let totalMartyrs = 0;
+      let totalInjured = 0;
+      let upcomingHearings3d = 0;
+
+      const detNameCount = new Map<string, { count: number; ids: string[]; label: string }>();
+      for (const d of detentions as any[]) {
+        const b = getBucket(d.district_name_bn || d.unit_name_bn?.split('•')?.pop());
+        if (d.incident_type === 'MARTYR' || d.status === 'MARTYR') {
+          b.martyrs += 1;
+          totalMartyrs += 1;
+        } else if (d.incident_type === 'INJURED' || d.status === 'INJURED') {
+          b.injured += 1;
+          totalInjured += 1;
+        } else {
+          b.detentions += 1;
+        }
+        b.total_incidents += 1;
+        if (d.next_hearing_date) {
+          const hMs = Date.parse(d.next_hearing_date);
+          if (Number.isFinite(hMs) && hMs >= nowMs - 86400000 && hMs <= nowMs + threeDaysMs) {
+            upcomingHearings3d += 1;
+          }
+        }
+        const normName = String(d.full_name || '').trim().toLowerCase();
+        if (normName) {
+          const prev = detNameCount.get(normName) || { count: 0, ids: [] as string[], label: d.full_name };
+          prev.count += 1;
+          prev.ids.push(d.id);
+          detNameCount.set(normName, prev);
+        }
+      }
+
+      const sectorCount = new Map<string, number>();
+      const mediaNameCount = new Map<string, { count: number; ids: string[]; label: string }>();
+      for (const m of media as any[]) {
+        const b = getBucket(m.district_name_bn || 'জাতীয় / অনলাইন');
+        b.media_dossiers += 1;
+        b.total_incidents += 1;
+        const sec = m.sector_category || 'OTHER';
+        sectorCount.set(sec, (sectorCount.get(sec) || 0) + 1);
+        const speaker = String(m.speaker_name || '').trim().toLowerCase();
+        if (speaker && speaker.length > 2) {
+          const prev = mediaNameCount.get(speaker) || { count: 0, ids: [] as string[], label: m.speaker_name };
+          prev.count += 1;
+          prev.ids.push(m.id);
+          mediaNameCount.set(speaker, prev);
+        }
+      }
+
+      let activeSos = 0;
+      for (const s of sosAlerts) {
+        if (s.status === 'ACTIVE') {
+          activeSos += 1;
+          const b = getBucket(s.district_name_bn || s.unit_name_bn?.split('•')?.pop());
+          b.active_sos += 1;
+          b.total_incidents += 1;
+        }
+      }
+
+      const duplicateAlerts: { type: 'DETENTION' | 'MEDIA'; key: string; label: string; count: number; ids: string[] }[] = [];
+      for (const [key, val] of detNameCount.entries()) {
+        if (val.count >= 2) duplicateAlerts.push({ type: 'DETENTION', key, label: val.label, count: val.count, ids: val.ids });
+      }
+      for (const [key, val] of mediaNameCount.entries()) {
+        if (val.count >= 2) duplicateAlerts.push({ type: 'MEDIA', key, label: val.label, count: val.count, ids: val.ids });
+      }
+
+      const pendingAidBdt = aidRequests
+        .filter((a: any) => a.status === 'PENDING' || a.status === 'APPROVED')
+        .reduce((acc: number, a: any) => acc + (Number(a.amount_needed_bdt) || 0), 0);
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          totals: {
+            active_sos: activeSos,
+            total_detentions: detentions.length,
+            total_martyrs: totalMartyrs,
+            total_injured: totalInjured,
+            upcoming_hearings_3d: upcomingHearings3d,
+            pending_aid_bdt: pendingAidBdt,
+            total_media_dossiers: media.length,
+            total_cadres: users.length
+          },
+          district_heatmap: Array.from(districtMap.values()).sort((a, b) => b.total_incidents - a.total_incidents).slice(0, 20),
+          sector_breakdown: Array.from(sectorCount.entries()).map(([sector, count]) => ({ sector, count })).sort((a, b) => b.count - a.count),
+          duplicate_alerts: duplicateAlerts.slice(0, 25)
+        }
+      });
+    }
+
+    // 28. Password-Protected Expiring Dossier Share Links (24h TTL)
+    if (pathname === '/api/dossiers/share' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const kind = body.kind === 'MEDIA' ? 'MEDIA' : 'DETENTION';
+      const targetId = String(body.target_id || '').trim();
+      const password = String(body.password || '').trim();
+      if (!targetId || password.length < 4) {
+        return sendJson(res, 400, { success: false, error: 'টার্গেট আইডি এবং কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড আবশ্যক।' });
+      }
+      const record =
+        kind === 'MEDIA'
+          ? dbStore.getSocialMonitorEntries().find((m) => m.id === targetId)
+          : dbStore.getDetentionRecords().find((d) => d.id === targetId);
+      if (!record) {
+        return sendJson(res, 404, { success: false, error: 'রেকর্ড পাওয়া যায়নি।' });
+      }
+      const shareToken = nodeCrypto.randomBytes(12).toString('hex');
+      const passHash = nodeCrypto.createHash('sha256').update(`share:${password}`).digest('hex');
+      const ttlHours = Math.min(72, Math.max(1, Number(body.ttl_hours) || 24));
+      (globalThis as any).__kormiShareLinks = (globalThis as any).__kormiShareLinks || new Map();
+      (globalThis as any).__kormiShareLinks.set(shareToken, {
+        kind,
+        targetId,
+        passHash,
+        createdBy: authToken?.sub || 'user-001',
+        expiresAt: Date.now() + ttlHours * 3600 * 1000
+      });
+      return sendJson(res, 201, {
+        success: true,
+        data: {
+          token: shareToken,
+          expires_in_hours: ttlHours,
+          share_path: `/api/shared/${shareToken}`
+        }
+      });
+    }
+
+    if (pathname.startsWith('/api/shared/') && method === 'GET') {
+      const shareToken = pathname.split('/')[3];
+      const password = String(urlObj.searchParams.get('password') || '').trim();
+      const store: Map<string, any> = (globalThis as any).__kormiShareLinks || new Map();
+      const entry = store.get(shareToken);
+      if (!entry || Date.now() > entry.expiresAt) {
+        return sendJson(res, 404, { success: false, error: 'শেয়ার লিংকটির মেয়াদ শেষ অথবা পাওয়া যায়নি।' });
+      }
+      const passHash = nodeCrypto.createHash('sha256').update(`share:${password}`).digest('hex');
+      if (passHash !== entry.passHash) {
+        return sendJson(res, 401, { success: false, error: 'সঠিক পাসওয়ার্ড দিন।' });
+      }
+      const record =
+        entry.kind === 'MEDIA'
+          ? dbStore.getSocialMonitorEntries().find((m) => m.id === entry.targetId)
+          : dbStore.getDetentionRecords().find((d) => d.id === entry.targetId);
+      if (!record) {
+        return sendJson(res, 404, { success: false, error: 'মূল রেকর্ডটি পাওয়া যায়নি।' });
+      }
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          kind: entry.kind,
+          expires_at: new Date(entry.expiresAt).toISOString(),
+          record
+        }
+      });
+    }
+
+    // 29. Cadre Unit Transfer Requests & Approval (Preserves Loyalty Points & Tenure History)
+    if (pathname === '/api/transfers' && method === 'GET') {
+      const list: any[] = (globalThis as any).__kormiTransfers || [];
+      return sendList(res, list, urlObj);
+    }
+
+    if (pathname === '/api/transfers' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const cadreId = authToken?.sub || body.cadre_id;
+      const cadre = dbStore.getUserById(cadreId);
+      if (!cadre || !body.to_unit_name_bn) {
+        return sendJson(res, 400, { success: false, error: 'কর্মী এবং নতুন ইউনিটের নাম আবশ্যক।' });
+      }
+      const list: any[] = ((globalThis as any).__kormiTransfers = (globalThis as any).__kormiTransfers || []);
+      const item = {
+        id: `trf-${Date.now()}`,
+        cadre_id: cadre.id,
+        cadre_name: cadre.full_name,
+        from_unit_name_bn: cadre.unit_name_bn,
+        to_unit_name_bn: String(body.to_unit_name_bn).trim(),
+        to_division_name_bn: body.to_division_name_bn ? String(body.to_division_name_bn).trim() : cadre.division_name_bn,
+        to_district_name_bn: body.to_district_name_bn ? String(body.to_district_name_bn).trim() : cadre.district_name_bn,
+        to_upazila_name_bn: body.to_upazila_name_bn ? String(body.to_upazila_name_bn).trim() : cadre.upazila_name_bn,
+        reason_bn: String(body.reason_bn || 'সাংগঠনিক বদলি').trim(),
+        status: 'PENDING',
+        created_at: new Date().toISOString()
+      };
+      list.unshift(item);
+      return sendJson(res, 201, { success: true, data: item });
+    }
+
+    if (pathname.startsWith('/api/transfers/') && pathname.endsWith('/approve') && method === 'POST') {
+      const trfId = pathname.split('/')[3];
+      const list: any[] = (globalThis as any).__kormiTransfers || [];
+      const item = list.find((t) => t.id === trfId);
+      if (!item) return sendJson(res, 404, { success: false, error: 'ট্রান্সফার আবেদন পাওয়া যায়নি।' });
+      const cadre = dbStore.getUserById(item.cadre_id);
+      if (cadre) {
+        cadre.unit_name_bn = item.to_unit_name_bn;
+        cadre.division_name_bn = item.to_division_name_bn;
+        cadre.district_name_bn = item.to_district_name_bn;
+        cadre.upazila_name_bn = item.to_upazila_name_bn;
+        saveCadresToDisk();
+      }
+      item.status = 'APPROVED';
+      item.approved_by = authToken?.sub || 'user-001';
+      return sendJson(res, 200, { success: true, message: '✅ ইউনিট ট্রান্সফার অনুমোদিত হয়েছে (পয়েন্ট ও ইতিহাস অক্ষুণ্ণ আছে)।', data: item });
     }
 
     // Fallthrough 404

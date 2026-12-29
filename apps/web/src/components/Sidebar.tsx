@@ -23,6 +23,7 @@ import { CadreUser, PARTY_WING_SHORT_BN } from '@kormi/shared-types';
 
 export type WebTabType =
   | 'overview'
+  | 'command_ops'
   | 'cadres'
   | 'dossiers'
   | 'teamcomms'
@@ -64,6 +65,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     color?: string;
   }[] = [
     { id: 'overview', label: '১. সারসংক্ষেপ ককপিট', icon: LayoutDashboard },
+    {
+      id: 'command_ops',
+      label: '১ক. কমান্ড অপস ও SOS',
+      icon: ShieldAlert,
+      badge: 'SOS',
+      color: 'text-rose-400'
+    },
     {
       id: 'cadres',
       label: '২. কর্মী ও স্মার্ট আইডি',
@@ -222,27 +230,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold transition-all text-left ${
-                  isActive
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
-                }`}
+                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold transition-all text-left ${isActive
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-md shadow-emerald-500/5'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
+                  }`}
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-emerald-400' : item.color || 'text-slate-400'
-                    }`}
+                    className={`w-4 h-4 shrink-0 ${isActive ? 'text-emerald-400' : item.color || 'text-slate-400'
+                      }`}
                   />
                   <span className="whitespace-nowrap truncate">{item.label}</span>
                 </div>
                 {item.badge !== undefined && (
                   <span
-                    className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0 ${
-                      item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions' || item.id === 'partyops' || item.id === 'alhub'
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                    }`}
+                    className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-bold whitespace-nowrap shrink-0 ${item.id === 'tally' || item.id === 'teamcomms' || item.id === 'permissions' || item.id === 'partyops' || item.id === 'alhub'
+                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                      }`}
                   >
                     {item.badge}
                   </span>

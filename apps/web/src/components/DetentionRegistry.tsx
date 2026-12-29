@@ -7,11 +7,14 @@ import {
   DetentionDocument,
   DetentionStatus,
   BailStatus,
+  KormiSubmissionStat,
   PARTY_WING_COLORS,
   PARTY_WING_LABELS_BN,
   PARTY_WING_LIST,
   PARTY_WING_SHORT_BN,
-  PartyWing
+  PartyWing,
+  ROLE_LABELS_BN,
+  ROLE_RANK_MAP
 } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { exportBengaliPdfReport } from '@/lib/pdfExport';
@@ -44,7 +47,9 @@ const STATUS_META: Record<DetentionStatus, { label: string; cls: string }> = {
   IN_JAIL: { label: '🏛️ কারাগারে বন্দি', cls: 'bg-amber-600/20 text-amber-300 border-amber-500/40' },
   IN_CUSTODY_THANA: { label: '🚔 থানা/ডিবি হেফাজতে', cls: 'bg-orange-600/20 text-orange-300 border-orange-500/40' },
   MISSING_UNTRACED: { label: '⚠️ নিখোঁজ / সন্ধানহীন', cls: 'bg-fuchsia-600 text-white border-fuchsia-500' },
-  BAIL_GRANTED_RELEASED: { label: '✅ জামিনে মুক্ত', cls: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' }
+  BAIL_GRANTED_RELEASED: { label: '✅ জামিনে মুক্ত', cls: 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' },
+  INJURED_MOVEMENT: { label: '🩹 আন্দোলনে আহত', cls: 'bg-orange-600 text-white border-orange-500' },
+  MARTYR_DECEASED: { label: '🕊️ শহীদ / নিহত', cls: 'bg-slate-900 text-rose-300 border-rose-500/60' }
 };
 
 const BAIL_LABELS: Record<BailStatus, string> = {
@@ -57,6 +62,7 @@ const BAIL_LABELS: Record<BailStatus, string> = {
 
 export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUser }) => {
   const [records, setRecords] = useState<DetentionRecord[]>([]);
+  const [kormiLeaderboard, setKormiLeaderboard] = useState<KormiSubmissionStat[]>([]);
   const [summary, setSummary] = useState({
     total_records: 0,
     currently_in_jail: 0,
@@ -64,9 +70,12 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
     repeat_detainees: 0,
     re_arrested_at_gate: 0,
     released_on_bail: 0,
+    martyrs_count: 0,
+    injured_count: 0,
     upcoming_hearings_7d: 0,
     total_legal_fund_bdt: 0
   });
+  const isLeaderOrAdmin = (ROLE_RANK_MAP[currentUser.role] ?? 0) >= 2;
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [repeatOnly, setRepeatOnly] = useState(false);
@@ -143,7 +152,12 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
       api.getUpcomingHearings(currentUser.id, 14)
     ]);
     setRecords(res.items);
-    setSummary(res.summary);
+    setSummary({
+      ...res.summary,
+      martyrs_count: res.summary.martyrs_count ?? 0,
+      injured_count: res.summary.injured_count ?? 0,
+    });
+    setKormiLeaderboard(res.kormi_leaderboard || []);
     setUpcomingHearings(hearList);
     setLoading(false);
   }, [currentUser.id, statusFilter, repeatOnly, upcomingOnly, searchQ]);
@@ -277,7 +291,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
   const copyLawyerBrief = (rec: DetentionRecord) => {
     const latest = rec.episodes[rec.episodes.length - 1];
     const txt = `⚖️ আইনি সহায়তা সংক্ষিপ্তসার\nনাম: ${rec.full_name} (${rec.designation_bn})\nইউনিট: ${rec.unit_name_bn}\nমোট গ্রেপ্তার: ${rec.arrest_count} বার\nবর্তমান অবস্থা: ${STATUS_META[rec.current_status].label}\nকারাগার/থানা: ${rec.current_jail_bn || latest?.thana_or_agency_bn || ''}\nসর্বশেষ মামলা: ${latest?.case_fir_no || ''} (${latest?.sections_bn || ''})\nপরবর্তী হাজিরা: ${rec.next_hearing_date || 'নির্ধারিত হয়নি'}`;
-    navigator.clipboard?.writeText(txt).catch(() => {});
+    navigator.clipboard?.writeText(txt).catch(() => { });
     setCopiedId(rec.id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -369,11 +383,59 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
           <p className="text-[11px] text-cyan-400 font-bold">📅 ৭ দিনে কোর্ট হাজিরা</p>
           <p className="text-2xl font-black text-cyan-300 mt-1">{summary.upcoming_hearings_7d}</p>
         </div>
+        <div className="glass-card rounded-xl p-3.5 border border-rose-500/30">
+          <p className="text-[11px] text-rose-300 font-bold">🕊️ শহীদ / 🩹 আহত</p>
+          <p className="text-xl font-black text-white mt-1">
+            {summary.martyrs_count || 0} / {summary.injured_count || 0}
+          </p>
+        </div>
         <div className="glass-card rounded-xl p-3.5 border border-emerald-500/30">
           <p className="text-[11px] text-emerald-400 font-bold">⚖️ মোট আইনি সহায়তা</p>
           <p className="text-xl font-black text-emerald-300 mt-1">৳{summary.total_legal_fund_bdt.toLocaleString()}</p>
         </div>
       </div>
+
+      {/* Kormi Submission Leaderboard — STRICTLY visible ONLY to Upper Leaders & Admin */}
+      {isLeaderOrAdmin && kormiLeaderboard.length > 0 && (
+        <div className="glass-card rounded-2xl p-4 border border-amber-500/30 bg-amber-950/10 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-amber-300 flex items-center gap-2">
+                <span>📊 কর্মী সাবমিশন পরিসংখ্যান (শুধু নেতা ও অ্যাডমিন)</span>
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                কোন কর্মী জেল-বন্দি/আহত/নিহত এবং ফেসবুক/ইনস্টাগ্রাম অপপ্রচারে মোট কতটি তথ্য জমা দিয়েছেন
+              </p>
+            </div>
+            <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+              মোট {kormiLeaderboard.length} জন সক্রিয় কর্মী
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {kormiLeaderboard.slice(0, 9).map((k, idx) => (
+              <div
+                key={k.user_id}
+                className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-white truncate">
+                    #{idx + 1} {k.full_name}
+                  </p>
+                  <p className="text-[10px] text-slate-400 truncate">
+                    {ROLE_LABELS_BN[k.role] || k.role} • {k.upazila_name_bn || k.district_name_bn}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-sm font-black text-amber-300">{k.total_count} টি</span>
+                  <p className="text-[10px] text-slate-400">
+                    বন্দি/আহত: {k.detention_count} • মিডিয়া: {k.media_dossier_count}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Upcoming 14-Day Court Hearing Calendar + 1-Click Auto-Reminder Trigger */}
       <div className="glass-card rounded-2xl p-4 border border-cyan-500/30 space-y-3">
@@ -428,24 +490,22 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
             {upcomingHearings.slice(0, 6).map((h) => (
               <div
                 key={h.id}
-                className={`p-3 rounded-xl border text-xs space-y-1 ${
-                  h.days_left <= 1
-                    ? 'bg-rose-950/40 border-rose-500/50'
-                    : h.days_left <= 3
+                className={`p-3 rounded-xl border text-xs space-y-1 ${h.days_left <= 1
+                  ? 'bg-rose-950/40 border-rose-500/50'
+                  : h.days_left <= 3
                     ? 'bg-amber-950/30 border-amber-500/40'
                     : 'bg-slate-900/80 border-slate-800'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <strong className="text-white truncate">{h.full_name}</strong>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                      h.days_left === 0
-                        ? 'bg-rose-600 text-white'
-                        : h.days_left === 1
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${h.days_left === 0
+                      ? 'bg-rose-600 text-white'
+                      : h.days_left === 1
                         ? 'bg-orange-600 text-white'
                         : 'bg-cyan-600/25 text-cyan-300'
-                    }`}
+                      }`}
                   >
                     {h.days_left === 0 ? '🔴 আজ!' : h.days_left === 1 ? '🟠 আগামীকাল' : `${h.days_left} দিন বাকি`}
                   </span>
@@ -486,21 +546,19 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         </select>
         <button
           onClick={() => setRepeatOnly(!repeatOnly)}
-          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${
-            repeatOnly
-              ? 'bg-red-600 text-white border-red-500'
-              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-          }`}
+          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${repeatOnly
+            ? 'bg-red-600 text-white border-red-500'
+            : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+            }`}
         >
           🔴 ২+ বার পুনঃগ্রেপ্তার ({summary.repeat_detainees})
         </button>
         <button
           onClick={() => setUpcomingOnly(!upcomingOnly)}
-          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${
-            upcomingOnly
-              ? 'bg-cyan-600 text-white border-cyan-500'
-              : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
-          }`}
+          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${upcomingOnly
+            ? 'bg-cyan-600 text-white border-cyan-500'
+            : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+            }`}
         >
           📅 আসন্ন হাজিরা ({summary.upcoming_hearings_7d})
         </button>
@@ -524,11 +582,10 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
             return (
               <div
                 key={rec.id}
-                className={`glass-card rounded-2xl p-4 border transition ${
-                  rec.arrest_count >= 2 || rec.current_status === 'ON_REMAND'
-                    ? 'border-rose-500/40'
-                    : 'border-slate-800'
-                }`}
+                className={`glass-card rounded-2xl p-4 border transition ${rec.arrest_count >= 2 || rec.current_status === 'ON_REMAND'
+                  ? 'border-rose-500/40'
+                  : 'border-slate-800'
+                  }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1 flex-1 min-w-[260px]">
@@ -538,11 +595,10 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                         {st.label}
                       </span>
                       <span
-                        className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
-                          rec.arrest_count >= 2
-                            ? 'bg-red-600 text-white border-red-400'
-                            : 'bg-slate-800 text-slate-300 border-slate-700'
-                        }`}
+                        className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${rec.arrest_count >= 2
+                          ? 'bg-red-600 text-white border-red-400'
+                          : 'bg-slate-800 text-slate-300 border-slate-700'
+                          }`}
                       >
                         <Repeat className="w-3 h-3 inline mr-1" />
                         মোট {rec.arrest_count} বার গ্রেপ্তার
@@ -637,11 +693,27 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                           +৳১০,০০০
                         </button>
                       </div>
-                      <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                        <p className="text-slate-400 font-bold">মাসিক পরিবার ভাতা</p>
-                        <p className="text-amber-300 font-black text-base mt-1">
-                          ৳{(rec.monthly_family_support_bdt || 0).toLocaleString()} / মাস
-                        </p>
+                      <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+                        <div>
+                          <p className="text-slate-400 font-bold">মাসিক পরিবার ভাতা</p>
+                          <p className="text-amber-300 font-black text-base mt-1">
+                            ৳{(rec.monthly_family_support_bdt || 0).toLocaleString()} / মাস
+                          </p>
+                        </div>
+                        {isLeaderOrAdmin && (
+                          <button
+                            onClick={async () => {
+                              await api.updateDetention(rec.id, {
+                                monthly_family_support_bdt: (rec.monthly_family_support_bdt || 0) + 5000,
+                                actor_id: currentUser.id,
+                              });
+                              loadData();
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black"
+                          >
+                            +৳৫,০০০
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -825,6 +897,8 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                   <option value="IN_CUSTODY_THANA">🚔 থানা/ডিবি হেফাজতে</option>
                   <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
                   <option value="MISSING_UNTRACED">⚠️ নিখোঁজ / সন্ধানহীন</option>
+                  <option value="INJURED_MOVEMENT">🩹 আন্দোলনে আহত</option>
+                  <option value="MARTYR_DECEASED">🕊️ শহীদ / নিহত</option>
                 </select>
               </div>
 

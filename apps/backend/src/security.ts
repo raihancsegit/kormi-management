@@ -2,9 +2,13 @@ import * as crypto from 'crypto';
 import * as http from 'http';
 import { UserRole } from '@kormi/shared-types';
 
+const ENV_JWT_SECRET = process.env.KORMI_JWT_SECRET?.trim();
+if (process.env.NODE_ENV === 'production' && !ENV_JWT_SECRET) {
+  throw new Error('CRITICAL SECURITY ERROR: KORMI_JWT_SECRET must be set in production!');
+}
 const TOKEN_SECRET =
-  process.env.KORMI_JWT_SECRET ||
-  crypto.createHash('sha256').update('KormiShakti-OS-Enterprise-HMAC-2026-Key').digest('hex');
+  ENV_JWT_SECRET ||
+  crypto.createHash('sha256').update('KormiShakti-OS-Local-Dev-HMAC-2026-Key').digest('hex');
 
 export const MAX_BODY_BYTES = 6 * 1024 * 1024; // 6 MB Anti-DoS cap
 

@@ -328,9 +328,59 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           )}
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{currentUser.full_name}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+              <View style={{
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+                borderRadius: 999,
+                backgroundColor: currentUser.role === 'MP_CONSTITUENCY'
+                  ? 'rgba(245, 158, 11, 0.2)'
+                  : currentUser.role.startsWith('LEADER')
+                  ? 'rgba(6, 182, 212, 0.2)'
+                  : 'rgba(16, 185, 129, 0.2)',
+                borderWidth: 1,
+                borderColor: currentUser.role === 'MP_CONSTITUENCY'
+                  ? '#f59e0b'
+                  : currentUser.role.startsWith('LEADER')
+                  ? '#06b6d4'
+                  : '#10b981',
+              }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#f8fafc' }}>
+                  {currentUser.role === 'MP_CONSTITUENCY'
+                    ? '🏛️ এমপি'
+                    : ['PRIME_MINISTER', 'CENTRAL_PRESIDIUM', 'HIGH_COMMAND_CENTRAL'].includes(currentUser.role)
+                    ? '🛡️ কেন্দ্রীয়'
+                    : currentUser.role.startsWith('LEADER')
+                    ? '⭐ নেতা'
+                    : '✊ কর্মী'}
+                </Text>
+              </View>
+              {Boolean(currentUser.is_former_leader) && (
+                <View style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                  borderRadius: 999,
+                  backgroundColor: 'rgba(244, 63, 94, 0.2)',
+                  borderWidth: 1,
+                  borderColor: '#f43f5e',
+                }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#fda4af' }}>
+                    🏅 প্রাক্তন নেতা
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text style={styles.role}>
               {ROLE_LABELS_BN[currentUser.role]} • {currentUser.designation_bn}
             </Text>
+            {Boolean(currentUser.former_designation_bn || currentUser.tenure_start_date) && (
+              <Text style={{ color: '#fbbf24', fontSize: 10, marginTop: 2 }}>
+                {currentUser.former_designation_bn ? `সাবেক: ${currentUser.former_designation_bn} • ` : ''}
+                {currentUser.tenure_start_date
+                  ? `মেয়াদ: ${currentUser.tenure_start_date} — ${currentUser.tenure_end_date || 'চলমান'}`
+                  : ''}
+              </Text>
+            )}
             <Text style={styles.unit}>
               📍 {[currentUser.village_name_bn, currentUser.union_name_bn, currentUser.upazila_name_bn, currentUser.district_name_bn]
                 .filter(Boolean)
