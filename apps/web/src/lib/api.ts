@@ -280,13 +280,13 @@ export const api = {
   },
 
   // 7. Auth
-  login: async (identifier: string): Promise<CadreUser | null> => {
+  login: async (identifier: string, password?: string): Promise<CadreUser | null> => {
     try {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier }),
-        signal: AbortSignal.timeout(3000)
+        body: JSON.stringify({ identifier, ...(password ? { pin: password, password } : {}) }),
+        signal: AbortSignal.timeout(4000)
       });
       if (res.ok) {
         const json = await res.json();
