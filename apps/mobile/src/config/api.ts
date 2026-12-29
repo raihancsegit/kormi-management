@@ -1079,6 +1079,8 @@ export const mobileApi = {
     village_name_bn: string;
     requested_leader_id?: string;
     requested_leader_name?: string;
+    pin?: string;
+    password?: string;
   }): Promise<{ user: CadreUser; syncedToServer: boolean }> => {
     const fullUnit = [data.village_name_bn, data.union_name_bn, data.upazila_name_bn, data.district_name_bn]
       .filter(Boolean)

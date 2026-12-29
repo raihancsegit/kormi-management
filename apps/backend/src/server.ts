@@ -1621,8 +1621,14 @@ const server = http.createServer(async (req, res) => {
     if (u.account_status === 'DISABLED') {
       return '⛔ আপনার অ্যাকাউন্টটি নিষ্ক্রিয় (Disabled) করা হয়েছে — লগইন বা ব্যবহার অনুমোদিত নয়।';
     }
-    if (u.account_status === 'EXPELLED' || !u.is_active) {
+    if (u.account_status === 'EXPELLED') {
       return '🚫 আপনার অ্যাকাউন্টটি দল থেকে বহিষ্কার / ব্লক করা হয়েছে — লগইন অনুমোদিত নয়।';
+    }
+    if (u.approval_status === 'REJECTED') {
+      return '❌ আপনার নিবন্ধন আবেদনটি অনুমোদিত হয়নি।';
+    }
+    if (u.approval_status === 'PENDING') {
+      return '⏳ আপনার আবেদনটি এখনো অনুমোদনের অপেক্ষায় আছে। আপনার এলাকার নেতা বা কেন্দ্রীয় অ্যাডমিন অনুমোদন করলে লগইন করতে পারবেন।';
     }
     return null;
   };
@@ -3174,6 +3180,16 @@ const server = http.createServer(async (req, res) => {
         avatar_url: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
         is_verified: !needsApproval,
         is_active: !needsApproval,
+        account_status: 'ACTIVE',
+        ...(body.password || body.pin
+          ? {
+              login_pin_hash: nodeCrypto
+                .createHash('sha256')
+                .update(`kormi-pin:${String(body.password || body.pin).trim()}`)
+                .digest('hex'),
+              has_login_pin: true
+            }
+          : {}),
         loyalty_points: 100,
         qr_code_token: `QR-KS-${randomDigits}-REG`,
         joined_at: new Date().toISOString().split('T')[0]
@@ -3578,6 +3594,16 @@ const server = http.createServer(async (req, res) => {
         avatar_url: body.avatar_url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
         is_verified: !needsApproval,
         is_active: !needsApproval,
+        account_status: 'ACTIVE',
+        ...(body.password || body.pin
+          ? {
+              login_pin_hash: nodeCrypto
+                .createHash('sha256')
+                .update(`kormi-pin:${String(body.password || body.pin).trim()}`)
+                .digest('hex'),
+              has_login_pin: true
+            }
+          : {}),
         loyalty_points: 100,
         qr_code_token: `QR-KS-${randomDigits}-${provider.toUpperCase()}`,
         joined_at: new Date().toISOString().split('T')[0]

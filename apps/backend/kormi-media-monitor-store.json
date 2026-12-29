@@ -1,6 +1,44 @@
 [
   {
     "date_iso": "2026-12-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Dainik Shiksha",
+    "post_url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxPcTcySllEbnY0SUNVajV6bTd4Nm11dDZTdUJ3cG9LZXMySGVUVGZoQ0VvUm5rdGI0UEZQZjZtZ1VwOGYtcVU0ZzNyNWxRdzRNZ05tNEpOcFpsY3VzMWV0R0k0YlpjQUpndl9sdF9IaDR6aGs2UXFPQk5IOXQ1dllfVXZ1V2RyR0wxLTRtazJCalN3bG04MHlTMGE5cWFZX08tSUU0d2JscDUwMWJRWlBxY0JnWmpISklLbGhBRFM5Q3NOMkhXWktpZA?oc=5",
+    "title_or_excerpt": "প্রধানমন্ত্রীর সর্বদলীয় বৈঠক থেকে আওয়ামী লীগের বিরুদ্ধে যে সিদ্ধান্ত এলো - Dainik Shiksha",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "নির্বাচন ও রাজনীতি"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798521490213-981",
+    "created_at": "১১:১৮ AM"
+  },
+  {
+    "date_iso": "2026-12-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Jugantor",
+    "post_url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE00V0xJSkgtQUxPeEZ2bldsdDFqZUduZ1hrMHpZbUxkM000clJ3cXRzaTlwcTRDMVVRVzc1OEI0cnRvNGRJalp2d09sZ0NrZ1B2UEJn?oc=5",
+    "title_or_excerpt": "হাসিনার ‘ফেরার নাটকে’ বিপদে আওয়ামী লীগের তৃণমূল - Jugantor",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798521490210-435",
+    "created_at": "১১:১৮ AM"
+  },
+  {
+    "date_iso": "2026-12-29",
     "platform": "FACEBOOK",
     "source_name": "Facebook",
     "post_url": "https://news.google.com/rss/articles/CBMiggdBVV95cUxQdnNzVFRHRG1TUTNEdHVJRHNIMXBnRTBMWm5EV2R0Y3gyMzY4REpEZ19PX0laOC1aY3JRM3M4Y2x4TDlwWENuQVRINEFnXzhVbXR5V1M4OC1SMWExM3JZTUF1MU1wenZnMVV6YjlEdWhGamlZQ2hpUTFkbURLYk5CeUtBYjJFMGpfdVFqdzdJNjc4VnB4Q19uOXRfY0c4dVFDQkZIUWpUcDdVZDFidlluOE1QMWNjbTZRWHBmOVBTSGthNy1IUTZBSG1GWHh6SWluLWVnc0FFT0VEWU9Vb1o1bU01dV9LVTFVV0gwbWE5RFA0a09Xczg5cTE4dUZkT0c2S2tEZk9hTE8td0ZWRkc3MkkzMWp0YjQxMmFWd3ZWQkgxb2lDZ09yMmFWQm1KaFJqWWU2VXZnSnptSFg4SHRLRmVNRmxUblpJWU9ERThiVFd0OEpWY3NiZ21KbzYxRm5wT1dURS15Qnp5dmR2MzJFM1owdmdKRnhIMVVzc1VCNGtncGJDRWFfd0VSa2pVLTlKOHQteHFwUDRqN2NRTThKM2pyNWdGVmFMZmN4bGZPdzloX3AwZ251TjQ3ZmRXazlHREQ1X29JUkdyUlVpaW5rdDhXZVRob25DUGxWRU9QVFRGOVRDSXQ2SEhnYVU3cWU3MTVhZERFLXJmd1E2UTdwRVIzdXphRmpaTU1EMHE2dzZyd3VrcWc1TlU3LU5Dd3hIaXotMkNHSmRzYlM3T3k2X1l1eXlXODZDYmduUHdzVUVVSW5TSGdybTFEd3dfRkMzNnNfWk5mTmhfOFBxRkJxN1EtTFd1VDFkR0NTNjU1cjZwRG9JZ2RZUXZPd1NFNUw3djRkZ2JHUmwyU3l3LXpRZ1hDZWxkYVpiTWFNc1FJdjQ0T2FYUUpkc3BBa2JFMGZrUUp0THluYlRfT3JEdjdaWGx5ODhyMWtCalZqZzFHel94WjkwQ0RFUldDTGVWOU1lTHlWbjBGRkc1dEdmM1FkbmNsY19SVU85MFloWW9fR01tS1FMNC1senBLN0tGaEFOb0dPUm9sNHRBTGc1a2pudVRCQ3F3X3BKRXcycXNOWlBVX0Z6UDlUb3JvcENILU1DQ053MmxkdHBnWkd4UGxZQzNQRHFMWHFIRWk4YXQ0Z1JpSl9iNTVKTmN3bkx6Y0tQTThYc2xRam13U0RGUDY4ZGxB?oc=5",
@@ -95,6 +133,44 @@
     "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
     "id": "sm-1798520261988-475",
     "created_at": "১০:৫৭ AM"
+  },
+  {
+    "date_iso": "2026-12-28",
+    "platform": "NEWS_PORTAL",
+    "source_name": "bdnews24.com",
+    "post_url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFB2WG9KQ1RoWVZ3amRLaVVuakhlZENtWXBINmViUkRZUS1wanJ0X3NqYUt2a0h1TTMwaTlRaUhKRFFvMzFsUXlIcGlyVm1VdV9RMHQ5SEFMU3FwbVFQdUhjbDBzMUVtV28?oc=5",
+    "title_or_excerpt": "রংপুরে জাপা কার্যালয়ে আগুন, আওয়ামী লীগ নেতার বাড়িতে হামলা - bdnews24.com",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "আন্দোলন ও বিক্ষোভ"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798521490212-57",
+    "created_at": "১১:১৮ AM"
+  },
+  {
+    "date_iso": "2026-12-28",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bangla Tribune",
+    "post_url": "https://news.google.com/rss/articles/CBMiqARBVV95cUxPQmU1bGV2N3NrcXZaMDUyN1loWjBSNWptY0xWRlZpS25rTHJoNlA4MjFJdUdrWG15b1dBd1ZXb0E2VktiYmJORUk2QkpNckY1aXRwOVlxaExwcWJkaExKOTlSTzZIbzhZdGhyVUQzWkgtYjI4UTdlZzhQc014bVU5Nmc2YWFJekZlZTRIekJuYVY3UW9YWG5hS1R3MWJyTXRRX0RuaHJaUGtGTUpNaEFjZC1CcENYZVZqNGVQT05LcktmQ1NVRjczeHpUcVU1ZE1Ecm5vbHhmSVg3MWZwUEhDTEQtRDkwcy1yS2NoZURQUFUzZUhsUWE3NWl6RlgxYVdDOGlCYVY2cDlPSW5jV2I1M2hSaW9TRWdZWklCb1kzWXczTG9TaDBCQmE1VWRnMHVqdGZMV2VHR1VveEtuYXNRTmM2RWFwcS00TGF0NGdqSVprYmFvVmxBZzRucVN6MHJXOXJUdG1hVmpmYVU5S3pWTjBrX0s3R1piQ3B4RGoxX2FjR1ZKODZ0clUwMmNQbklOUWNDb3NwRTNsY2o1VDBqUkc0TjFneGx4RmdtSnYzdU9yQXNmUGtVUzRpQXdJTGFxRlpwMjBGSlNGczBqeVY0VExZWjMxSXo5T1FUS0N3NXNMb1htOGVUVHpUQlpYMU9TVWs1aVp0U09xZHRUOTJKWmJJQU1PX21sLV9Oc2g5eFVCQjg1MDhJei1xUGxkZ1BFamoxSkY4amLSAa4EQVVfeXFMUGFveThWRkdRUmxxci1vUkRTbVBIT1ZwSk1nd2FzTFNYZEtJaGt3WjRHRVlhNGZtUnMyMzZ2NF9xWWx2TmRnM2dzdkZMRzV2QWhUS1Zja0FmSEhyazk1bVZIb042ZnpBTlBaT2FLNmVRS2h5ejFuc0ZDMl9hTUg5eVFkb0N6aGgtU01XaUJvejQ3SExRcGdHUFhLSTlFbmpZLXJfd253SU1NQVlxWVpOcXljYjA4QlYyd2hiU3o0eVc2bmFGMEFSMVh3bVZyR2ZqbDNNUnp1RF9WWF9PWjBRSTVRVWN3cmgtMUFNc0tqQk85RUJNMFQ1RVJ6aFNRVW5OUDlsaUpub0pTcC04VW5LR296YTJ0ZzNYNzE3TFJteXBkZjk2RGlyYnROZXVJZTc3UHhONjVCTHFUaEh2NjZ0eVFCbXdQYlVla01oUkpJX0FTYV9CclZYRzJON0hkUVVDZjNPbzRIOGNqcE9xWE5NMmZEa1Vyc1lkRGU1a0xwTlRTMmMycW1sZGlvdXB4VDIybnk0OFc2a1FuZ01QNVYtWXRoNUhucnpOT1ZHTEI4MDN6Z3YzYzFYZVI4LWlIbENKRldxeDdVckVRQjZrT1JQSkIzMzRPVGhWZmM5eTVHTjJ1UWJ1ZjRuSjJFWUFlbDRRSjZEanNYQkRsaWZVc1R4VjNnN1ZmM29OUVVJQXoxYTN2R1dOeDFqdjJTRnhHd2tNRUdrcTY5enF2bkFSZXN3?oc=5",
+    "title_or_excerpt": "শেখ হাসিনার ‘প্রত্যাবর্তন নাটকে’ আওয়ামী লীগ কর্মীরা বিপদে পড়েছেন: আসিফ নজরুল - Bangla Tribune",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798521490208-418",
+    "created_at": "১১:১৮ AM"
   },
   {
     "date_iso": "2026-12-28",

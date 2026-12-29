@@ -95,6 +95,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
   const [regName, setRegName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regEmail, setRegEmail] = useState('');
+  const [regPin, setRegPin] = useState('');
 
   // Server URL Quick Config
   const [showServerConfig, setShowServerConfig] = useState(false);
@@ -377,13 +378,24 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
         village_name_bn: villageInput.trim(),
         requested_leader_id: matchedLeader.id,
         requested_leader_name: matchedLeader.name,
+        pin: regPin.trim() || undefined,
       });
       setServerOnline(syncedToServer);
       if (!syncedToServer) {
         Alert.alert(
-          '⚠️ সার্ভার অফলাইন',
-          'আবেদনটি অফলাইন কিউতে রাখা হয়েছে। সার্ভার সংযোগ পেলেই অ্যাডমিন ও আপনার নেতার কাছে পৌঁছে যাবে।'
+          '⚠️ সার্ভার সংযোগ ব্যর্থ',
+          'সার্ভারের সাথে সংযোগ পাওয়া যায়নি। অনুগ্রহ করে ইন্টারনেট বা Server URL চেক করে আবার চেষ্টা করুন।'
         );
+        return;
+      }
+      if (user.approval_status === 'PENDING') {
+        Alert.alert(
+          '✅ নিবন্ধন জমা হয়েছে!',
+          'আপনার আবেদনটি কেন্দ্রীয় সার্ভারে জমা হয়েছে। আপনার এলাকার নেতা বা কেন্দ্রীয় অ্যাডমিন অনুমোদন করলে মোবাইল নম্বর ও পিন দিয়ে লগইন করতে পারবেন।'
+        );
+        setMode('login');
+        setPhone(regPhone.trim());
+        return;
       }
       onAuthenticated(user, syncedToServer);
     } finally {
@@ -773,6 +785,16 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
               />
             </View>
           </View>
+
+          <Text style={styles.inputLabel}>লগইন পাসওয়ার্ড / পিন (৪–৬ সংখ্যা, ঐচ্ছিক)</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="যেমন: 1234 বা আপনার গোপন পিন"
+            placeholderTextColor="#64748b"
+            secureTextEntry
+            value={regPin}
+            onChangeText={setRegPin}
+          />
 
           {renderAreaAndRoleFields()}
 
