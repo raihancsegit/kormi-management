@@ -19,6 +19,7 @@ interface AuthContextType {
   setAuthError: (msg: string | null) => void;
   login: (identifier: string, password?: string) => Promise<boolean>;
   loginWithOtp: (phone: string, otp: string) => Promise<boolean>;
+  loginWithOAuth: (provider: 'google' | 'facebook') => Promise<void>;
   quickLoginAs: (userId: string) => void;
   register: (cadreData: {
     full_name: string;
@@ -280,11 +281,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   };
 
+  const loginWithOAuth = async (provider: 'google' | 'facebook') => {
+    setAuthError(null);
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthError('Supabase কনফিগার করা নেই।');
+      return;
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined }
+    });
+    if (error) {
+      setAuthError(`${provider === 'google' ? 'Google' : 'Facebook'} OAuth ত্রুটি: ${error.message}`);
+    }
+  };
+
   const quickLoginAs = async (userId: string) => {
     setIsLoading(true);
     const found = dbStore.getUserById(userId) || dbStore.getUsers()[0];
     if (found) {
-      const apiUser = await api.login(found.phone || found.id);
+      const apiUser = await api.login(found.phone || found.id, '1234');
       saveSession(apiUser || found);
     }
     setIsLoading(false);
@@ -374,6 +391,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAuthError,
         login,
         loginWithOtp,
+        loginWithOAuth,
         quickLoginAs,
         register,
         logout,

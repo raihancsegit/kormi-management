@@ -36,6 +36,7 @@ export const AuthScreen: React.FC = () => {
   const {
     login,
     loginWithOtp,
+    loginWithOAuth,
     quickLoginAs,
     register,
     authError,
@@ -408,6 +409,24 @@ export const AuthScreen: React.FC = () => {
                   </>
                 )}
               </button>
+
+              {/* Direct Supabase Google / Facebook OAuth Buttons */}
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => loginWithOAuth('google')}
+                  className="py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <span>🔵 Google লগইন</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loginWithOAuth('facebook')}
+                  className="py-2 px-3 rounded-xl bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <span>🔷 Facebook লগইন</span>
+                </button>
+              </div>
             </form>
 
             {/* Quick 1-Click Demo Profiles */}

@@ -12,6 +12,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
 import { CadreUser, MobileAppConfig, PartyWing, UserRole } from '../types';
 import {
@@ -893,6 +894,24 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
 
             {socialStep === 1 ? (
               <View>
+                <TouchableOpacity
+                  onPress={() => {
+                    const prov = socialProvider === 'facebook' ? 'facebook' : 'google';
+                    Linking.openURL(`https://pehyinhbgiiypvyzkwnh.supabase.co/auth/v1/authorize?provider=${prov}`);
+                  }}
+                  style={[
+                    styles.primaryBtn,
+                    {
+                      marginBottom: 12,
+                      backgroundColor: socialProvider === 'facebook' ? '#1877F2' : '#2563eb',
+                    },
+                  ]}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    🌐 {socialProvider === 'facebook' ? 'Facebook' : 'Google'} OAuth প্যানেল খুলুন
+                  </Text>
+                </TouchableOpacity>
+
                 {/* 1-Tap Returning Social Account Picker (Survives Logout!) */}
                 {savedSocialAccounts.length > 0 && (
                   <View style={{ marginBottom: 14, gap: 8 }}>
