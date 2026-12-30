@@ -1981,5 +1981,26 @@ export const api = {
       if (res.ok) return (await res.json()).data || null;
     } catch {}
     return null;
+  },
+
+  getOrgTree: async (): Promise<any[]> => {
+    try {
+      const res = await fetch(`${API_BASE}/org-tree`, { headers: buildHeaders(), signal: AbortSignal.timeout(8000) });
+      if (res.ok) return (await res.json()).data || [];
+    } catch {}
+    return [];
+  },
+
+  generateCounterDraft: async (payload: { excerpt: string; sector?: string; platform?: string }): Promise<string | null> => {
+    try {
+      const res = await fetch(`${API_BASE}/ai/counter-draft`, {
+        method: 'POST',
+        headers: buildHeaders(),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) return (await res.json()).data?.draft_bn || null;
+    } catch {}
+    return null;
   }
 };

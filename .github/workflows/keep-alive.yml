@@ -1,0 +1,15 @@
+name: Keep Render Services Warm (Zero-Sleep)
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Backend & Web Dashboard
+        run: |
+          curl -fsS --max-time 30 https://awami-league-kormi-api.onrender.com/api/health || true
+          curl -fsS --max-time 30 https://awami-league-kormi-admin.onrender.com > /dev/null || true

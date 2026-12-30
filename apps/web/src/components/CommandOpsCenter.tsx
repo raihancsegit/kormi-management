@@ -42,6 +42,10 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
   const [tasks, setTasks] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
   const [detentionsList, setDetentionsList] = useState<any[]>([]);
+  const [orgTree, setOrgTree] = useState<any[]>([]);
+  const [draftExcerpt, setDraftExcerpt] = useState('');
+  const [draftSector, setDraftSector] = useState('POLITICAL');
+  const [generatedDraft, setGeneratedDraft] = useState<string | null>(null);
   const [shareTargetId, setShareTargetId] = useState('');
   const [sharePassword, setSharePassword] = useState('kormi2026');
   const [shareResult, setShareResult] = useState<string | null>(null);
@@ -54,14 +58,15 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [sum, sos, nots, aids, fts, trfs, dets] = await Promise.all([
+      const [sum, sos, nots, aids, fts, trfs, dets, tree] = await Promise.all([
         api.getCommandSummary(),
         api.getSosAlerts(),
         api.getNoticesList(),
         api.getAidList(),
         api.getFieldTasks(),
         api.getTransferRequests(),
-        api.getDetentions({ requesterId: currentUser.id })
+        api.getDetentions({ requesterId: currentUser.id }),
+        api.getOrgTree()
       ]);
       setSummary(sum);
       setSosAlerts(sos);
@@ -70,6 +75,7 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
       setTasks(fts);
       setTransfers(trfs);
       setDetentionsList(dets.items || []);
+      setOrgTree(tree || []);
       if (!shareTargetId && dets.items?.[0]?.id) setShareTargetId(dets.items[0].id);
     } finally {
       setLoading(false);
@@ -588,6 +594,77 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      </div>
+
+      {/* 6. Interactive Org-Chart Tree & Smart Counter-Narrative Draft */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="glass-card rounded-2xl p-4 border border-emerald-500/30 space-y-3">
+          <h3 className="text-sm font-black text-emerald-300">
+            🌳 সাংগঠনিক অর্গ-চার্ট ট্রি (বিভাগ → জেলা → নেতা ও প্রাক্তন নেতা)
+          </h3>
+          <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+            {orgTree.map((div) => (
+              <div key={div.division_bn} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <strong className="text-white">{div.division_bn} বিভাগ</strong>
+                  <span className="text-[10px] font-mono text-emerald-300">
+                    মোট: {div.total} • নেতা: {div.leaders} • প্রাক্তন: {div.former_leaders}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(div.districts || []).slice(0, 5).map((dist: any) => (
+                    <span
+                      key={dist.district_bn}
+                      className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300"
+                    >
+                      {dist.district_bn}: {dist.total} ({dist.leaders} নেতা)
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-4 border border-purple-500/30 space-y-3">
+          <h3 className="text-sm font-black text-purple-300">
+            🤖 স্মার্ট গুজব ফ্যাক্ট-চেক ও কাউন্টার-ন্যারেটিভ ড্রাফট
+          </h3>
+          <div className="flex gap-2">
+            <select
+              value={draftSector}
+              onChange={(e) => setDraftSector(e.target.value)}
+              className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            >
+              <option value="POLITICAL">রাজনৈতিক</option>
+              <option value="MEDIA">মিডিয়া</option>
+              <option value="POLICE">পুলিশ</option>
+              <option value="ADMIN">প্রশাসন</option>
+            </select>
+            <input
+              type="text"
+              value={draftExcerpt}
+              onChange={(e) => setDraftExcerpt(e.target.value)}
+              placeholder="বিরোধী পোস্ট বা গুজবের মূল কথা লিখুন..."
+              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+            />
+          </div>
+          <button
+            onClick={async () => {
+              if (draftExcerpt.trim().length < 5) return;
+              const res = await api.generateCounterDraft({ excerpt: draftExcerpt.trim(), sector: draftSector });
+              if (res) setGeneratedDraft(res);
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white"
+          >
+            ⚡ পাল্টা জবাব তৈরি করুন
+          </button>
+          {generatedDraft && (
+            <pre className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-200 whitespace-pre-wrap font-sans">
+              {generatedDraft}
+            </pre>
           )}
         </div>
       </div>

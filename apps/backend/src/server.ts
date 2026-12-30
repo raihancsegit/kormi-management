@@ -33,8 +33,21 @@ import {
   mapDossierRow,
   mapFieldTaskRow,
   mapMessageRow,
-  saveStateBlob
+  saveStateBlob,
+  uploadBase64ToSupabaseStorage
 } from './supabaseSync';
+
+const sseClients = new Set<http.ServerResponse>();
+function broadcastSseEvent(event: string, data: any) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.write(payload);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
@@ -1703,6 +1716,7 @@ const server = http.createServer(async (req, res) => {
       pathname === '/api/auth/google' ||
       pathname === '/api/auth/facebook' ||
       (pathname === '/api/app-config' && method === 'GET') ||
+      (pathname === '/api/app-version' && method === 'GET') ||
       (pathname === '/api/cadres/verify-qr' && method === 'GET') ||
       ((pathname === '/api/divisions' || pathname === '/api/districts') && method === 'GET') ||
       (pathname.startsWith('/api/shared/') && method === 'GET');
@@ -3072,7 +3086,20 @@ const server = http.createServer(async (req, res) => {
       }
 
       user.last_active_at = new Date().toISOString();
+      const prevDevice = user.last_device_info;
       const loginUa = String(req.headers['x-device-info'] || req.headers['user-agent'] || '').slice(0, 70);
+      if (loginUa && prevDevice && prevDevice !== loginUa) {
+        dbStore.addNotification({
+          target_user_id: user.id,
+          title_bn: '🛡️ নতুন ডিভাইস থেকে লগইন সতর্কতা',
+          body_bn: `আপনার অ্যাকাউন্টে নতুন ডিভাইস (${loginUa}) থেকে লগইন করা হয়েছে। আপনি না হলে দ্রুত পিন পরিবর্তন করুন।`,
+          category: 'EMERGENCY',
+          sender_id: 'system',
+          sender_name: 'সিকিউরিটি গার্ড'
+        });
+        saveNotificationsToDisk();
+        broadcastSseEvent('LOGIN_ALERT', { user_id: user.id, device: loginUa, at: user.last_active_at });
+      }
       if (loginUa) user.last_device_info = loginUa;
       saveCadresToDisk();
 
@@ -6564,6 +6591,138 @@ const server = http.createServer(async (req, res) => {
       item.approved_by = authToken?.sub || 'user-001';
       void saveStateBlob('transfers', list);
       return sendJson(res, 200, { success: true, message: '✅ ইউনিট ট্রান্সফার অনুমোদিত হয়েছে (পয়েন্ট ও ইতিহাস অক্ষুণ্ণ আছে)।', data: item });
+    }
+
+    // 30. App Version & Auto-Update Notifier (Public)
+    if (pathname === '/api/app-version' && method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          latest_version: '1.1.0',
+          min_supported_version: '1.0.0',
+          apk_url: 'https://github.com/raihancsegit/kormi-management/releases/download/v1.0.0-latest/AwamiLeague-Kormi-App-v1.0.0.apk',
+          release_notes_bn: 'নতুন আপডেট: বাধ্যতামূলক পিন সুরক্ষা, ফুল Light Mode, ১৩টি সংগঠনের উইং ফিল্টার, নেতা কমান্ড সেটিংস ও Deep Link Google/Facebook OAuth।'
+        }
+      });
+    }
+
+    // 31. Real-Time SSE Live Event Stream
+    if (pathname === '/api/events/stream' && method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'Access-Control-Allow-Origin': resolveCorsOrigin(req),
+      });
+      res.write(`event: CONNECTED\ndata: ${JSON.stringify({ ok: true, at: new Date().toISOString() })}\n\n`);
+      sseClients.add(res);
+      req.on('close', () => {
+        sseClients.delete(res);
+      });
+      return;
+    }
+
+    // 32. Supabase Storage Cloud Media Upload (Replaces heavy Base64 strings with CDN URLs)
+    if (pathname === '/api/media/upload' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const dataUrl = String(body.data_url || '').trim();
+      const folder = String(body.folder || 'evidence').replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!dataUrl.startsWith('data:')) {
+        return sendJson(res, 400, { success: false, error: 'বৈধ Base64 মিডিয়া ডেটা আবশ্যক।' });
+      }
+      const publicUrl = await uploadBase64ToSupabaseStorage(dataUrl, folder);
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          url: publicUrl || dataUrl,
+          stored_in_cloud: Boolean(publicUrl)
+        }
+      });
+    }
+
+    // 33. Interactive Org-Chart Tree (Division -> District -> Upazila/MP -> Wing Breakdown)
+    if (pathname === '/api/org-tree' && method === 'GET') {
+      const users = dbStore.getUsers().filter((u) => (u.approval_status || 'APPROVED') === 'APPROVED');
+      const divMap = new Map<string, {
+        division_bn: string;
+        total: number;
+        leaders: number;
+        former_leaders: number;
+        wings: Record<string, number>;
+        districts: Map<string, { district_bn: string; total: number; leaders: number; sample_leaders: { id: string; full_name: string; role: string; designation_bn?: string }[] }>;
+      }>();
+
+      for (const u of users) {
+        const div = (u.division_name_bn || 'ঢাকা').trim();
+        const dist = (u.district_name_bn || 'ঢাকা').trim();
+        let dNode = divMap.get(div);
+        if (!dNode) {
+          dNode = { division_bn: div, total: 0, leaders: 0, former_leaders: 0, wings: {}, districts: new Map() };
+          divMap.set(div, dNode);
+        }
+        dNode.total += 1;
+        const isLdr = (ROLE_RANK[u.role] ?? 0) >= 2;
+        if (isLdr) dNode.leaders += 1;
+        if (u.is_former_leader) dNode.former_leaders += 1;
+        const w = u.wing || 'AWAMI_LEAGUE';
+        dNode.wings[w] = (dNode.wings[w] || 0) + 1;
+
+        let distNode = dNode.districts.get(dist);
+        if (!distNode) {
+          distNode = { district_bn: dist, total: 0, leaders: 0, sample_leaders: [] };
+          dNode.districts.set(dist, distNode);
+        }
+        distNode.total += 1;
+        if (isLdr) {
+          distNode.leaders += 1;
+          if (distNode.sample_leaders.length < 4) {
+            distNode.sample_leaders.push({ id: u.id, full_name: u.full_name, role: u.role, designation_bn: u.designation_bn });
+          }
+        }
+      }
+
+      const tree = Array.from(divMap.values()).map((d) => ({
+        ...d,
+        districts: Array.from(d.districts.values()).sort((a, b) => b.total - a.total)
+      })).sort((a, b) => b.total - a.total);
+
+      return sendJson(res, 200, { success: true, data: tree });
+    }
+
+    // 34. Smart Counter-Narrative & Fact-Check Draft Generator
+    if (pathname === '/api/ai/counter-draft' && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const excerpt = String(body.excerpt || '').trim();
+      const sector = String(body.sector || 'POLITICAL').trim();
+      const platform = String(body.platform || 'FACEBOOK').trim();
+      if (excerpt.length < 5) {
+        return sendJson(res, 400, { success: false, error: 'বিশ্লেষণের জন্য কমপক্ষে ৫ অক্ষরের তথ্য দিন।' });
+      }
+      const sectorLabelMap: Record<string, string> = {
+        POLICE: 'আইনশৃঙ্খলা / পুলিশ',
+        BGB: 'সীমান্তরক্ষী / বিজিবি',
+        ARMY: 'সশস্ত্র বাহিনী',
+        RAB: 'র‍্যাব',
+        ADMIN: 'প্রশাসন',
+        MEDIA: 'সংবাদমাধ্যম',
+        POLITICAL: 'রাজনৈতিক প্রতিপক্ষ'
+      };
+      const secBn = sectorLabelMap[sector] || 'অন্যান্য';
+      const draftBn = [
+        `📌 বিষয় সারসংক্ষেপ (${platform} • সেক্টর: ${secBn}): "${excerpt.slice(0, 120)}${excerpt.length > 120 ? '...' : ''}"`,
+        `✅ ১. তথ্য-ভিত্তিক অবস্থান: এই বক্তব্য/প্রচারণার কোনো প্রমাণিত নথি বা আদালতের রায় নেই; এটি উদ্দেশ্যপ্রণোদিত গুজব ও দলীয় ভাবমূর্তি ক্ষুণ্ণ করার অপচেষ্টা।`,
+        `✅ ২. সাংগঠনিক পাল্টা বক্তব্য: বাংলাদেশ আওয়ামী লীগের তৃণমূল থেকে কেন্দ্রীয় পর্যায়ের সকল ইউনিট শান্তিপূর্ণ, সাংবিধানিক ও জনগণের অধিকার রক্ষার আন্দোলনে ঐক্যবদ্ধ।`,
+        `✅ ৩. করণীয়: মূল পোস্টের লিংক ও স্ক্রিনশট ডসিয়ারে সংরক্ষণ করুন, আইনি সেলের সাথে সমন্বয় করুন এবং আমাদের অফিসিয়াল পেজ থেকে এই সত্য তথ্য শেয়ার করুন।`
+      ].join('\n\n');
+
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          sector_bn: secBn,
+          recommended_status: 'NEEDS_COUNTER_RESPONSE',
+          draft_bn: draftBn
+        }
+      });
     }
 
     // Fallthrough 404

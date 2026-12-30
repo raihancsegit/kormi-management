@@ -284,6 +284,26 @@ export default function App() {
       if (saved) setCurrentUser(saved);
       setRestoringSession(false);
       await syncOfflineAndConfig(saved);
+
+      // In-App Auto-Update Notifier (checks /api/app-version)
+      try {
+        const vRes = await fetch(`${getApiBase()}/app-version`);
+        if (vRes.ok) {
+          const vJson = await vRes.json();
+          const latest = vJson?.data?.latest_version;
+          const apkUrl = vJson?.data?.apk_url;
+          if (latest && latest !== '1.0.0' && apkUrl) {
+            Alert.alert(
+              `📱 নতুন অ্যাপ আপডেট (v${latest})`,
+              vJson?.data?.release_notes_bn || 'অ্যাপের নতুন ভার্সন প্রকাশিত হয়েছে।',
+              [
+                { text: 'পরে', style: 'cancel' },
+                { text: 'ডাউনলোড করুন', onPress: () => Linking.openURL(apkUrl) },
+              ]
+            );
+          }
+        }
+      } catch {}
     })();
   }, []);
 

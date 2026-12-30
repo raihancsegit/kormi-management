@@ -260,6 +260,46 @@ export async function saveStateBlob(id: string, data: any): Promise<void> {
   }
 }
 
+export async function uploadBase64ToSupabaseStorage(
+  dataUrl: string,
+  folder = 'uploads'
+): Promise<string | null> {
+  if (!isSupabaseSyncEnabled() || !dataUrl.startsWith('data:')) return null;
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  const mime = match[1];
+  const ext = mime.includes('png')
+    ? 'png'
+    : mime.includes('webp')
+    ? 'webp'
+    : mime.includes('mpeg') || mime.includes('mp3')
+    ? 'mp3'
+    : mime.includes('wav')
+    ? 'wav'
+    : 'jpg';
+  const buf = Buffer.from(match[2], 'base64');
+  const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/kormi-media/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': mime,
+        'x-upsert': 'true',
+      },
+      body: buf,
+      signal: AbortSignal.timeout(12000),
+    });
+    if (res.ok) {
+      return `${SUPABASE_URL}/storage/v1/object/public/kormi-media/${objectPath}`;
+    }
+  } catch {
+    // fallback to dataUrl if bucket not ready
+  }
+  return null;
+}
+
 export async function loadAllStateBlobs(): Promise<Record<string, any>> {
   const rows = await fetchTable('app_state_blobs');
   const out: Record<string, any> = {};
