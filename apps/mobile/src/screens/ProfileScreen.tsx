@@ -82,6 +82,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [verifyingQr, setVerifyingQr] = useState(false);
   const [activeHierarchyPanel, setActiveHierarchyPanel] = useState<'NONE' | 'PERF' | 'ONLINE' | 'PENDING'>('NONE');
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [leaderNoticeTitle, setLeaderNoticeTitle] = useState('');
+  const [leaderNoticeBody, setLeaderNoticeBody] = useState('');
+  const [sendingLeaderNotice, setSendingLeaderNotice] = useState(false);
 
   const reloadHierarchyStats = useCallback(() => {
     mobileApi.getHierarchyStats(currentUser.id).then((res) => {
@@ -571,6 +574,72 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
         )}
       </View>
+
+      {/* Leader-Only Extra Options & Settings (hidden from normal Kormis!) */}
+      {hierarchyStats && hierarchyStats.viewer.rank >= 2 && (
+        <View style={[styles.card, { borderColor: '#f59e0b55' }]}>
+          <Text style={[styles.cardTitle, { color: '#fbbf24' }]}>
+            ⭐ নেতা কমান্ড ও বাড়তি সেটিংস (শুধুমাত্র নেতাদের জন্য)
+          </Text>
+          <Text style={styles.cardSub}>
+            এখান থেকে আপনার অধীনস্থ কর্মীদের জন্য জরুরি নোটিশ পাঠান, অনুমোদন দিন এবং পারফরম্যান্স মনিটর করুন।
+          </Text>
+          <View style={{ marginTop: 10, gap: 8 }}>
+            <TextInput
+              style={styles.input}
+              placeholder="জরুরি নোটিশের শিরোনাম..."
+              placeholderTextColor="#64748b"
+              value={leaderNoticeTitle}
+              onChangeText={setLeaderNoticeTitle}
+            />
+            <TextInput
+              style={[styles.input, { minHeight: 56 }]}
+              placeholder="কর্মীদের উদ্দেশ্যে নির্দেশনা লিখুন..."
+              placeholderTextColor="#64748b"
+              multiline
+              value={leaderNoticeBody}
+              onChangeText={setLeaderNoticeBody}
+            />
+            <TouchableOpacity
+              disabled={sendingLeaderNotice}
+              onPress={async () => {
+                if (!leaderNoticeTitle.trim() || !leaderNoticeBody.trim()) {
+                  Alert.alert('তথ্য দিন', 'শিরোনাম ও নির্দেশনা লিখুন।');
+                  return;
+                }
+                setSendingLeaderNotice(true);
+                try {
+                  const created = await mobileApi.createNoticeItem({
+                    title_bn: leaderNoticeTitle.trim(),
+                    full_body_bn: leaderNoticeBody.trim(),
+                    category: 'URGENT_DIRECTIVE',
+                    issued_by_bn: `${currentUser.full_name} (${currentUser.designation_bn || ROLE_LABELS_BN[currentUser.role]})`,
+                  });
+                  if (created) {
+                    setLeaderNoticeTitle('');
+                    setLeaderNoticeBody('');
+                    Alert.alert('✅ নোটিশ পাঠানো হয়েছে', 'সকল কর্মীর নোটিশ বোর্ডে এবং পুশ অ্যালার্টে পৌঁছে গেছে!');
+                  } else {
+                    Alert.alert('ত্রুটি', 'নোটিশ পাঠানো যায়নি।');
+                  }
+                } finally {
+                  setSendingLeaderNotice(false);
+                }
+              }}
+              style={{
+                backgroundColor: '#d97706',
+                borderRadius: 10,
+                paddingVertical: 10,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '900', fontSize: 12 }}>
+                {sendingLeaderNotice ? 'পাঠানো হচ্ছে...' : '📢 অধীনস্থ কর্মীদের জরুরি নোটিশ পাঠান'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Leader Daily Morning Briefing Card (only for rank >= 3) */}
       {dailyBriefing && hierarchyStats && hierarchyStats.viewer.rank >= 3 && (

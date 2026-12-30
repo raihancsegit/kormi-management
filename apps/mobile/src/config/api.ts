@@ -2627,4 +2627,21 @@ export const mobileApi = {
     } catch { }
     return null;
   },
+
+  createNoticeItem: async (payload: {
+    title_bn: string;
+    full_body_bn: string;
+    category?: string;
+    issued_by_bn?: string;
+  }): Promise<any | null> => {
+    try {
+      const res = await fetch(`${activeApiBase}/notices`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) return (await res.json()).data || null;
+    } catch { }
+    return null;
+  },
 };

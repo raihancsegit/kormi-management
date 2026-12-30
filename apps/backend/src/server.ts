@@ -259,6 +259,7 @@ function saveGroupsToDisk() {
   try {
     fs.writeFileSync(GROUPS_PERSIST_FILE, JSON.stringify(groupsStore, null, 2), 'utf8');
   } catch { }
+  void saveStateBlob('groups', groupsStore);
 }
 
 // In-memory WebRTC live call signaling inbox (per target userId)
@@ -1389,6 +1390,7 @@ function saveNotificationsToDisk() {
   } catch (e) {
     console.warn('[Persist] Could not save notifications:', e);
   }
+  void saveStateBlob('notifications', dbStore.notifications.slice(0, 250));
 }
 
 function saveMessagesToDisk() {
@@ -6596,6 +6598,11 @@ server.listen(PORT, () => {
         if (Array.isArray(blobs.community.callLogs)) dbStore.callLogs = blobs.community.callLogs;
       }
       if (Array.isArray(blobs.transfers)) (globalThis as any).__kormiTransfers = blobs.transfers;
+      if (Array.isArray(blobs.notifications)) dbStore.notifications = blobs.notifications;
+      if (blobs.groups && Array.isArray(blobs.groups.groups)) {
+        groupsStore.groups = blobs.groups.groups;
+        if (Array.isArray(blobs.groups.messages)) groupsStore.messages = blobs.groups.messages;
+      }
       if (Array.isArray(blobs.share_links)) {
         const map = new Map<string, any>();
         for (const [k, v] of blobs.share_links) map.set(k, v);

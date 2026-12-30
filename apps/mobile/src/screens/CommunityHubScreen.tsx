@@ -21,7 +21,14 @@ import {
   PartyPollItem,
   YouthOpportunityItem,
 } from '../types';
-import { canCommunicateLocal, mobileApi, ROLE_LABELS_BN } from '../config/api';
+import {
+  canCommunicateLocal,
+  mobileApi,
+  PARTY_WING_COLORS,
+  PARTY_WING_LIST,
+  PARTY_WING_SHORT_BN,
+  ROLE_LABELS_BN,
+} from '../config/api';
 import { adaptStylesForTheme, useTheme } from '../context/ThemeContext';
 import { PaginationControls } from '../components/PaginationControls';
 
@@ -71,6 +78,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
 
   // Pagination across all Community Hub tabs
   const [committeePage, setCommitteePage] = useState(1);
+  const [selectedWing, setSelectedWing] = useState<string>('ALL');
   const [pollsPage, setPollsPage] = useState(1);
   const [noticesPage, setNoticesPage] = useState(1);
   const [calPage, setCalPage] = useState(1);
@@ -231,6 +239,10 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
       (c.id === currentUser.id || canCommunicateLocal(currentUser, c).allowed)
   );
 
+  const filteredCommittee = approvedCommittee.filter(
+    (c) => selectedWing === 'ALL' || (c.wing || 'AWAMI_LEAGUE') === selectedWing
+  );
+
   return (
     <View style={[styles.container, isLight && { backgroundColor: '#f1f5f9' }]}>
       {/* Single-Line Horizontal Sub-Tabs */}
@@ -292,15 +304,66 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             ))}
 
             <Text style={[styles.sectionHead, { fontSize: fs(13.5), marginTop: 8 }]}>
-              🏛️ আমাদের এলাকার পূর্ণ কমিটি তালিকা ({approvedCommittee.length} জন)
+              🏛️ আমাদের এলাকার পূর্ণ কমিটি তালিকা ({filteredCommittee.length} জন)
             </Text>
-            {approvedCommittee
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedWing('ALL');
+                  setCommitteePage(1);
+                }}
+                style={[styles.tabPill, selectedWing === 'ALL' && styles.tabPillActive]}
+              >
+                <Text style={[styles.tabText, selectedWing === 'ALL' && styles.tabTextActive]}>
+                  সকল ({PARTY_WING_LIST.length}টি উইং)
+                </Text>
+              </TouchableOpacity>
+              {PARTY_WING_LIST.map((w) => (
+                <TouchableOpacity
+                  key={w}
+                  onPress={() => {
+                    setSelectedWing(w);
+                    setCommitteePage(1);
+                  }}
+                  style={[
+                    styles.tabPill,
+                    selectedWing === w && {
+                      backgroundColor: PARTY_WING_COLORS[w],
+                      borderColor: PARTY_WING_COLORS[w],
+                    },
+                  ]}
+                >
+                  <Text style={[styles.tabText, selectedWing === w && { color: '#fff', fontWeight: '900' }]}>
+                    {PARTY_WING_SHORT_BN[w]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            {filteredCommittee
               .slice((committeePage - 1) * PAGE_SIZE, committeePage * PAGE_SIZE)
               .map((member) => (
               <View key={member.id} style={styles.card}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.title, { fontSize: fs(13) }]}>{member.full_name}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text style={[styles.title, { fontSize: fs(13) }]}>{member.full_name}</Text>
+                      <View
+                        style={{
+                          paddingHorizontal: 6,
+                          paddingVertical: 1,
+                          borderRadius: 999,
+                          backgroundColor: PARTY_WING_COLORS[member.wing || 'AWAMI_LEAGUE'],
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 9, fontWeight: '800' }}>
+                          {PARTY_WING_SHORT_BN[member.wing || 'AWAMI_LEAGUE']}
+                        </Text>
+                      </View>
+                    </View>
                     <Text style={{ color: '#34d399', fontSize: fs(11), fontWeight: '800' }}>
                       {member.designation_bn || ROLE_LABELS_BN[member.role]}
                     </Text>
@@ -329,7 +392,7 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             ))}
             <PaginationControls
               currentPage={committeePage}
-              totalItems={approvedCommittee.length}
+              totalItems={filteredCommittee.length}
               pageSize={PAGE_SIZE}
               onPageChange={setCommitteePage}
               itemLabelBn="জন সদস্য"
@@ -347,7 +410,11 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             </View>
             {guides.map((g) => {
               const open = expandedGuideId === g.id;
-              return (
+              const filteredCommittee = approvedCommittee.filter(
+    (c) => selectedWing === 'ALL' || (c.wing || 'AWAMI_LEAGUE') === selectedWing
+  );
+
+  return (
                 <View key={g.id} style={styles.card}>
                   <TouchableOpacity
                     onPress={() => setExpandedGuideId(open ? null : g.id)}
@@ -418,7 +485,11 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             {polls.slice((pollsPage - 1) * PAGE_SIZE, pollsPage * PAGE_SIZE).map((poll) => {
               const total = poll.votes_by_option.reduce((a, b) => a + b, 0) || 1;
               const voted = poll.voted_user_ids.includes(currentUser.id);
-              return (
+              const filteredCommittee = approvedCommittee.filter(
+    (c) => selectedWing === 'ALL' || (c.wing || 'AWAMI_LEAGUE') === selectedWing
+  );
+
+  return (
                 <View key={poll.id} style={styles.card}>
                   <Text style={[styles.title, { fontSize: fs(13) }]}>{poll.question_bn}</Text>
                   <Text style={[styles.sub, { fontSize: fs(10), marginBottom: 8 }]}>
@@ -428,7 +499,11 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
                     {poll.options_bn.map((opt, idx) => {
                       const cnt = poll.votes_by_option[idx] || 0;
                       const pct = Math.round((cnt / total) * 100);
-                      return (
+                      const filteredCommittee = approvedCommittee.filter(
+    (c) => selectedWing === 'ALL' || (c.wing || 'AWAMI_LEAGUE') === selectedWing
+  );
+
+  return (
                         <TouchableOpacity
                           key={idx}
                           onPress={() => handleVotePoll(poll, idx)}
@@ -529,7 +604,11 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
             </Text>
             {calendar.slice((calPage - 1) * PAGE_SIZE, calPage * PAGE_SIZE).map((ev) => {
               const going = ev.rsvp_user_ids.includes(currentUser.id);
-              return (
+              const filteredCommittee = approvedCommittee.filter(
+    (c) => selectedWing === 'ALL' || (c.wing || 'AWAMI_LEAGUE') === selectedWing
+  );
+
+  return (
                 <View key={ev.id} style={styles.card}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={{ color: '#fbbf24', fontSize: fs(11), fontWeight: '900' }}>
