@@ -81,7 +81,7 @@ export default function App() {
   const [powerSubTab, setPowerSubTab] = useState<PowerHubSubTab>('missions');
   const [communitySubTab, setCommunitySubTab] = useState<CommunitySubTab>('directory');
   const [largeTextMode, setLargeTextMode] = useState(false);
-  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
   const [offlinePendingCount, setOfflinePendingCount] = useState(0);
 
   // Slide-in Drawer Menu + Live Incoming Voice Call State

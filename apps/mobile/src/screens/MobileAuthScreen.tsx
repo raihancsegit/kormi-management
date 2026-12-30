@@ -184,6 +184,10 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       Alert.alert('ত্রুটি', 'অনুগ্রহ করে মোবাইল নম্বর দিন।');
       return;
     }
+    if (!otpSent && loginPin.trim().length < 4) {
+      Alert.alert('পিন আবশ্যক', 'নিরাপত্তার জন্য আপনার ৪–৬ সংখ্যার গোপন পিন দিন (টেস্ট অ্যাকাউন্টের পিন: 1234)।');
+      return;
+    }
     if (otpSent && otpCode.trim() !== '123456' && otpCode.trim() !== '654321') {
       Alert.alert('ভুল ওটিপি', 'সঠিক ৬-সংখ্যার কোড দিন (টেস্ট ওটিপি: 123456)।');
       return;
@@ -365,8 +369,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
       Alert.alert('ভুল ইমেইল', 'অনুগ্রহ করে সঠিক ইমেইল ঠিকানা লিখুন।');
       return;
     }
-    if (regPin.trim() && !/^\d{4,6}$/.test(regPin.trim())) {
-      Alert.alert('ভুল পিন', 'লগইন পিন অবশ্যই ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে।');
+    if (!regPin.trim() || !/^\d{4,6}$/.test(regPin.trim())) {
+      Alert.alert('পিন আবশ্যক', 'লগইন পিন অবশ্যই ৪ থেকে ৬ ডিজিটের সংখ্যা হতে হবে।');
       return;
     }
 
@@ -690,11 +694,11 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
               </View>
 
               <Text style={[styles.inputLabel, { marginTop: 10 }]}>
-                🔐 গোপন লগইন পিন (৪–৬ সংখ্যা, যদি সেট করা থাকে)
+                🔐 গোপন লগইন পিন (৪–৬ সংখ্যা) *
               </Text>
               <TextInput
                 style={styles.input}
-                placeholder="পিন না থাকলে খালি রাখুন"
+                placeholder="৪–৬ সংখ্যার পিন দিন (টেস্ট: 1234)"
                 placeholderTextColor="#64748b"
                 keyboardType="number-pad"
                 secureTextEntry
@@ -792,7 +796,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             </View>
           </View>
 
-          <Text style={styles.inputLabel}>লগইন পাসওয়ার্ড / পিন (৪–৬ সংখ্যা, ঐচ্ছিক)</Text>
+          <Text style={styles.inputLabel}>লগইন পাসওয়ার্ড / পিন (৪–৬ সংখ্যা) *</Text>
           <TextInput
             style={styles.input}
             placeholder="যেমন: 1234 বা আপনার গোপন পিন"

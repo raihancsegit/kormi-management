@@ -365,19 +365,19 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
 
                   {open && (
                     <View style={{ marginTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: '#1e293b', paddingTop: 10 }}>
-                      <Text style={{ color: '#fbbf24', fontSize: fs(11.5), fontWeight: '900' }}>
+                      <Text style={{ color: isLight ? '#b45309' : '#fbbf24', fontSize: fs(11.5), fontWeight: '900' }}>
                         📄 প্রয়োজনীয় কাগজপত্র:
                       </Text>
                       {g.required_docs_bn.map((doc, i) => (
-                        <Text key={i} style={{ color: '#e2e8f0', fontSize: fs(11.5), lineHeight: 18 }}>
+                        <Text key={i} style={{ color: theme.text, fontSize: fs(11.5), lineHeight: 18 }}>
                           ✓ {doc}
                         </Text>
                       ))}
-                      <Text style={{ color: '#34d399', fontSize: fs(11.5), fontWeight: '900', marginTop: 4 }}>
+                      <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: fs(11.5), fontWeight: '900', marginTop: 4 }}>
                         🪜 ধাপে ধাপে নিয়ম:
                       </Text>
                       {g.steps_bn.map((st, i) => (
-                        <Text key={i} style={{ color: '#cbd5e1', fontSize: fs(11.5), lineHeight: 19 }}>
+                        <Text key={i} style={{ color: theme.textSub, fontSize: fs(11.5), lineHeight: 19 }}>
                           {st}
                         </Text>
                       ))}
@@ -810,14 +810,14 @@ export const CommunityHubScreen: React.FC<CommunityHubScreenProps> = ({
               </TouchableOpacity>
             </View>
             <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-              <Text style={{ color: '#fff', fontSize: fs(16), fontWeight: '900', lineHeight: 24 }}>
+              <Text style={{ color: theme.text, fontSize: fs(16), fontWeight: '900', lineHeight: 24 }}>
                 {openDoc.title_bn}
               </Text>
-              <Text style={{ color: '#34d399', fontSize: fs(11), fontWeight: '800' }}>
+              <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: fs(11), fontWeight: '800' }}>
                 {openDoc.issued_by_bn} • {openDoc.published_at}
               </Text>
               <View style={styles.card}>
-                <Text selectable style={{ color: '#f8fafc', fontSize: fs(14), lineHeight: 24 }}>
+                <Text selectable style={{ color: theme.text, fontSize: fs(14), lineHeight: 24 }}>
                   {openDoc.full_body_bn}
                 </Text>
               </View>

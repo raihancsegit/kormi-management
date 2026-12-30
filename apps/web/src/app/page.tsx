@@ -50,12 +50,12 @@ function DashboardInner() {
   const { user, isAuthenticated, isLoading, logout, supabaseConfig } = useAuth();
   const [activeTab, setActiveTab] = useState<WebTabType>('overview');
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
-  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const saved = localStorage.getItem('kormi_web_theme_v1');
-    const initial: 'dark' | 'light' = saved === 'light' ? 'light' : 'dark';
+    const initial: 'dark' | 'light' = saved === 'dark' ? 'dark' : 'light';
     setThemeMode(initial);
     document.documentElement.classList.toggle('light-theme', initial === 'light');
   }, []);

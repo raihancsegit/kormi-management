@@ -95,6 +95,10 @@ export const AuthScreen: React.FC = () => {
         setAuthError('মোবাইল নম্বর বা কর্মী আইডি দিন।');
         return;
       }
+      if (!password.trim() || password.trim().length < 4) {
+        setAuthError('নিরাপত্তার জন্য কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড / পিন দিন।');
+        return;
+      }
       await login(phoneOrId, password);
     } else {
       if (!otpCode.trim()) {

@@ -3050,14 +3050,23 @@ const server = http.createServer(async (req, res) => {
       }
 
       const storedPinHash = (user as any).login_pin_hash as string | undefined;
+      const providedPin = String(body.pin || body.password || '').trim();
       if (storedPinHash) {
-        const providedPin = String(body.pin || body.password || '').trim();
         const providedHash = nodeCrypto.createHash('sha256').update(`kormi-pin:${providedPin}`).digest('hex');
         if (!providedPin || providedHash !== storedPinHash) {
           return sendJson(res, 401, {
             success: false,
             pin_required: true,
-            error: '🔐 এই একাউন্টে গোপন পিন (PIN) চালু আছে। অনুগ্রহ করে সঠিক ৪–৬ সংখ্যার পিন দিন।'
+            error: '🔐 ভুল গোপন পিন / পাসওয়ার্ড! অনুগ্রহ করে আপনার সঠিক ৪–৬ সংখ্যার পিন দিন।'
+          } as any);
+        }
+      } else {
+        // Enforce default security PIN/password for legacy/seeded accounts without a custom PIN
+        if (!providedPin || (providedPin !== '1234' && providedPin !== 'kormi123')) {
+          return sendJson(res, 401, {
+            success: false,
+            pin_required: true,
+            error: '🔐 নিরাপত্তার জন্য মোবাইল নম্বরের সাথে ৪–৬ সংখ্যার পিন / পাসওয়ার্ড দিন (টেস্ট অ্যাকাউন্টের ডিফল্ট পিন: 1234)।'
           } as any);
         }
       }
@@ -3173,10 +3182,10 @@ const server = http.createServer(async (req, res) => {
           error: 'সঠিক ইমেইল ঠিকানা দিন।'
         });
       }
-      if (cleanPin && cleanPin.length < 4) {
+      if (!cleanPin || cleanPin.length < 4) {
         return sendJson(res, 400, {
           success: false,
-          error: 'পাসওয়ার্ড / পিন কমপক্ষে ৪ অক্ষরের হতে হবে।'
+          error: 'নিরাপত্তার জন্য কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড / পিন আবশ্যক।'
         });
       }
 
