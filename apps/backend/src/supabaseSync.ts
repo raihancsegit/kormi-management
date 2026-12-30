@@ -103,7 +103,6 @@ export function mapDetentionRow(d: any) {
     unit_name_bn: d.unit_name_bn || '',
     current_status: d.current_status || 'IN_JAIL',
     arrest_count: Number(d.arrest_count) || 1,
-    total_days_detained: Number(d.total_days_detained) || 0,
     current_jail_bn: d.current_jail_bn || null,
     next_hearing_date: d.next_hearing_date || null,
     assigned_lawyer_bn: d.assigned_lawyer_bn || null,
