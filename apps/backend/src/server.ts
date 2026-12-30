@@ -32,7 +32,8 @@ import {
   mapSosRow,
   mapDossierRow,
   mapFieldTaskRow,
-  mapMessageRow
+  mapMessageRow,
+  saveStateBlob
 } from './supabaseSync';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
@@ -1349,6 +1350,7 @@ function saveRevokedToDisk() {
 
 function savePostsToDisk() {
   try { fs.writeFileSync(POSTS_PERSIST_FILE, JSON.stringify(dbStore.posts.slice(0, 200), null, 2), 'utf8'); } catch { }
+  void saveStateBlob('posts', dbStore.posts.slice(0, 200));
 }
 function saveFieldTasksToDisk() {
   try { fs.writeFileSync(FIELDTASKS_PERSIST_FILE, JSON.stringify(dbStore.fieldTasks.slice(0, 300), null, 2), 'utf8'); } catch { }
@@ -1356,33 +1358,29 @@ function saveFieldTasksToDisk() {
 }
 function saveE10ToDisk() {
   try { fs.writeFileSync(E10_PERSIST_FILE, JSON.stringify(dbStore.e10Tallies.slice(0, 300), null, 2), 'utf8'); } catch { }
+  void saveStateBlob('e10_tallies', dbStore.e10Tallies.slice(0, 300));
 }
 function saveVotersToDisk() {
   try { fs.writeFileSync(VOTERS_PERSIST_FILE, JSON.stringify(dbStore.voters.slice(0, 1000), null, 2), 'utf8'); } catch { }
+  void saveStateBlob('voters', dbStore.voters.slice(0, 1000));
 }
 function saveSosToDisk() {
   try { fs.writeFileSync(SOS_PERSIST_FILE, JSON.stringify(dbStore.sosAlerts.slice(0, 200), null, 2), 'utf8'); } catch { }
   void upsertTableToSupabase('sos_alerts', dbStore.sosAlerts.slice(0, 50).map(mapSosRow));
 }
 function saveCommunityToDisk() {
+  const communityPayload = {
+    partyPolls: dbStore.partyPolls,
+    partyNotices: dbStore.partyNotices,
+    aidRequests: dbStore.aidRequests,
+    calendarEvents: dbStore.calendarEvents,
+    youthOpportunities: dbStore.youthOpportunities,
+    callLogs: dbStore.callLogs.slice(0, 200)
+  };
   try {
-    fs.writeFileSync(
-      COMMUNITY_PERSIST_FILE,
-      JSON.stringify(
-        {
-          partyPolls: dbStore.partyPolls,
-          partyNotices: dbStore.partyNotices,
-          aidRequests: dbStore.aidRequests,
-          calendarEvents: dbStore.calendarEvents,
-          youthOpportunities: dbStore.youthOpportunities,
-          callLogs: dbStore.callLogs.slice(0, 200)
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    fs.writeFileSync(COMMUNITY_PERSIST_FILE, JSON.stringify(communityPayload, null, 2), 'utf8');
   } catch { }
+  void saveStateBlob('community', communityPayload);
 }
 
 function saveNotificationsToDisk() {
@@ -6475,6 +6473,7 @@ const server = http.createServer(async (req, res) => {
         createdBy: authToken?.sub || 'user-001',
         expiresAt: Date.now() + ttlHours * 3600 * 1000
       });
+      void saveStateBlob('share_links', Array.from((globalThis as any).__kormiShareLinks.entries()));
       return sendJson(res, 201, {
         success: true,
         data: {
@@ -6542,6 +6541,7 @@ const server = http.createServer(async (req, res) => {
         created_at: new Date().toISOString()
       };
       list.unshift(item);
+      void saveStateBlob('transfers', list);
       return sendJson(res, 201, { success: true, data: item });
     }
 
@@ -6560,6 +6560,7 @@ const server = http.createServer(async (req, res) => {
       }
       item.status = 'APPROVED';
       item.approved_by = authToken?.sub || 'user-001';
+      void saveStateBlob('transfers', list);
       return sendJson(res, 200, { success: true, message: '✅ ইউনিট ট্রান্সফার অনুমোদিত হয়েছে (পয়েন্ট ও ইতিহাস অক্ষুণ্ণ আছে)।', data: item });
     }
 
@@ -6581,5 +6582,25 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`[KormiShakti Backend API] Running on http://localhost:${PORT}`);
-  void initSupabaseSync(dbStore);
+  void initSupabaseSync(dbStore, {
+    onLoadedBlobs: (blobs) => {
+      if (Array.isArray(blobs.posts)) dbStore.posts = blobs.posts;
+      if (Array.isArray(blobs.e10_tallies)) dbStore.e10Tallies = blobs.e10_tallies;
+      if (Array.isArray(blobs.voters)) dbStore.voters = blobs.voters;
+      if (blobs.community) {
+        if (Array.isArray(blobs.community.partyPolls)) dbStore.partyPolls = blobs.community.partyPolls;
+        if (Array.isArray(blobs.community.partyNotices)) dbStore.partyNotices = blobs.community.partyNotices;
+        if (Array.isArray(blobs.community.aidRequests)) dbStore.aidRequests = blobs.community.aidRequests;
+        if (Array.isArray(blobs.community.calendarEvents)) dbStore.calendarEvents = blobs.community.calendarEvents;
+        if (Array.isArray(blobs.community.youthOpportunities)) dbStore.youthOpportunities = blobs.community.youthOpportunities;
+        if (Array.isArray(blobs.community.callLogs)) dbStore.callLogs = blobs.community.callLogs;
+      }
+      if (Array.isArray(blobs.transfers)) (globalThis as any).__kormiTransfers = blobs.transfers;
+      if (Array.isArray(blobs.share_links)) {
+        const map = new Map<string, any>();
+        for (const [k, v] of blobs.share_links) map.set(k, v);
+        (globalThis as any).__kormiShareLinks = map;
+      }
+    }
+  });
 });

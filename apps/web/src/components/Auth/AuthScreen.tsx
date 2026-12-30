@@ -429,7 +429,8 @@ export const AuthScreen: React.FC = () => {
               </div>
             </form>
 
-            {/* Quick 1-Click Demo Profiles */}
+            {/* Quick 1-Click Demo Profiles (Dev/Testing Only — hidden in production unless NEXT_PUBLIC_ENABLE_DEMO=true) */}
+            {(process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO === 'true') && (
             <div className="mt-6 pt-5 border-t border-slate-800/80">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -498,6 +499,7 @@ export const AuthScreen: React.FC = () => {
                 📱 মাঠ কর্মী, পাতা প্রমুখ ও ইউনিয়ন নেতারা <strong>কর্মীশক্তি মোবাইল অ্যাপে</strong> Google, Facebook বা OTP দিয়ে লগইন করবেন
               </div>
             </div>
+            )}
           </div>
         )}
 

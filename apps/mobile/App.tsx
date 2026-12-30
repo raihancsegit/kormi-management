@@ -287,6 +287,49 @@ export default function App() {
     })();
   }, []);
 
+  // Deep Link OAuth Callback Handler (kormishakti://auth-callback#access_token=...)
+  useEffect(() => {
+    const handleOAuthUrl = async (url: string | null) => {
+      if (!url || !url.includes('auth-callback')) return;
+      const hashPart = url.split('#')[1] || url.split('?')[1] || '';
+      const params = new URLSearchParams(hashPart);
+      const accessToken = params.get('access_token');
+      if (!accessToken) return;
+      try {
+        const uRes = await fetch('https://pehyinhbgiiypvyzkwnh.supabase.co/auth/v1/user', {
+          headers: {
+            apikey: 'sb_publishable_po1KMzGHNLFy2khpJj77WQ_DjbZYTmc',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        });
+        if (!uRes.ok) return;
+        const sbUser = await uRes.json();
+        const email = sbUser?.email;
+        const provider = sbUser?.app_metadata?.provider === 'facebook' ? 'facebook' : 'google';
+        const fullName = sbUser?.user_metadata?.full_name || sbUser?.user_metadata?.name || email || 'কর্মী';
+        if (email) {
+          const { user, error } = await mobileApi.socialLogin({
+            provider,
+            email,
+            full_name: fullName,
+          });
+          if (user) {
+            setCurrentUser(user);
+            await saveUserSession(user);
+            await syncOfflineAndConfig(user);
+          } else if (error) {
+            Alert.alert('OAuth তথ্য', error);
+          }
+        }
+      } catch {}
+    };
+    Linking.getInitialURL().then(handleOAuthUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      void handleOAuthUrl(url);
+    });
+    return () => sub.remove();
+  }, [syncOfflineAndConfig]);
+
   // Auto-Lock App with Passkey whenever returning from Background!
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {

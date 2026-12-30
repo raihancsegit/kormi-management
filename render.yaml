@@ -19,7 +19,7 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: ALLOWED_ORIGINS
-        value: "*"
+        value: "https://awami-league-kormi-admin.onrender.com,http://localhost:3000"
 
   - type: web
     name: awami-league-kormi-admin

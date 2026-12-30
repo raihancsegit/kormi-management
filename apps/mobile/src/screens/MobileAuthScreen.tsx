@@ -737,7 +737,8 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
             </View>
           )}
 
-          {/* QUICK 1-TAP ROLE SWITCHER */}
+          {/* QUICK 1-TAP ROLE SWITCHER (Dev Only — hidden in production APK unless EXPO_PUBLIC_ENABLE_DEMO=true) */}
+          {(typeof __DEV__ !== 'undefined' && __DEV__ || process.env.EXPO_PUBLIC_ENABLE_DEMO === 'true') && (
           <View style={styles.demoSection}>
             <Text style={styles.demoTitle}>⚡ ১-ট্যাপে রোল অনুযায়ী অ্যাপ টেস্ট করুন (অনুমোদিত ডেমো)</Text>
             <View style={styles.demoGrid}>
@@ -756,6 +757,7 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
               ))}
             </View>
           </View>
+          )}
         </View>
       ) : (
         /* PHONE REGISTRATION CARD WITH MANDATORY 6-TIER AREA */
@@ -897,7 +899,9 @@ export const MobileAuthScreen: React.FC<MobileAuthScreenProps> = ({
                 <TouchableOpacity
                   onPress={() => {
                     const prov = socialProvider === 'facebook' ? 'facebook' : 'google';
-                    Linking.openURL(`https://pehyinhbgiiypvyzkwnh.supabase.co/auth/v1/authorize?provider=${prov}`);
+                    Linking.openURL(
+                      `https://pehyinhbgiiypvyzkwnh.supabase.co/auth/v1/authorize?provider=${prov}&redirect_to=${encodeURIComponent('kormishakti://auth-callback')}`
+                    );
                   }}
                   style={[
                     styles.primaryBtn,

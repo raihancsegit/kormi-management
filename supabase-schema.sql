@@ -620,3 +620,21 @@ BEGIN
     CREATE POLICY "Service role full sos_alerts" ON public.sos_alerts
       FOR ALL USING (auth.role() = 'service_role' OR cadre_id = auth.uid()::text);
 END $$;
+
+-- ============================================================================
+-- 19. Persistent State Blobs (Notices, Aid, Transfers, Share Links, Config, Polls)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.app_state_blobs (
+    id TEXT PRIMARY KEY,
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.app_state_blobs ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+    DROP POLICY IF EXISTS "Service role full app_state_blobs" ON public.app_state_blobs;
+    CREATE POLICY "Service role full app_state_blobs" ON public.app_state_blobs
+      FOR ALL USING (auth.role() = 'service_role');
+END $$;

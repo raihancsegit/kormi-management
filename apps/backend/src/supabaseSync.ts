@@ -246,14 +246,39 @@ function applySupabaseTruth(targetArr: any[], sbRows: any[], normalize?: (r: any
   }
 }
 
-export async function initSupabaseSync(dbStore: any): Promise<void> {
+export async function saveStateBlob(id: string, data: any): Promise<void> {
+  if (!isSupabaseSyncEnabled()) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/app_state_blobs?on_conflict=id`, {
+      method: 'POST',
+      headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{ id, data, updated_at: new Date().toISOString() }]),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function loadAllStateBlobs(): Promise<Record<string, any>> {
+  const rows = await fetchTable('app_state_blobs');
+  const out: Record<string, any> = {};
+  for (const r of rows) {
+    if (r?.id && r.data !== undefined) out[r.id] = r.data;
+  }
+  return out;
+}
+
+export async function initSupabaseSync(dbStore: any, extraRefs?: {
+  onLoadedBlobs?: (blobs: Record<string, any>) => void;
+}): Promise<void> {
   if (!isSupabaseSyncEnabled()) {
     console.log('[SupabaseSync] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — using local disk store.');
     return;
   }
   console.log('[SupabaseSync] Connecting to Supabase (DB Authoritative):', SUPABASE_URL);
   try {
-    const [sbUsers, sbDetentions, sbMedia, sbSos, sbDossiers, sbTasks, sbMessages] = await Promise.all([
+    const [sbUsers, sbDetentions, sbMedia, sbSos, sbDossiers, sbTasks, sbMessages, sbAudit, sbBlobs] = await Promise.all([
       fetchTable('cadre_users'),
       fetchTable('detention_records'),
       fetchTable('social_monitor_entries'),
@@ -261,6 +286,8 @@ export async function initSupabaseSync(dbStore: any): Promise<void> {
       fetchTable('adverse_dossiers'),
       fetchTable('field_tasks'),
       fetchTable('team_messages'),
+      fetchTable('security_audit_logs'),
+      loadAllStateBlobs(),
     ]);
 
     const localUsers: any[] = dbStore.getUsers();
@@ -297,8 +324,16 @@ export async function initSupabaseSync(dbStore: any): Promise<void> {
     if (sbMessages.length > 0) applySupabaseTruth(localMsgs, sbMessages);
     else if (localMsgs.length > 0) await upsertTableToSupabase('team_messages', localMsgs.slice(-200).map(mapMessageRow));
 
+    if (sbAudit.length > 0 && Array.isArray(dbStore.securityAuditLogs)) {
+      applySupabaseTruth(dbStore.securityAuditLogs, sbAudit);
+    }
+
+    if (extraRefs?.onLoadedBlobs && Object.keys(sbBlobs).length > 0) {
+      extraRefs.onLoadedBlobs(sbBlobs);
+    }
+
     console.log(
-      `[SupabaseSync] Authoritative Sync Done -> Users: ${localUsers.length}, Detentions: ${localDets.length}, Media: ${localMedia.length}, SOS: ${localSos.length}, Dossiers: ${localDossiers.length}, Tasks: ${localTasks.length}, Messages: ${localMsgs.length}`
+      `[SupabaseSync] Authoritative Sync Done -> Users: ${localUsers.length}, Detentions: ${localDets.length}, Media: ${localMedia.length}, SOS: ${localSos.length}, Dossiers: ${localDossiers.length}, Tasks: ${localTasks.length}, Messages: ${localMsgs.length}, Blobs: ${Object.keys(sbBlobs).length}`
     );
   } catch (err: any) {
     console.warn('[SupabaseSync] Initial sync error:', err?.message || err);
