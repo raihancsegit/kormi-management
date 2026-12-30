@@ -56,7 +56,7 @@ import {
   saveCustomApiBase,
 } from '../utils/offlineQueue';
 
-const DEFAULT_API_BASE = 'https://trained-projector-normal-forest.trycloudflare.com/api';
+const DEFAULT_API_BASE = 'https://awami-league-kormi-api.onrender.com/api';
 let activeApiBase = DEFAULT_API_BASE;
 let activeAuthToken: string | null = null;
 
