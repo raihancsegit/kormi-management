@@ -23,6 +23,14 @@ import {
   encryptJsonAtRest,
   decryptJsonAtRest
 } from './security';
+import {
+  initSupabaseSync,
+  upsertTableToSupabase,
+  mapCadreRow,
+  mapDetentionRow,
+  mapMediaRow,
+  mapSosRow
+} from './supabaseSync';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
 const PERSIST_FILE = path.join(__dirname, '..', 'kormi-cadres-store.json');
@@ -744,6 +752,7 @@ try {
 
 function saveMediaMonitorToDisk() {
   try { fs.writeFileSync(MEDIA_MONITOR_PERSIST_FILE, JSON.stringify(dbStore.socialMonitorEntries.slice(0, 600), null, 2), 'utf8'); } catch { }
+  void upsertTableToSupabase('social_monitor_entries', dbStore.socialMonitorEntries.slice(0, 100).map(mapMediaRow));
 }
 function saveMediaConfigToDisk() {
   try { fs.writeFileSync(MEDIA_CONFIG_PERSIST_FILE, encryptJsonAtRest(dbStore.getMediaMonitorConfig()), 'utf8'); } catch { }
@@ -1326,6 +1335,7 @@ setInterval(() => {
 
 function saveDetentionsToDisk() {
   try { fs.writeFileSync(DETENTIONS_PERSIST_FILE, encryptJsonAtRest(dbStore.detentionRecords), 'utf8'); } catch { }
+  void upsertTableToSupabase('detention_records', dbStore.detentionRecords.map(mapDetentionRow));
 }
 function saveAuditLogsToDisk() {
   try { fs.writeFileSync(AUDIT_PERSIST_FILE, encryptJsonAtRest(dbStore.securityAuditLogs.slice(0, 500)), 'utf8'); } catch { }
@@ -1348,6 +1358,7 @@ function saveVotersToDisk() {
 }
 function saveSosToDisk() {
   try { fs.writeFileSync(SOS_PERSIST_FILE, JSON.stringify(dbStore.sosAlerts.slice(0, 200), null, 2), 'utf8'); } catch { }
+  void upsertTableToSupabase('sos_alerts', dbStore.sosAlerts.slice(0, 50).map(mapSosRow));
 }
 function saveCommunityToDisk() {
   try {
@@ -1400,6 +1411,7 @@ function saveCadresToDisk() {
   } catch (e) {
     console.warn('[Persist] Could not save cadres:', e);
   }
+  void upsertTableToSupabase('cadre_users', dbStore.users.map(mapCadreRow));
 }
 
 function saveConfigToDisk() {
@@ -6554,4 +6566,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`[KormiShakti Backend API] Running on http://localhost:${PORT}`);
+  void initSupabaseSync(dbStore);
 });

@@ -594,6 +594,7 @@ ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS account_status TEXT DEFA
 ALTER TABLE public.cadre_users ADD COLUMN IF NOT EXISTS login_pin_hash TEXT;
 
 ALTER TABLE public.field_tasks ADD COLUMN IF NOT EXISTS checkins JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.detention_records ADD COLUMN IF NOT EXISTS documents JSONB DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS public.sos_alerts (
     id TEXT PRIMARY KEY,

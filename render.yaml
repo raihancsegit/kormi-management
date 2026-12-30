@@ -3,23 +3,29 @@ services:
     name: awami-league-kormi-api
     runtime: docker
     dockerfilePath: ./apps/backend/Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
         value: 4000
-      - key: JWT_SECRET
+      - key: KORMI_JWT_SECRET
         generateValue: true
       - key: ENCRYPTION_MASTER_KEY
         generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "*"
 
   - type: web
     name: awami-league-kormi-admin
     runtime: docker
     dockerfilePath: ./apps/web/Dockerfile
-    plan: starter
+    plan: free
     envVars:
       - key: NODE_ENV
         value: production
