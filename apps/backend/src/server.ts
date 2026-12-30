@@ -29,7 +29,10 @@ import {
   mapCadreRow,
   mapDetentionRow,
   mapMediaRow,
-  mapSosRow
+  mapSosRow,
+  mapDossierRow,
+  mapFieldTaskRow,
+  mapMessageRow
 } from './supabaseSync';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 4000;
@@ -1349,6 +1352,7 @@ function savePostsToDisk() {
 }
 function saveFieldTasksToDisk() {
   try { fs.writeFileSync(FIELDTASKS_PERSIST_FILE, JSON.stringify(dbStore.fieldTasks.slice(0, 300), null, 2), 'utf8'); } catch { }
+  void upsertTableToSupabase('field_tasks', dbStore.fieldTasks.slice(0, 100).map(mapFieldTaskRow));
 }
 function saveE10ToDisk() {
   try { fs.writeFileSync(E10_PERSIST_FILE, JSON.stringify(dbStore.e10Tallies.slice(0, 300), null, 2), 'utf8'); } catch { }
@@ -1395,6 +1399,7 @@ function saveMessagesToDisk() {
   } catch (e) {
     console.warn('[Persist] Could not save messages:', e);
   }
+  void upsertTableToSupabase('team_messages', dbStore.teamMessages.slice(-100).map(mapMessageRow));
 }
 
 function savePointsToDisk() {
@@ -1428,6 +1433,7 @@ function saveDossiersToDisk() {
   } catch (e) {
     console.warn('[Persist] Could not save dossiers:', e);
   }
+  void upsertTableToSupabase('adverse_dossiers', dbStore.dossiers.map(mapDossierRow));
 }
 
 // Strict allowlist for Awami League wings / associate organisations (ছাত্রলীগ, যুবলীগ ইত্যাদি)

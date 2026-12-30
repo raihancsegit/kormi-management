@@ -166,64 +166,139 @@ export function mapSosRow(s: any) {
   };
 }
 
+export function mapDossierRow(d: any) {
+  return {
+    id: d.id,
+    case_number: d.case_number || `CASE-${d.id}`,
+    unit_id: d.unit_id || 'unit-field',
+    unit_name_bn: d.unit_name_bn || 'তৃণমূল ইউনিট',
+    accused_person_name: d.accused_person_name || 'অজ্ঞাত',
+    accused_person_role: d.accused_person_role || null,
+    incident_type: d.incident_type || 'অভিযোগ',
+    incident_location: d.incident_location || null,
+    incident_date: d.incident_date || new Date().toISOString().split('T')[0],
+    description: d.description || '',
+    severity: d.severity || 'MEDIUM',
+    status: d.status || 'NEW',
+    is_anonymous: Boolean(d.is_anonymous),
+    complaint_category: d.complaint_category || 'ANTI_PARTY_SABOTAGE',
+    victim_name: d.victim_name || null,
+    division_name_bn: d.division_name_bn || null,
+    district_name_bn: d.district_name_bn || null,
+    upazila_name_bn: d.upazila_name_bn || null,
+    union_name_bn: d.union_name_bn || null,
+    village_name_bn: d.village_name_bn || null,
+    fir_or_gd_number: d.fir_or_gd_number || null,
+    evidence_files: Array.isArray(d.evidence_files) ? d.evidence_files : [],
+  };
+}
+
+export function mapFieldTaskRow(t: any) {
+  return {
+    id: t.id,
+    title: t.title || t.notes || 'মাঠ কার্যক্রম',
+    priority: t.priority || 'MEDIUM',
+    status: t.status || 'IN_PROGRESS',
+    assigned_to_unit: t.assigned_to_unit || t.unit_name_bn || 'তৃণমূল ইউনিট',
+    assigned_to_name: t.assigned_to_name || t.cadre_name || 'মাঠ কর্মী',
+    deadline: t.deadline || 'চলমান',
+    completion_pct: Number(t.completion_pct) || 0,
+    target_booths: Number(t.target_booths) || 0,
+    verified_booths: Number(t.verified_booths) || 0,
+    checkins: Array.isArray(t.checkins) ? t.checkins : [],
+  };
+}
+
+export function mapMessageRow(m: any) {
+  return {
+    id: m.id,
+    sender_id: m.sender_id,
+    sender_name: m.sender_name,
+    sender_role: m.sender_role || 'CADRE_VILLAGE',
+    receiver_id: m.receiver_id,
+    receiver_name: m.receiver_name || null,
+    is_broadcast: Boolean(m.is_broadcast),
+    text: m.text || '',
+    image_data_url: m.image_data_url || null,
+    audio_data_url: m.audio_data_url || null,
+    audio_duration_sec: Number(m.audio_duration_sec) || 0,
+  };
+}
+
+function applySupabaseTruth(targetArr: any[], sbRows: any[], normalize?: (r: any) => any) {
+  if (!Array.isArray(sbRows) || sbRows.length === 0) return;
+  const byId = new Map<string, any>();
+  for (const raw of sbRows) {
+    const row = normalize ? normalize(raw) : raw;
+    if (row?.id) byId.set(row.id, row);
+  }
+  // Update existing items in place from Supabase DB truth
+  for (let i = 0; i < targetArr.length; i++) {
+    const existing = targetArr[i];
+    if (existing?.id && byId.has(existing.id)) {
+      targetArr[i] = { ...existing, ...byId.get(existing.id) };
+      byId.delete(existing.id);
+    }
+  }
+  // Prepend/append any Supabase-only rows
+  for (const extra of byId.values()) {
+    targetArr.unshift(extra);
+  }
+}
+
 export async function initSupabaseSync(dbStore: any): Promise<void> {
   if (!isSupabaseSyncEnabled()) {
     console.log('[SupabaseSync] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — using local disk store.');
     return;
   }
-  console.log('[SupabaseSync] Connecting to Supabase:', SUPABASE_URL);
+  console.log('[SupabaseSync] Connecting to Supabase (DB Authoritative):', SUPABASE_URL);
   try {
-    const [sbUsers, sbDetentions, sbMedia, sbSos] = await Promise.all([
+    const [sbUsers, sbDetentions, sbMedia, sbSos, sbDossiers, sbTasks, sbMessages] = await Promise.all([
       fetchTable('cadre_users'),
       fetchTable('detention_records'),
       fetchTable('social_monitor_entries'),
       fetchTable('sos_alerts'),
+      fetchTable('adverse_dossiers'),
+      fetchTable('field_tasks'),
+      fetchTable('team_messages'),
     ]);
 
-    // Merge Supabase rows into dbStore (Supabase wins for existing IDs if newer, and add any Supabase-only rows)
     const localUsers: any[] = dbStore.getUsers();
-    const localUserIds = new Set(localUsers.map((u) => u.id));
-    for (const su of sbUsers) {
-      if (!localUserIds.has(su.id)) {
-        localUsers.push({
-          ...su,
-          approval_status: su.approval_status || (su.is_verified ? 'APPROVED' : 'PENDING'),
-        });
-      }
-    }
-    if (localUsers.length > sbUsers.length) {
+    if (sbUsers.length > 0) {
+      applySupabaseTruth(localUsers, sbUsers, (su) => ({
+        ...su,
+        approval_status: su.approval_status || (su.is_verified ? 'APPROVED' : 'PENDING'),
+      }));
+    } else if (localUsers.length > 0) {
       await upsertTableToSupabase('cadre_users', localUsers.map(mapCadreRow));
     }
 
     const localDets: any[] = dbStore.getDetentionRecords();
-    const localDetIds = new Set(localDets.map((d) => d.id));
-    for (const sd of sbDetentions) {
-      if (!localDetIds.has(sd.id)) localDets.push(sd);
-    }
-    if (localDets.length > sbDetentions.length) {
-      await upsertTableToSupabase('detention_records', localDets.map(mapDetentionRow));
-    }
+    if (sbDetentions.length > 0) applySupabaseTruth(localDets, sbDetentions);
+    else if (localDets.length > 0) await upsertTableToSupabase('detention_records', localDets.map(mapDetentionRow));
 
     const localMedia: any[] = dbStore.getSocialMonitorEntries();
-    const localMediaIds = new Set(localMedia.map((m) => m.id));
-    for (const sm of sbMedia) {
-      if (!localMediaIds.has(sm.id)) localMedia.push(sm);
-    }
-    if (localMedia.length > sbMedia.length) {
-      await upsertTableToSupabase('social_monitor_entries', localMedia.slice(0, 500).map(mapMediaRow));
-    }
+    if (sbMedia.length > 0) applySupabaseTruth(localMedia, sbMedia);
+    else if (localMedia.length > 0) await upsertTableToSupabase('social_monitor_entries', localMedia.slice(0, 500).map(mapMediaRow));
 
     const localSos: any[] = dbStore.getSosAlerts();
-    const localSosIds = new Set(localSos.map((s) => s.id));
-    for (const ss of sbSos) {
-      if (!localSosIds.has(ss.id)) localSos.push(ss);
-    }
-    if (localSos.length > sbSos.length) {
-      await upsertTableToSupabase('sos_alerts', localSos.map(mapSosRow));
-    }
+    if (sbSos.length > 0) applySupabaseTruth(localSos, sbSos);
+    else if (localSos.length > 0) await upsertTableToSupabase('sos_alerts', localSos.map(mapSosRow));
+
+    const localDossiers: any[] = dbStore.dossiers;
+    if (sbDossiers.length > 0) applySupabaseTruth(localDossiers, sbDossiers);
+    else if (localDossiers.length > 0) await upsertTableToSupabase('adverse_dossiers', localDossiers.map(mapDossierRow));
+
+    const localTasks: any[] = dbStore.fieldTasks;
+    if (sbTasks.length > 0) applySupabaseTruth(localTasks, sbTasks);
+    else if (localTasks.length > 0) await upsertTableToSupabase('field_tasks', localTasks.map(mapFieldTaskRow));
+
+    const localMsgs: any[] = dbStore.teamMessages;
+    if (sbMessages.length > 0) applySupabaseTruth(localMsgs, sbMessages);
+    else if (localMsgs.length > 0) await upsertTableToSupabase('team_messages', localMsgs.slice(-200).map(mapMessageRow));
 
     console.log(
-      `[SupabaseSync] Synced -> Users: ${localUsers.length}, Detentions: ${localDets.length}, Media: ${localMedia.length}, SOS: ${localSos.length}`
+      `[SupabaseSync] Authoritative Sync Done -> Users: ${localUsers.length}, Detentions: ${localDets.length}, Media: ${localMedia.length}, SOS: ${localSos.length}, Dossiers: ${localDossiers.length}, Tasks: ${localTasks.length}, Messages: ${localMsgs.length}`
     );
   } catch (err: any) {
     console.warn('[SupabaseSync] Initial sync error:', err?.message || err);
