@@ -17,6 +17,7 @@ import {
 import { DashboardKPIs, GeoUnit, AdverseDossier, FieldTaskReport, CadreUser } from '@kormi/shared-types';
 import { api } from '@/lib/api';
 import { PaginationBar } from './PaginationBar';
+import type { WebTabType } from './Sidebar';
 
 interface OverviewCockpitProps {
   kpis: DashboardKPIs;
@@ -27,6 +28,7 @@ interface OverviewCockpitProps {
   currentUser?: CadreUser;
   onNavigateToDossier: (dossierId: string) => void;
   onNavigateToCadres: () => void;
+  onNavigateTab?: (tab: WebTabType) => void;
 }
 
 export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
@@ -38,6 +40,7 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
   currentUser,
   onNavigateToDossier,
   onNavigateToCadres,
+  onNavigateTab,
 }) => {
   const [dossierPage, setDossierPage] = useState(1);
   const [taskPage, setTaskPage] = useState(1);
@@ -82,26 +85,46 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('cadres')}
+              className="text-left rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-emerald-500/50 p-3 transition cursor-pointer"
+            >
               <div className="text-[10px] text-slate-400 font-bold">🟢 এখন অনলাইনে</div>
               <div className="text-lg font-black text-emerald-400 mt-0.5">{briefing.online_now} জন</div>
-            </div>
-            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('cadres')}
+              className="text-left rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-cyan-500/50 p-3 transition cursor-pointer"
+            >
               <div className="text-[10px] text-slate-400 font-bold">🆕 ২৪ ঘণ্টায় নতুন কর্মী</div>
               <div className="text-lg font-black text-cyan-300 mt-0.5">+{briefing.new_cadres_24h} জন</div>
-            </div>
-            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('cadres')}
+              className="text-left rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-amber-500/50 p-3 transition cursor-pointer"
+            >
               <div className="text-[10px] text-slate-400 font-bold">⏳ অনুমোদন বাকি</div>
               <div className="text-lg font-black text-amber-300 mt-0.5">{briefing.pending_approvals} জন</div>
-            </div>
-            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3">
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('dossiers')}
+              className="text-left rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-rose-500/50 p-3 transition cursor-pointer"
+            >
               <div className="text-[10px] text-slate-400 font-bold">🚨 ২৪ ঘণ্টায় নতুন রিপোর্ট</div>
               <div className="text-lg font-black text-rose-400 mt-0.5">{briefing.new_dossiers_24h}টি</div>
-            </div>
-            <div className="rounded-xl bg-obsidian-950/80 border border-slate-800 p-3 col-span-2 sm:col-span-1">
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('gismap')}
+              className="text-left rounded-xl bg-obsidian-950/80 border border-slate-800 hover:border-orange-500/50 p-3 col-span-2 sm:col-span-1 transition cursor-pointer"
+            >
               <div className="text-[10px] text-slate-400 font-bold">⚠️ সর্বাধিক রিপোর্টেড এলাকা</div>
               <div className="text-xs font-black text-orange-300 mt-1 truncate">{briefing.top_alert_area}</div>
-            </div>
+            </button>
           </div>
         </div>
       )}
@@ -165,7 +188,11 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
       {/* 4 Global LIVE Computed KPI Cards (ZERO STATIC NUMBERS!) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 1: Total Cadres */}
-        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('cadres')}
+          className="text-left glass-card glass-card-hover p-5 rounded-2xl transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400">মোট নিবন্ধিত কর্মী</span>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -182,12 +209,16 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            লাইভ ডেটাবেজে সক্রিয় ও অনুমোদিত: {kpis.online_cadres_count.toLocaleString()} জন
+            লাইভ ডেটাবেজে সক্রিয় ও অনুমোদিত: {kpis.online_cadres_count.toLocaleString()} জন →
           </p>
-        </div>
+        </button>
 
         {/* Card 2: Live Field Programs */}
-        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('feed')}
+          className="text-left glass-card glass-card-hover p-5 rounded-2xl transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400">লাইভ ফিল্ড রিপোর্ট ও ইভেন্ট</span>
             <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
@@ -204,12 +235,16 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            মোট জমা হওয়া GPS রিপোর্ট ও QR ইভেন্ট সংখ্যা
+            মোট জমা হওয়া GPS রিপোর্ট ও QR ইভেন্ট সংখ্যা →
           </p>
-        </div>
+        </button>
 
         {/* Card 3: Pending Dossiers */}
-        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('dossiers')}
+          className="text-left glass-card glass-card-hover p-5 rounded-2xl transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400">অভিযোগ ও অন্তর্ঘাত ডসিয়ার</span>
             <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
@@ -225,12 +260,16 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            অমীমাংসিত অভিযোগ ও সক্রিয় SOS অ্যালার্ট (লাইভ)
+            অমীমাংসিত অভিযোগ ও সক্রিয় SOS অ্যালার্ট →
           </p>
-        </div>
+        </button>
 
         {/* Card 4: Live Booth & E-10 Tracking */}
-        <div className="glass-card glass-card-hover p-5 rounded-2xl transition-all">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('tally')}
+          className="text-left glass-card glass-card-hover p-5 rounded-2xl transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400">বুথ টার্নআউট ও E-10 ট্যালি</span>
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
@@ -246,9 +285,45 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
             </span>
           </div>
           <p className="text-[11px] text-slate-500 mt-2">
-            জমা দেওয়া লাইভ বুথ পরিবার ও কেন্দ্র ফলাফল অনুযায়ী
+            জমা দেওয়া লাইভ বুথ পরিবার ও কেন্দ্র ফলাফল →
           </p>
-        </div>
+        </button>
+      </div>
+
+      {/* Quick Navigation Strip for Core Modules */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('detention')}
+          className="glass-card glass-card-hover p-3.5 rounded-2xl border border-amber-500/30 text-left cursor-pointer transition-all"
+        >
+          <p className="text-[11px] text-amber-300 font-bold">🏛️ কারাবন্দি ও পুনঃগ্রেপ্তার</p>
+          <p className="text-xs text-slate-300 mt-1">তালিকা, রিমান্ড ও জেলা ফিল্টার →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('martyrs')}
+          className="glass-card glass-card-hover p-3.5 rounded-2xl border border-rose-500/30 text-left cursor-pointer transition-all"
+        >
+          <p className="text-[11px] text-rose-300 font-bold">🕊️ শহীদ ও নিহত তালিকা</p>
+          <p className="text-xs text-slate-300 mt-1">জেলা-ভিত্তিক ও প্রোফাইল কার্ড →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('media')}
+          className="glass-card glass-card-hover p-3.5 rounded-2xl border border-cyan-500/30 text-left cursor-pointer transition-all"
+        >
+          <p className="text-[11px] text-cyan-300 font-bold">📢 সোশ্যাল মিডিয়া ট্র্যাকার</p>
+          <p className="text-xs text-slate-300 mt-1">লাইভ স্ক্যান ও ব্রিফিং →</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.('partyops')}
+          className="glass-card glass-card-hover p-3.5 rounded-2xl border border-emerald-500/30 text-left cursor-pointer transition-all"
+        >
+          <p className="text-[11px] text-emerald-300 font-bold">✨ ফান্ড, রক্ত ও QR অপস</p>
+          <p className="text-xs text-slate-300 mt-1">তহবিল, ব্লাড SOS ও জরিপ →</p>
+        </button>
       </div>
 
       {/* Main Grid: Division Performance Matrix & Recent Dossiers Feed */}

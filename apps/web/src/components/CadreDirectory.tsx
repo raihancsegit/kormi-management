@@ -1666,6 +1666,21 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </button>
 
                 <button
+                  onClick={async () => {
+                    if (!window.confirm(`${activeCadreForModal.full_name}-এর গোপন পিন রিসেট করে ডিফল্ট "1234" করতে চান?`)) return;
+                    const updated = await api.updateCadre(activeCadreForModal.id, { login_pin_hash: '' } as any);
+                    if (updated) {
+                      onUpdateStatus(activeCadreForModal.id, updated);
+                      setDetentionNotice(`🔑 ${activeCadreForModal.full_name}-এর পিন রিসেট করে "1234" করা হয়েছে।`);
+                      setTimeout(() => setDetentionNotice(null), 4000);
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                >
+                  🔑 পিন রিসেট (1234)
+                </button>
+
+                <button
                   onClick={() => {
                     if (!editingCadre) {
                       setEditFullName(activeCadreForModal.full_name || '');

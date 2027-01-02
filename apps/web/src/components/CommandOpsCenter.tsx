@@ -208,34 +208,34 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
       {/* KPI Strip */}
       {totals && (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          <div className="glass-card p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/20">
+          <button type="button" onClick={() => onNavigateTab?.('radio')} className="text-left glass-card p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/20 hover:border-rose-400 transition cursor-pointer">
             <div className="text-[11px] text-rose-300 font-bold">সক্রিয় SOS</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.active_sos}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-amber-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('detention')} className="text-left glass-card p-3.5 rounded-xl border border-amber-500/30 hover:border-amber-400 transition cursor-pointer">
             <div className="text-[11px] text-amber-300 font-bold">কারাবন্দি / মামলা</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.total_detentions}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-rose-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('martyrs')} className="text-left glass-card p-3.5 rounded-xl border border-rose-500/30 hover:border-rose-400 transition cursor-pointer">
             <div className="text-[11px] text-rose-300 font-bold">শহীদ পরিবার</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.total_martyrs}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-orange-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('detention')} className="text-left glass-card p-3.5 rounded-xl border border-orange-500/30 hover:border-orange-400 transition cursor-pointer">
             <div className="text-[11px] text-orange-300 font-bold">আহত কর্মী</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.total_injured}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-cyan-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('legal')} className="text-left glass-card p-3.5 rounded-xl border border-cyan-500/30 hover:border-cyan-400 transition cursor-pointer">
             <div className="text-[11px] text-cyan-300 font-bold">৩ দিনে হাজিরা</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.upcoming_hearings_3d}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-emerald-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('partyops')} className="text-left glass-card p-3.5 rounded-xl border border-emerald-500/30 hover:border-emerald-400 transition cursor-pointer">
             <div className="text-[11px] text-emerald-300 font-bold">পেন্ডিং সহায়তা</div>
             <div className="text-lg font-black text-white mt-1">৳{totals.pending_aid_bdt.toLocaleString()}</div>
-          </div>
-          <div className="glass-card p-3.5 rounded-xl border border-indigo-500/30">
+          </button>
+          <button type="button" onClick={() => onNavigateTab?.('media')} className="text-left glass-card p-3.5 rounded-xl border border-indigo-500/30 hover:border-indigo-400 transition cursor-pointer">
             <div className="text-[11px] text-indigo-300 font-bold">মিডিয়া ডসিয়ার</div>
             <div className="text-2xl font-black text-white mt-0.5">{totals.total_media_dossiers}</div>
-          </div>
+          </button>
         </div>
       )}
 

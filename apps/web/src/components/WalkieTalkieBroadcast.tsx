@@ -401,9 +401,26 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
       {/* SECTION 2: LIVE SOS PANIC ALERTS & EMERGENCY BROADCASTER */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="glass-card p-5 rounded-2xl border border-rose-500/30 space-y-3">
-          <h3 className="text-sm font-black text-rose-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> লাইভ মোবাইল SOS প্যানিক অ্যালার্ট ({sosAlerts.length})
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" /> লাইভ মোবাইল SOS প্যানিক অ্যালার্ট ({sosAlerts.length})
+            </h3>
+            {sosAlerts.some((s) => s.status === 'RESOLVED') && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const resolved = sosAlerts.filter((s) => s.status === 'RESOLVED');
+                  for (const item of resolved) {
+                    await api.deleteSosAlert(item.id);
+                  }
+                  setSosAlerts((prev) => prev.filter((s) => s.status !== 'RESOLVED'));
+                }}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white text-[11px] font-bold whitespace-nowrap"
+              >
+                🗑️ সমাধানকৃত মুছুন
+              </button>
+            )}
+          </div>
           {sosAlerts.length === 0 ? (
             <p className="text-xs text-slate-400 py-6 text-center">
               এই মুহূর্তে কোনো জরুরি SOS অ্যালার্ট নেই। কোনো কর্মী মোবাইল থেকে SOS, ডিকয় পিন বা "সাহায্য লাগবে" চাপলে সাথে সাথে GPS লোকেশনসহ এখানে দেখা যাবে।

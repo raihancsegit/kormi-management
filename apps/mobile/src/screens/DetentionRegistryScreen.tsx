@@ -15,6 +15,7 @@ import {
   SafeAreaView,
   Image,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   CadreUser,
   DetentionDocument,
@@ -189,15 +190,31 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
       mineOnly: filterMode === 'MINE',
       query: searchQ,
     });
-    setRecords(res.items);
-    setSummary({ ...res.summary, martyrs_count: res.summary.martyrs_count ?? 0 });
+    if (res.items.length > 0) {
+      setRecords(res.items);
+      setSummary({ ...res.summary, martyrs_count: res.summary.martyrs_count ?? 0 });
+      AsyncStorage.setItem(`detention_cache_${currentUser.id}`, JSON.stringify(res.items)).catch(() => {});
+    } else {
+      try {
+        const cached = await AsyncStorage.getItem(`detention_cache_${currentUser.id}`);
+        if (cached && filterMode === 'ALL' && !searchQ) setRecords(JSON.parse(cached));
+      } catch {}
+    }
     if (res.kormi_leaderboard) setKormiLeaderboard(res.kormi_leaderboard);
 
     const martyrRes = await mobileApi.getDetentions({
       requesterId: currentUser.id,
       status: 'MARTYR_DECEASED',
     });
-    setMartyrRecords(martyrRes.items || []);
+    if (martyrRes.items && martyrRes.items.length > 0) {
+      setMartyrRecords(martyrRes.items);
+      AsyncStorage.setItem(`martyr_cache_${currentUser.id}`, JSON.stringify(martyrRes.items)).catch(() => {});
+    } else {
+      try {
+        const cachedM = await AsyncStorage.getItem(`martyr_cache_${currentUser.id}`);
+        if (cachedM) setMartyrRecords(JSON.parse(cachedM));
+      } catch {}
+    }
 
     const mRes = await mobileApi.getMediaDossiers(currentUser.id);
     setMediaDossiers(mRes.items);

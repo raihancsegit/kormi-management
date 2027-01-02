@@ -518,6 +518,7 @@ function DashboardInner() {
               currentUser={user}
               onNavigateToDossier={handleNavigateToDossier}
               onNavigateToCadres={() => setActiveTab('cadres')}
+              onNavigateTab={setActiveTab}
             />
           )}
 
