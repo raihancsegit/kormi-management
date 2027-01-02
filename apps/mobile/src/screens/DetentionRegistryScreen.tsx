@@ -179,12 +179,12 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
         filterMode === 'MARTYR'
           ? 'MARTYR_DECEASED'
           : filterMode === 'REMAND'
-          ? 'ON_REMAND'
-          : filterMode === 'JAIL'
-          ? 'IN_JAIL'
-          : filterMode === 'BAIL'
-          ? 'BAIL_GRANTED_RELEASED'
-          : 'ALL',
+            ? 'ON_REMAND'
+            : filterMode === 'JAIL'
+              ? 'IN_JAIL'
+              : filterMode === 'BAIL'
+                ? 'BAIL_GRANTED_RELEASED'
+                : 'ALL',
       repeatOnly: filterMode === 'REPEAT',
       mineOnly: filterMode === 'MINE',
       query: searchQ,
@@ -424,8 +424,8 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           {myRank >= 7
             ? 'সারাদেশ (কেন্দ্রীয় সেল)'
             : myRank >= 2
-            ? 'আপনার অনুমোদিত এলাকা'
-            : 'শুধু আপনার নিজের রিপোর্ট'}
+              ? 'আপনার অনুমোদিত এলাকা'
+              : 'শুধু আপনার নিজের রিপোর্ট'}
         </Text>
         <TouchableOpacity
           onPress={() => setPanicDisguise(true)}
@@ -538,6 +538,18 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
 
         return (
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 10 }}>
+            <TouchableOpacity
+              onPress={() => {
+                setStatus('MARTYR_DECEASED');
+                setShowCreate(true);
+              }}
+              style={[styles.reportCtaBtn, { backgroundColor: '#be123c' }]}
+            >
+              <Text style={styles.reportCtaBtnText}>
+                ➕ নতুন শহীদ / নিহত কর্মীর তথ্য জমা দিন
+              </Text>
+            </TouchableOpacity>
+
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={[styles.kpiBox, { borderColor: 'rgba(244, 63, 94, 0.4)' }]}>
                 <Text style={[styles.kpiNum, { color: '#fb7185' }]}>{martyrRecords.length}</Text>
@@ -630,13 +642,35 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                 const ep = rec.episodes?.[0];
                 return (
                   <View key={rec.id} style={[styles.card, { borderColor: 'rgba(244, 63, 94, 0.35)' }]}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                      {rec.photo_url ? (
+                        <Image
+                          source={{ uri: rec.photo_url }}
+                          style={{ width: 46, height: 46, borderRadius: 10, borderWidth: 1, borderColor: '#f43f5e' }}
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            width: 46,
+                            height: 46,
+                            borderRadius: 10,
+                            backgroundColor: 'rgba(190, 18, 60, 0.25)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(244, 63, 94, 0.45)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 20 }}>🕊️</Text>
+                        </View>
+                      )}
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: isLight ? '#0f172a' : '#f8fafc', fontSize: 14, fontWeight: '900' }}>
                           {rec.full_name}
                         </Text>
                         <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 11, marginTop: 2 }}>
-                          {rec.designation_bn || 'দলীয় কর্মী'} • {rec.unit_name_bn || rec.district_name_bn}
+                          {rec.designation_bn || 'দলীয় কর্মী'}
+                          {rec.father_name_bn ? ` • পিতা: ${rec.father_name_bn}` : ''} • {rec.unit_name_bn || rec.district_name_bn}
                         </Text>
                       </View>
                       <View style={{ backgroundColor: '#be123c', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
@@ -658,6 +692,47 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
                         {ep.notes_bn}
                       </Text>
                     ) : null}
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                      {rec.news_url ? (
+                        <TouchableOpacity
+                          onPress={() => Linking.openURL(rec.news_url!)}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 8,
+                            backgroundColor: '#0e7490',
+                          }}
+                        >
+                          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>📰 সংবাদ সূত্র</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      <TouchableOpacity
+                        onPress={() => {
+                          const msg = [
+                            `🕊️ বিনম্র শ্রদ্ধাঞ্জলি — শহীদ / নিহত নেতা-কর্মী`,
+                            `নাম: ${rec.full_name}`,
+                            `পদবি: ${rec.designation_bn || 'দলীয় কর্মী'}`,
+                            `এলাকা: ${rec.unit_name_bn || rec.district_name_bn}`,
+                            ep?.arrested_at ? `তারিখ: ${ep.arrested_at}` : '',
+                            rec.current_jail_bn || ep?.arrest_location_bn
+                              ? `স্থান/হাসপাতাল: ${rec.current_jail_bn || ep?.arrest_location_bn}`
+                              : '',
+                            ep?.notes_bn ? `বিবরণ: ${ep.notes_bn}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join('\n');
+                          Share.share({ message: msg });
+                        }}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 8,
+                          backgroundColor: '#1e293b',
+                        }}
+                      >
+                        <Text style={{ color: '#f8fafc', fontSize: 11, fontWeight: '800' }}>📤 শেয়ার করুন</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 );
               })
@@ -803,287 +878,287 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
       )}
 
       {activeTab === 'detentions' && (
-      <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 12 }}>
-        {/* KPI Summary Row */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <View style={[styles.kpiBox, { borderColor: '#f59e0b66' }]}>
-            <Text style={styles.kpiNum}>{summary.currently_in_jail}</Text>
-            <Text style={styles.kpiLbl}>🏛️ কারাগারে</Text>
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 12 }}>
+          {/* KPI Summary Row */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View style={[styles.kpiBox, { borderColor: '#f59e0b66' }]}>
+              <Text style={styles.kpiNum}>{summary.currently_in_jail}</Text>
+              <Text style={styles.kpiLbl}>🏛️ কারাগারে</Text>
+            </View>
+            <View style={[styles.kpiBox, { borderColor: '#e11d4866' }]}>
+              <Text style={[styles.kpiNum, { color: '#e11d48' }]}>{summary.on_remand}</Text>
+              <Text style={styles.kpiLbl}>🚨 রিমান্ডে</Text>
+            </View>
+            <View style={[styles.kpiBox, { borderColor: '#dc262666' }]}>
+              <Text style={[styles.kpiNum, { color: '#dc2626' }]}>{summary.repeat_detainees}</Text>
+              <Text style={styles.kpiLbl}>🔴 ২+ বার গ্রেপ্তার</Text>
+            </View>
+            <View style={[styles.kpiBox, { borderColor: '#0284c766' }]}>
+              <Text style={[styles.kpiNum, { color: '#0284c7' }]}>{summary.upcoming_hearings_7d}</Text>
+              <Text style={styles.kpiLbl}>📅 আসন্ন হাজিরা</Text>
+            </View>
           </View>
-          <View style={[styles.kpiBox, { borderColor: '#e11d4866' }]}>
-            <Text style={[styles.kpiNum, { color: '#e11d48' }]}>{summary.on_remand}</Text>
-            <Text style={styles.kpiLbl}>🚨 রিমান্ডে</Text>
-          </View>
-          <View style={[styles.kpiBox, { borderColor: '#dc262666' }]}>
-            <Text style={[styles.kpiNum, { color: '#dc2626' }]}>{summary.repeat_detainees}</Text>
-            <Text style={styles.kpiLbl}>🔴 ২+ বার গ্রেপ্তার</Text>
-          </View>
-          <View style={[styles.kpiBox, { borderColor: '#0284c766' }]}>
-            <Text style={[styles.kpiNum, { color: '#0284c7' }]}>{summary.upcoming_hearings_7d}</Text>
-            <Text style={styles.kpiLbl}>📅 আসন্ন হাজিরা</Text>
-          </View>
-        </View>
 
-        {/* Report New Arrest CTA */}
-        <TouchableOpacity
-          style={styles.reportCtaBtn}
-          onPress={() => {
-            setCreateStep(1);
-            setShowGeoPicker(false);
-            setShowCreate(true);
-          }}
-        >
-          <Text style={styles.reportCtaBtnText}>
-            ➕ নতুন গ্রেপ্তার / রিমান্ড / কারাবন্দি রিপোর্ট করুন
-          </Text>
-        </TouchableOpacity>
-
-        {/* Filter Chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
-          {(
-            [
-              { id: 'ALL', label: `সব (${summary.total_records})` },
-              { id: 'MARTYR', label: `🕊️ শহীদ / নিহত (${summary.martyrs_count ?? 0})` },
-              { id: 'MINE', label: `📝 আমার জমা দেওয়া (${summary.my_submissions})` },
-              { id: 'REPEAT', label: `🔴 ২+ বার পুনঃগ্রেপ্তার (${summary.repeat_detainees})` },
-              { id: 'REMAND', label: `🚨 রিমান্ডে (${summary.on_remand})` },
-              { id: 'JAIL', label: `🏛️ জেলে (${summary.currently_in_jail})` },
-              { id: 'BAIL', label: '✅ জামিনে মুক্ত' },
-            ] as const
-          ).map((f) => (
-            <TouchableOpacity
-              key={f.id}
-              style={[styles.chip, filterMode === f.id && styles.chipActive]}
-              onPress={() => setFilterMode(f.id)}
-            >
-              <Text style={[styles.chipText, filterMode === f.id && styles.chipTextActive]}>
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        <TextInput
-          style={styles.input}
-          placeholder="কর্মীর নাম, থানা, কারাগার বা মামলা নং খুঁজুন..."
-          placeholderTextColor="#64748b"
-          value={searchQ}
-          onChangeText={setSearchQ}
-        />
-
-        {records.length === 0 ? (
-          <View style={styles.card}>
-            <Text style={styles.subText}>
-              আপনার অনুমোদিত সীমানায় এই ফিল্টারে কোনো কারাবন্দি রেকর্ড পাওয়া যায়নি। নতুন কেউ গ্রেপ্তার হলে উপরের লাল বাটনে চাপ দিয়ে রিপোর্ট করুন।
+          {/* Report New Arrest CTA */}
+          <TouchableOpacity
+            style={styles.reportCtaBtn}
+            onPress={() => {
+              setCreateStep(1);
+              setShowGeoPicker(false);
+              setShowCreate(true);
+            }}
+          >
+            <Text style={styles.reportCtaBtnText}>
+              ➕ নতুন গ্রেপ্তার / রিমান্ড / কারাবন্দি রিপোর্ট করুন
             </Text>
-          </View>
-        ) : (
-          <>
-          {records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((rec) => {
-            const st = STATUS_LABEL[rec.current_status] || STATUS_LABEL.IN_JAIL;
-            const isOpen = expandedId === rec.id;
-            const latest = rec.episodes[rec.episodes.length - 1];
-            return (
-              <View
-                key={rec.id}
-                style={[
-                  styles.card,
-                  (rec.arrest_count >= 2 || rec.current_status === 'ON_REMAND') && {
-                    borderColor: '#e11d4866',
-                    borderWidth: 1.5,
-                  },
-                ]}
+          </TouchableOpacity>
+
+          {/* Filter Chips */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+            {(
+              [
+                { id: 'ALL', label: `সব (${summary.total_records})` },
+                { id: 'MARTYR', label: `🕊️ শহীদ / নিহত (${summary.martyrs_count ?? 0})` },
+                { id: 'MINE', label: `📝 আমার জমা দেওয়া (${summary.my_submissions})` },
+                { id: 'REPEAT', label: `🔴 ২+ বার পুনঃগ্রেপ্তার (${summary.repeat_detainees})` },
+                { id: 'REMAND', label: `🚨 রিমান্ডে (${summary.on_remand})` },
+                { id: 'JAIL', label: `🏛️ জেলে (${summary.currently_in_jail})` },
+                { id: 'BAIL', label: '✅ জামিনে মুক্ত' },
+              ] as const
+            ).map((f) => (
+              <TouchableOpacity
+                key={f.id}
+                style={[styles.chip, filterMode === f.id && styles.chipActive]}
+                onPress={() => setFilterMode(f.id)}
               >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.nameText}>{rec.full_name}</Text>
-                    <Text style={styles.subText}>
-                      {rec.designation_bn} • 📍 {rec.unit_name_bn}
-                    </Text>
-                    <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 2 }}>
-                      রিপোর্টকারী: {rec.reported_by_name}
-                      {rec.reported_by_id === currentUser.id ? ' • ✅ আপনার জমাকৃত' : ''}
-                    </Text>
-                  </View>
-                  <View
-                    style={{
-                      backgroundColor: rec.arrest_count >= 2 ? '#dc2626' : '#0f766e',
-                      paddingHorizontal: 9,
-                      paddingVertical: 4,
-                      borderRadius: 99,
-                    }}
-                  >
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
-                      🔁 {rec.arrest_count} বার গ্রেপ্তার
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                  <View style={{ backgroundColor: st.color, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 }}>
-                    <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{st.text}</Text>
-                  </View>
-                  {Boolean(rec.next_hearing_date) && (
-                    <View style={styles.infoBadge}>
-                      <Text style={styles.infoBadgeText}>📅 হাজিরা: {rec.next_hearing_date}</Text>
-                    </View>
-                  )}
-                </View>
-
-                <Text style={[styles.subText, { marginTop: 8 }]}>
-                  🏛️ {rec.current_jail_bn || latest?.thana_or_agency_bn || 'অবস্থান প্রক্রিয়াধীন'}
-                  {latest?.case_fir_no ? ` • 📄 ${latest.case_fir_no}` : ''}
+                <Text style={[styles.chipText, filterMode === f.id && styles.chipTextActive]}>
+                  {f.label}
                 </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-                {Boolean(rec.assigned_lawyer_bn) && (
-                  <TouchableOpacity
-                    onPress={() => rec.lawyer_phone && Linking.openURL(`tel:${rec.lawyer_phone}`).catch(() => {})}
-                    style={{ marginTop: 4 }}
-                  >
-                    <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '800' }}>
-                      ⚖️ আইনজীবী: {rec.assigned_lawyer_bn} {rec.lawyer_phone ? `(${rec.lawyer_phone} 📞)` : ''}
-                    </Text>
-                  </TouchableOpacity>
-                )}
+          <TextInput
+            style={styles.input}
+            placeholder="কর্মীর নাম, থানা, কারাগার বা মামলা নং খুঁজুন..."
+            placeholderTextColor="#64748b"
+            value={searchQ}
+            onChangeText={setSearchQ}
+          />
 
-                {/* Action Row */}
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
-                  <TouchableOpacity
-                    style={[styles.smallBtn, { backgroundColor: '#dc2626', flex: 1 }]}
-                    onPress={() => {
-                      setReArrestTarget(rec);
-                      setEpJail(rec.current_jail_bn || '');
-                    }}
+          {records.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.subText}>
+                আপনার অনুমোদিত সীমানায় এই ফিল্টারে কোনো কারাবন্দি রেকর্ড পাওয়া যায়নি। নতুন কেউ গ্রেপ্তার হলে উপরের লাল বাটনে চাপ দিয়ে রিপোর্ট করুন।
+              </Text>
+            </View>
+          ) : (
+            <>
+              {records.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((rec) => {
+                const st = STATUS_LABEL[rec.current_status] || STATUS_LABEL.IN_JAIL;
+                const isOpen = expandedId === rec.id;
+                const latest = rec.episodes[rec.episodes.length - 1];
+                return (
+                  <View
+                    key={rec.id}
+                    style={[
+                      styles.card,
+                      (rec.arrest_count >= 2 || rec.current_status === 'ON_REMAND') && {
+                        borderColor: '#e11d4866',
+                        borderWidth: 1.5,
+                      },
+                    ]}
                   >
-                    <Text style={styles.smallBtnText}>🔴 + পুনঃগ্রেপ্তার</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.smallBtn, { backgroundColor: '#006A4E', flex: 1 }]}
-                    onPress={() => setExpandedId(isOpen ? null : rec.id)}
-                  >
-                    <Text style={styles.smallBtnText}>
-                      {isOpen ? '▲ বন্ধ করুন' : `📜 টাইমলাইন (${rec.episodes.length})`}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.smallBtn, { backgroundColor: '#0284c7', paddingHorizontal: 10 }]}
-                    onPress={() => handleShareLawyerBrief(rec)}
-                  >
-                    <Text style={styles.smallBtnText}>📤</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Expanded Repeat-Arrest Timeline */}
-                {isOpen && (
-                  <View style={{ marginTop: 12, gap: 8 }}>
-                    {rec.episodes.map((ep) => (
-                      <View key={ep.episode_no} style={styles.episodeBox}>
-                        <Text style={styles.episodeTitle}>
-                          #{ep.episode_no}ম বার গ্রেপ্তার • {ep.arrested_at}{' '}
-                          {ep.released_at ? `→ মুক্তি: ${ep.released_at}` : '(চলমান)'}
-                        </Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.nameText}>{rec.full_name}</Text>
                         <Text style={styles.subText}>
-                          🚔 {ep.thana_or_agency_bn} • 📍 {ep.arrest_location_bn}
+                          {rec.designation_bn} • 📍 {rec.unit_name_bn}
                         </Text>
-                        <Text style={styles.subText}>
-                          📄 মামলা: {ep.case_fir_no} {ep.sections_bn ? `(${ep.sections_bn})` : ''}
+                        <Text style={{ color: '#94a3b8', fontSize: 10, marginTop: 2 }}>
+                          রিপোর্টকারী: {rec.reported_by_name}
+                          {rec.reported_by_id === currentUser.id ? ' • ✅ আপনার জমাকৃত' : ''}
                         </Text>
-                        {ep.was_jailgate_rearrest && (
-                          <Text style={{ color: '#dc2626', fontSize: 10.5, fontWeight: '900', marginTop: 2 }}>
-                            🔴 জেলগেট থেকে পুনঃগ্রেপ্তার / শ্যোন অ্যারেস্ট
-                          </Text>
-                        )}
-                        {Boolean(ep.notes_bn) && (
-                          <Text style={[styles.subText, { marginTop: 3 }]}>📝 {ep.notes_bn}</Text>
-                        )}
                       </View>
-                    ))}
+                      <View
+                        style={{
+                          backgroundColor: rec.arrest_count >= 2 ? '#dc2626' : '#0f766e',
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 99,
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
+                          🔁 {rec.arrest_count} বার গ্রেপ্তার
+                        </Text>
+                      </View>
+                    </View>
 
-                    {/* AES-256 Encrypted Legal Document Vault */}
-                    <View style={[styles.episodeBox, { borderColor: '#0284c766' }]}>
-                      <Text style={styles.episodeTitle}>
-                        🔐 এনক্রিপ্টেড ডকুমেন্ট ভল্ট ({(rec.documents || []).length}টি নথি)
-                      </Text>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5, marginVertical: 6 }}>
-                        {(
-                          [
-                            { id: 'FIR', label: 'FIR / এজাহার' },
-                            { id: 'BAIL_ORDER', label: 'জামিননামা' },
-                            { id: 'CHARGESHEET', label: 'চার্জশিট' },
-                            { id: 'MEDICAL', label: 'মেডিকেল' },
-                          ] as const
-                        ).map((dt) => (
-                          <TouchableOpacity
-                            key={dt.id}
-                            onPress={() => setSelectedDocType(dt.id)}
-                            style={[
-                              styles.chip,
-                              { paddingHorizontal: 8, paddingVertical: 4 },
-                              selectedDocType === dt.id && styles.chipActive,
-                            ]}
-                          >
-                            <Text style={[styles.chipText, { fontSize: 10 }, selectedDocType === dt.id && styles.chipTextActive]}>
-                              {dt.label}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </ScrollView>
-                      <View style={{ flexDirection: 'row', gap: 6 }}>
-                        <TouchableOpacity
-                          style={[styles.smallBtn, { flex: 1, backgroundColor: '#0284c7', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
-                          disabled={uploadingDocFor === rec.id}
-                          onPress={() => handleUploadVaultDoc(rec, true)}
-                        >
-                          <Text style={styles.smallBtnText}>
-                            {uploadingDocFor === rec.id ? '⏳ আপলোড...' : '📸 ক্যামেরা ছবি'}
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.smallBtn, { flex: 1, backgroundColor: '#0f766e', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
-                          disabled={uploadingDocFor === rec.id}
-                          onPress={() => handleUploadVaultDoc(rec, false)}
-                        >
-                          <Text style={styles.smallBtnText}>🖼️ গ্যালারি নথি</Text>
-                        </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                      <View style={{ backgroundColor: st.color, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 8 }}>
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{st.text}</Text>
                       </View>
-                      {(rec.documents || []).length > 0 && (
-                        <View style={{ marginTop: 8, gap: 4 }}>
-                          {(rec.documents || []).map((doc) => (
-                            <View
-                              key={doc.id}
-                              style={{
-                                flexDirection: 'row',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                paddingVertical: 4,
-                                borderTopWidth: 1,
-                                borderTopColor: isLight ? '#e2e8f0' : '#1e293b',
-                              }}
-                            >
-                              <Text style={[styles.subText, { flex: 1, fontWeight: '700' }]} numberOfLines={1}>
-                                📄 {doc.title_bn}
-                              </Text>
-                              <Text style={{ color: '#10b981', fontSize: 9.5, fontWeight: '900' }}>AES-256 ✓</Text>
-                            </View>
-                          ))}
+                      {Boolean(rec.next_hearing_date) && (
+                        <View style={styles.infoBadge}>
+                          <Text style={styles.infoBadgeText}>📅 হাজিরা: {rec.next_hearing_date}</Text>
                         </View>
                       )}
                     </View>
+
+                    <Text style={[styles.subText, { marginTop: 8 }]}>
+                      🏛️ {rec.current_jail_bn || latest?.thana_or_agency_bn || 'অবস্থান প্রক্রিয়াধীন'}
+                      {latest?.case_fir_no ? ` • 📄 ${latest.case_fir_no}` : ''}
+                    </Text>
+
+                    {Boolean(rec.assigned_lawyer_bn) && (
+                      <TouchableOpacity
+                        onPress={() => rec.lawyer_phone && Linking.openURL(`tel:${rec.lawyer_phone}`).catch(() => { })}
+                        style={{ marginTop: 4 }}
+                      >
+                        <Text style={{ color: isLight ? '#047857' : '#34d399', fontSize: 11, fontWeight: '800' }}>
+                          ⚖️ আইনজীবী: {rec.assigned_lawyer_bn} {rec.lawyer_phone ? `(${rec.lawyer_phone} 📞)` : ''}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {/* Action Row */}
+                    <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#dc2626', flex: 1 }]}
+                        onPress={() => {
+                          setReArrestTarget(rec);
+                          setEpJail(rec.current_jail_bn || '');
+                        }}
+                      >
+                        <Text style={styles.smallBtnText}>🔴 + পুনঃগ্রেপ্তার</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#006A4E', flex: 1 }]}
+                        onPress={() => setExpandedId(isOpen ? null : rec.id)}
+                      >
+                        <Text style={styles.smallBtnText}>
+                          {isOpen ? '▲ বন্ধ করুন' : `📜 টাইমলাইন (${rec.episodes.length})`}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.smallBtn, { backgroundColor: '#0284c7', paddingHorizontal: 10 }]}
+                        onPress={() => handleShareLawyerBrief(rec)}
+                      >
+                        <Text style={styles.smallBtnText}>📤</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Expanded Repeat-Arrest Timeline */}
+                    {isOpen && (
+                      <View style={{ marginTop: 12, gap: 8 }}>
+                        {rec.episodes.map((ep) => (
+                          <View key={ep.episode_no} style={styles.episodeBox}>
+                            <Text style={styles.episodeTitle}>
+                              #{ep.episode_no}ম বার গ্রেপ্তার • {ep.arrested_at}{' '}
+                              {ep.released_at ? `→ মুক্তি: ${ep.released_at}` : '(চলমান)'}
+                            </Text>
+                            <Text style={styles.subText}>
+                              🚔 {ep.thana_or_agency_bn} • 📍 {ep.arrest_location_bn}
+                            </Text>
+                            <Text style={styles.subText}>
+                              📄 মামলা: {ep.case_fir_no} {ep.sections_bn ? `(${ep.sections_bn})` : ''}
+                            </Text>
+                            {ep.was_jailgate_rearrest && (
+                              <Text style={{ color: '#dc2626', fontSize: 10.5, fontWeight: '900', marginTop: 2 }}>
+                                🔴 জেলগেট থেকে পুনঃগ্রেপ্তার / শ্যোন অ্যারেস্ট
+                              </Text>
+                            )}
+                            {Boolean(ep.notes_bn) && (
+                              <Text style={[styles.subText, { marginTop: 3 }]}>📝 {ep.notes_bn}</Text>
+                            )}
+                          </View>
+                        ))}
+
+                        {/* AES-256 Encrypted Legal Document Vault */}
+                        <View style={[styles.episodeBox, { borderColor: '#0284c766' }]}>
+                          <Text style={styles.episodeTitle}>
+                            🔐 এনক্রিপ্টেড ডকুমেন্ট ভল্ট ({(rec.documents || []).length}টি নথি)
+                          </Text>
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5, marginVertical: 6 }}>
+                            {(
+                              [
+                                { id: 'FIR', label: 'FIR / এজাহার' },
+                                { id: 'BAIL_ORDER', label: 'জামিননামা' },
+                                { id: 'CHARGESHEET', label: 'চার্জশিট' },
+                                { id: 'MEDICAL', label: 'মেডিকেল' },
+                              ] as const
+                            ).map((dt) => (
+                              <TouchableOpacity
+                                key={dt.id}
+                                onPress={() => setSelectedDocType(dt.id)}
+                                style={[
+                                  styles.chip,
+                                  { paddingHorizontal: 8, paddingVertical: 4 },
+                                  selectedDocType === dt.id && styles.chipActive,
+                                ]}
+                              >
+                                <Text style={[styles.chipText, { fontSize: 10 }, selectedDocType === dt.id && styles.chipTextActive]}>
+                                  {dt.label}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </ScrollView>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TouchableOpacity
+                              style={[styles.smallBtn, { flex: 1, backgroundColor: '#0284c7', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
+                              disabled={uploadingDocFor === rec.id}
+                              onPress={() => handleUploadVaultDoc(rec, true)}
+                            >
+                              <Text style={styles.smallBtnText}>
+                                {uploadingDocFor === rec.id ? '⏳ আপলোড...' : '📸 ক্যামেরা ছবি'}
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[styles.smallBtn, { flex: 1, backgroundColor: '#0f766e', opacity: uploadingDocFor === rec.id ? 0.6 : 1 }]}
+                              disabled={uploadingDocFor === rec.id}
+                              onPress={() => handleUploadVaultDoc(rec, false)}
+                            >
+                              <Text style={styles.smallBtnText}>🖼️ গ্যালারি নথি</Text>
+                            </TouchableOpacity>
+                          </View>
+                          {(rec.documents || []).length > 0 && (
+                            <View style={{ marginTop: 8, gap: 4 }}>
+                              {(rec.documents || []).map((doc) => (
+                                <View
+                                  key={doc.id}
+                                  style={{
+                                    flexDirection: 'row',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    paddingVertical: 4,
+                                    borderTopWidth: 1,
+                                    borderTopColor: isLight ? '#e2e8f0' : '#1e293b',
+                                  }}
+                                >
+                                  <Text style={[styles.subText, { flex: 1, fontWeight: '700' }]} numberOfLines={1}>
+                                    📄 {doc.title_bn}
+                                  </Text>
+                                  <Text style={{ color: '#10b981', fontSize: 9.5, fontWeight: '900' }}>AES-256 ✓</Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    )}
                   </View>
-                )}
-              </View>
-            );
-          })}
-          <PaginationControls
-            currentPage={page}
-            totalItems={records.length}
-            pageSize={PAGE_SIZE}
-            onPageChange={setPage}
-            itemLabelBn="জন কারাবন্দি"
-          />
-          </>
-        )}
-      </ScrollView>
+                );
+              })}
+              <PaginationControls
+                currentPage={page}
+                totalItems={records.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+                itemLabelBn="জন কারাবন্দি"
+              />
+            </>
+          )}
+        </ScrollView>
       )}
 
       {/* Media Opposition Dossier & Screenshot Modal */}
@@ -1332,17 +1407,17 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
               {(viewProfileItem.evidences && viewProfileItem.evidences.length > 0
                 ? viewProfileItem.evidences
                 : [
-                    {
-                      id: 'init',
-                      date_iso: viewProfileItem.date_iso,
-                      platform: viewProfileItem.platform,
-                      post_url: viewProfileItem.post_url,
-                      excerpt: viewProfileItem.title_or_excerpt,
-                      screenshot_data_url: viewProfileItem.screenshot_data_url,
-                      added_by_name: viewProfileItem.logged_by_name,
-                      added_at: viewProfileItem.created_at,
-                    },
-                  ]
+                  {
+                    id: 'init',
+                    date_iso: viewProfileItem.date_iso,
+                    platform: viewProfileItem.platform,
+                    post_url: viewProfileItem.post_url,
+                    excerpt: viewProfileItem.title_or_excerpt,
+                    screenshot_data_url: viewProfileItem.screenshot_data_url,
+                    added_by_name: viewProfileItem.logged_by_name,
+                    added_at: viewProfileItem.created_at,
+                  },
+                ]
               ).map((ev, idx) => (
                 <View key={ev.id} style={styles.card}>
                   <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '800' }}>

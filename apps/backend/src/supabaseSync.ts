@@ -55,6 +55,19 @@ export async function upsertTableToSupabase(table: string, rows: any[]): Promise
   }
 }
 
+export async function deleteRowFromSupabase(table: string, id: string): Promise<void> {
+  if (!isSupabaseSyncEnabled() || !id) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: sbHeaders(),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (err: any) {
+    console.warn(`[SupabaseSync] Delete ${table}/${id} failed:`, err?.message || err);
+  }
+}
+
 export function mapCadreRow(u: any) {
   return {
     id: u.id,
@@ -113,7 +126,19 @@ export function mapDetentionRow(d: any) {
     monthly_family_support_bdt: Number(d.monthly_family_support_bdt) || 0,
     reported_by_id: d.reported_by_id || 'user-001',
     reported_by_name: d.reported_by_name || 'অ্যাডমিন',
-    episodes: Array.isArray(d.episodes) ? d.episodes : [],
+    episodes: Array.isArray(d.episodes)
+      ? d.episodes.map((ep: any, idx: number) =>
+          idx === 0
+            ? {
+                ...ep,
+                ...(d.photo_url ? { photo_url: d.photo_url } : {}),
+                ...(d.news_url ? { news_url: d.news_url } : {}),
+                ...(d.father_name_bn ? { father_name_bn: d.father_name_bn } : {}),
+                ...(d.age_label ? { age_label: d.age_label } : {}),
+              }
+            : ep
+        )
+      : [],
   };
 }
 
@@ -335,8 +360,18 @@ export async function initSupabaseSync(dbStore: any, extraRefs?: {
     }
 
     const localDets: any[] = dbStore.getDetentionRecords();
-    if (sbDetentions.length > 0) applySupabaseTruth(localDets, sbDetentions);
-    else if (localDets.length > 0) await upsertTableToSupabase('detention_records', localDets.map(mapDetentionRow));
+    if (sbDetentions.length > 0) {
+      applySupabaseTruth(localDets, sbDetentions, (d) => {
+        const ep0 = Array.isArray(d.episodes) ? d.episodes[0] : undefined;
+        return {
+          ...d,
+          photo_url: d.photo_url || ep0?.photo_url || undefined,
+          news_url: d.news_url || ep0?.news_url || undefined,
+          father_name_bn: d.father_name_bn || ep0?.father_name_bn || undefined,
+          age_label: d.age_label || ep0?.age_label || undefined,
+        };
+      });
+    } else if (localDets.length > 0) await upsertTableToSupabase('detention_records', localDets.map(mapDetentionRow));
 
     const localMedia: any[] = dbStore.getSocialMonitorEntries();
     if (sbMedia.length > 0) applySupabaseTruth(localMedia, sbMedia);

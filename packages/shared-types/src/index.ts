@@ -929,6 +929,10 @@ export interface DetentionRecord {
   family_contact_phone?: string; // Strictly masked for low-rank users!
   legal_fund_disbursed_bdt: number;
   monthly_family_support_bdt: number;
+  photo_url?: string;
+  news_url?: string;
+  father_name_bn?: string;
+  age_label?: string;
   reported_by_id: string;
   reported_by_name: string;
   episodes: DetentionEpisode[];

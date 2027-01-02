@@ -34,7 +34,8 @@ import {
   mapFieldTaskRow,
   mapMessageRow,
   saveStateBlob,
-  uploadBase64ToSupabaseStorage
+  uploadBase64ToSupabaseStorage,
+  deleteRowFromSupabase
 } from './supabaseSync';
 
 const sseClients = new Set<http.ServerResponse>();
@@ -4776,6 +4777,10 @@ const server = http.createServer(async (req, res) => {
         family_contact_phone: body.family_contact_phone || '',
         legal_fund_disbursed_bdt: Number(body.legal_fund_disbursed_bdt) || 0,
         monthly_family_support_bdt: Number(body.monthly_family_support_bdt) || 0,
+        photo_url: body.photo_url || undefined,
+        news_url: body.news_url || undefined,
+        father_name_bn: body.father_name_bn || undefined,
+        age_label: body.age_label || undefined,
         reported_by_id: reporterId,
         reported_by_name: reporter?.full_name || body.reported_by_name || 'মাঠ কর্মী',
         episodes: [
@@ -4904,6 +4909,21 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { success: false, error: 'শুধুমাত্র ইউনিয়ন/উর্ধ্বতন নেতা বা লিগ্যাল সেল এই তথ্য আপডেট করতে পারবেন।' });
       }
       const updated = dbStore.updateDetentionRecord(id, {
+        full_name: body.full_name,
+        designation_bn: body.designation_bn,
+        wing: body.wing ? sanitizeWing(body.wing) : undefined,
+        division_name_bn: body.division_name_bn,
+        district_name_bn: body.district_name_bn,
+        upazila_name_bn: body.upazila_name_bn,
+        union_name_bn: body.union_name_bn,
+        village_name_bn: body.village_name_bn,
+        unit_name_bn: body.unit_name_bn,
+        family_contact_name: body.family_contact_name,
+        family_contact_phone: body.family_contact_phone,
+        photo_url: body.photo_url,
+        news_url: body.news_url,
+        father_name_bn: body.father_name_bn,
+        age_label: body.age_label,
         current_status: body.current_status,
         current_jail_bn: body.current_jail_bn,
         next_hearing_date: body.next_hearing_date,
@@ -4912,7 +4932,10 @@ const server = http.createServer(async (req, res) => {
         legal_fund_disbursed_bdt: body.legal_fund_disbursed_bdt !== undefined ? Number(body.legal_fund_disbursed_bdt) : undefined,
         monthly_family_support_bdt: body.monthly_family_support_bdt !== undefined ? Number(body.monthly_family_support_bdt) : undefined,
         latest_released_at: body.latest_released_at,
-        latest_bail_status: body.latest_bail_status
+        latest_bail_status: body.latest_bail_status,
+        latest_arrested_at: body.latest_arrested_at,
+        latest_location_bn: body.latest_location_bn,
+        latest_notes_bn: body.latest_notes_bn
       });
       saveDetentionsToDisk();
       dbStore.addAuditLog({
@@ -4927,6 +4950,22 @@ const server = http.createServer(async (req, res) => {
       });
       saveAuditLogsToDisk();
       return sendJson(res, 200, { success: true, data: updated });
+    }
+
+    // 38D. Delete Detention / Martyr Record (Admin only)
+    if (pathname.startsWith('/api/detentions/') && !pathname.includes('/documents') && !pathname.endsWith('/episode') && method === 'DELETE') {
+      const id = pathname.split('/')[3];
+      const actorId = authToken?.sub || 'user-001';
+      const actor = dbStore.getUserById(actorId);
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 7) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন রেকর্ড মুছতে পারবেন।' });
+      }
+      const existing = dbStore.detentionRecords.find((r) => r.id === id);
+      if (!existing) return sendJson(res, 404, { success: false, error: 'রেকর্ড পাওয়া যায়নি।' });
+      dbStore.deleteDetentionRecord(id);
+      saveDetentionsToDisk();
+      deleteRowFromSupabase('detention_records', id);
+      return sendJson(res, 200, { success: true, message: 'রেকর্ড সফলভাবে মুছে ফেলা হয়েছে।' });
     }
 
     // =========================================================================

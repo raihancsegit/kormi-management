@@ -1627,11 +1627,47 @@ export class KormiDatabaseStore {
         | 'lawyer_phone'
         | 'legal_fund_disbursed_bdt'
         | 'monthly_family_support_bdt'
+        | 'full_name'
+        | 'designation_bn'
+        | 'wing'
+        | 'division_name_bn'
+        | 'district_name_bn'
+        | 'upazila_name_bn'
+        | 'union_name_bn'
+        | 'village_name_bn'
+        | 'unit_name_bn'
+        | 'family_contact_name'
+        | 'family_contact_phone'
+        | 'photo_url'
+        | 'news_url'
+        | 'father_name_bn'
+        | 'age_label'
       >
-    > & { latest_released_at?: string; latest_bail_status?: DetentionEpisode['bail_status'] }
+    > & {
+      latest_released_at?: string;
+      latest_bail_status?: DetentionEpisode['bail_status'];
+      latest_arrested_at?: string;
+      latest_location_bn?: string;
+      latest_notes_bn?: string;
+    }
   ): DetentionRecord | null {
     const rec = this.detentionRecords.find((r) => r.id === recordId);
     if (!rec) return null;
+    if (updates.full_name !== undefined) rec.full_name = updates.full_name;
+    if (updates.designation_bn !== undefined) rec.designation_bn = updates.designation_bn;
+    if (updates.wing !== undefined) rec.wing = updates.wing;
+    if (updates.division_name_bn !== undefined) rec.division_name_bn = updates.division_name_bn;
+    if (updates.district_name_bn !== undefined) rec.district_name_bn = updates.district_name_bn;
+    if (updates.upazila_name_bn !== undefined) rec.upazila_name_bn = updates.upazila_name_bn;
+    if (updates.union_name_bn !== undefined) rec.union_name_bn = updates.union_name_bn;
+    if (updates.village_name_bn !== undefined) rec.village_name_bn = updates.village_name_bn;
+    if (updates.unit_name_bn !== undefined) rec.unit_name_bn = updates.unit_name_bn;
+    if (updates.family_contact_name !== undefined) rec.family_contact_name = updates.family_contact_name;
+    if (updates.family_contact_phone !== undefined) rec.family_contact_phone = updates.family_contact_phone;
+    if (updates.photo_url !== undefined) rec.photo_url = updates.photo_url;
+    if (updates.news_url !== undefined) rec.news_url = updates.news_url;
+    if (updates.father_name_bn !== undefined) rec.father_name_bn = updates.father_name_bn;
+    if (updates.age_label !== undefined) rec.age_label = updates.age_label;
     if (updates.current_status) rec.current_status = updates.current_status;
     if (updates.current_jail_bn !== undefined) rec.current_jail_bn = updates.current_jail_bn;
     if (updates.next_hearing_date !== undefined) rec.next_hearing_date = updates.next_hearing_date;
@@ -1647,10 +1683,19 @@ export class KormiDatabaseStore {
     if (latestEp) {
       if (updates.latest_released_at) latestEp.released_at = updates.latest_released_at;
       if (updates.latest_bail_status) latestEp.bail_status = updates.latest_bail_status;
+      if (updates.latest_arrested_at !== undefined) latestEp.arrested_at = updates.latest_arrested_at;
+      if (updates.latest_location_bn !== undefined) latestEp.arrest_location_bn = updates.latest_location_bn;
+      if (updates.latest_notes_bn !== undefined) latestEp.notes_bn = updates.latest_notes_bn;
       if (updates.next_hearing_date !== undefined) latestEp.next_hearing_date = updates.next_hearing_date;
     }
     rec.updated_at = new Date().toISOString().split('T')[0];
     return rec;
+  }
+
+  public deleteDetentionRecord(recordId: string): boolean {
+    const before = this.detentionRecords.length;
+    this.detentionRecords = this.detentionRecords.filter((r) => r.id !== recordId);
+    return this.detentionRecords.length < before;
   }
 
   // =========================================================================

@@ -25,7 +25,10 @@ import {
   RotateCcw,
   IdCard,
   Download,
-  ImagePlus
+  ImagePlus,
+  Pencil,
+  Trash2,
+  ExternalLink
 } from 'lucide-react';
 
 interface MartyrRegistryProps {
@@ -39,17 +42,21 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
   const [districtFilter, setDistrictFilter] = useState<string>('ALL');
   const [upazilaFilter, setUpazilaFilter] = useState<string>('ALL');
   const [wingFilter, setWingFilter] = useState<string>('ALL');
+  const [timeFilter, setTimeFilter] = useState<'ALL' | '7D' | '30D'>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editTarget, setEditTarget] = useState<DetentionRecord | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [profileCardTarget, setProfileCardTarget] = useState<DetentionRecord | null>(null);
   const [profileCardPhoto, setProfileCardPhoto] = useState<string>('');
 
-  // Form states
+  // Form states (shared for Create & Edit)
   const [newName, setNewName] = useState('');
   const [newDesignation, setNewDesignation] = useState('');
+  const [newFatherName, setNewFatherName] = useState('');
+  const [newAgeLabel, setNewAgeLabel] = useState('');
   const [newWing, setNewWing] = useState<PartyWing>('AWAMI_LEAGUE');
   const [newDivision, setNewDivision] = useState('ঢাকা');
   const [newDistrict, setNewDistrict] = useState('গোপালগঞ্জ');
@@ -59,6 +66,11 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
   const [newLocation, setNewLocation] = useState('');
   const [newFacility, setNewFacility] = useState('');
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const [newNewsUrl, setNewNewsUrl] = useState('');
+  const [newFamilyName, setNewFamilyName] = useState('');
+  const [newFamilyPhone, setNewFamilyPhone] = useState('');
+  const [newMonthlySupport, setNewMonthlySupport] = useState('');
   const [newNotes, setNewNotes] = useState('');
 
   const loadData = useCallback(async () => {
@@ -81,7 +93,7 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
   // Reset to page 1 when filters change
   useEffect(() => {
     setPage(1);
-  }, [searchQ, districtFilter, upazilaFilter, wingFilter]);
+  }, [searchQ, districtFilter, upazilaFilter, wingFilter, timeFilter]);
 
   const districtStats = useMemo(() => {
     const map = new Map<string, number>();
@@ -107,14 +119,27 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
 
   const filteredRecords = useMemo(() => {
     const q = searchQ.trim().toLowerCase();
+    const nowMs = Date.now();
+    const cutoff =
+      timeFilter === '7D'
+        ? nowMs - 7 * 86400 * 1000
+        : timeFilter === '30D'
+        ? nowMs - 30 * 86400 * 1000
+        : 0;
     return records.filter((r) => {
       if (districtFilter !== 'ALL' && (r.district_name_bn || '').trim() !== districtFilter) return false;
       if (upazilaFilter !== 'ALL' && (r.upazila_name_bn || '').trim() !== upazilaFilter) return false;
       if (wingFilter !== 'ALL' && (r.wing || 'AWAMI_LEAGUE') !== wingFilter) return false;
+      if (cutoff > 0) {
+        const dt = r.episodes?.[0]?.arrested_at || r.created_at;
+        const ms = Date.parse(dt || '');
+        if (Number.isNaN(ms) || ms < cutoff) return false;
+      }
       if (q) {
         const hay = [
           r.full_name,
           r.designation_bn,
+          r.father_name_bn,
           r.district_name_bn,
           r.upazila_name_bn,
           r.unit_name_bn,
@@ -128,7 +153,7 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
       }
       return true;
     });
-  }, [records, districtFilter, upazilaFilter, wingFilter, searchQ]);
+  }, [records, districtFilter, upazilaFilter, wingFilter, timeFilter, searchQ]);
 
   const custodialDeathsCount = useMemo(
     () =>
@@ -341,37 +366,127 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
     }
   };
 
+  const resetForm = () => {
+    setEditTarget(null);
+    setNewName('');
+    setNewDesignation('');
+    setNewFatherName('');
+    setNewAgeLabel('');
+    setNewWing('AWAMI_LEAGUE');
+    setNewDivision('ঢাকা');
+    setNewDistrict('গোপালগঞ্জ');
+    setNewUpazila('');
+    setNewUnion('');
+    setNewVillage('');
+    setNewDate(new Date().toISOString().split('T')[0]);
+    setNewLocation('');
+    setNewFacility('');
+    setNewPhotoUrl('');
+    setNewNewsUrl('');
+    setNewFamilyName('');
+    setNewFamilyPhone('');
+    setNewMonthlySupport('');
+    setNewNotes('');
+  };
+
+  const openEditModal = (rec: DetentionRecord) => {
+    const ep = rec.episodes?.[0];
+    setEditTarget(rec);
+    setNewName(rec.full_name || '');
+    setNewDesignation(rec.designation_bn || '');
+    setNewFatherName(rec.father_name_bn || '');
+    setNewAgeLabel(rec.age_label || '');
+    setNewWing(rec.wing || 'AWAMI_LEAGUE');
+    setNewDivision(rec.division_name_bn || 'ঢাকা');
+    setNewDistrict(rec.district_name_bn || 'গোপালগঞ্জ');
+    setNewUpazila(rec.upazila_name_bn || '');
+    setNewUnion(rec.union_name_bn || '');
+    setNewVillage(rec.village_name_bn || '');
+    setNewDate(ep?.arrested_at || new Date().toISOString().split('T')[0]);
+    setNewLocation(ep?.arrest_location_bn || '');
+    setNewFacility(rec.current_jail_bn || '');
+    setNewPhotoUrl(rec.photo_url || '');
+    setNewNewsUrl(rec.news_url || '');
+    setNewFamilyName(rec.family_contact_name || '');
+    setNewFamilyPhone(rec.family_contact_phone || '');
+    setNewMonthlySupport(rec.monthly_family_support_bdt ? String(rec.monthly_family_support_bdt) : '');
+    setNewNotes(ep?.notes_bn || '');
+    setShowCreateModal(true);
+  };
+
+  const handleDelete = async (rec: DetentionRecord) => {
+    if (!window.confirm(`"${rec.full_name}"-এর রেকর্ডটি স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
+    const ok = await api.deleteDetention(rec.id);
+    if (ok) {
+      setRecords((prev) => prev.filter((x) => x.id !== rec.id));
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newDistrict.trim()) return;
     setSubmitting(true);
     try {
-      const created = await api.createDetention({
-        full_name: newName.trim(),
-        designation_bn: newDesignation.trim() || 'দলীয় কর্মী',
-        wing: newWing,
-        division_name_bn: newDivision,
-        district_name_bn: newDistrict,
-        upazila_name_bn: newUpazila,
-        union_name_bn: newUnion,
-        village_name_bn: newVillage,
-        current_status: 'MARTYR_DECEASED',
-        thana_or_agency_bn: newLocation.trim() || `${newDistrict} এলাকা`,
-        arrest_location_bn: newLocation.trim() || newDistrict,
-        arrested_at: newDate,
-        jail_name_bn: newFacility.trim(),
-        notes_bn: newNotes.trim(),
-        reported_by_id: currentUser.id,
-        reported_by_name: currentUser.full_name
-      });
-      if (created) {
-        setShowCreateModal(false);
-        setNewName('');
-        setNewDesignation('');
-        setNewLocation('');
-        setNewFacility('');
-        setNewNotes('');
-        await loadData();
+      const unitComposed = [newUnion, newUpazila, newDistrict].filter(Boolean).join(' • ');
+      if (editTarget) {
+        const updated = await api.updateDetention(editTarget.id, {
+          full_name: newName.trim(),
+          designation_bn: newDesignation.trim() || 'দলীয় কর্মী',
+          father_name_bn: newFatherName.trim() || undefined,
+          age_label: newAgeLabel.trim() || undefined,
+          wing: newWing,
+          division_name_bn: newDivision,
+          district_name_bn: newDistrict,
+          upazila_name_bn: newUpazila,
+          union_name_bn: newUnion,
+          village_name_bn: newVillage,
+          unit_name_bn: unitComposed || newDistrict,
+          current_jail_bn: newFacility.trim(),
+          photo_url: newPhotoUrl.trim() || undefined,
+          news_url: newNewsUrl.trim() || undefined,
+          family_contact_name: newFamilyName.trim() || undefined,
+          family_contact_phone: newFamilyPhone.trim() || undefined,
+          monthly_family_support_bdt: Number(newMonthlySupport) || 0,
+          latest_arrested_at: newDate,
+          latest_location_bn: newLocation.trim() || newDistrict,
+          latest_notes_bn: newNotes.trim()
+        });
+        if (updated) {
+          setShowCreateModal(false);
+          resetForm();
+          await loadData();
+        }
+      } else {
+        const created = await api.createDetention({
+          full_name: newName.trim(),
+          designation_bn: newDesignation.trim() || 'দলীয় কর্মী',
+          father_name_bn: newFatherName.trim() || undefined,
+          age_label: newAgeLabel.trim() || undefined,
+          wing: newWing,
+          division_name_bn: newDivision,
+          district_name_bn: newDistrict,
+          upazila_name_bn: newUpazila,
+          union_name_bn: newUnion,
+          village_name_bn: newVillage,
+          current_status: 'MARTYR_DECEASED',
+          thana_or_agency_bn: newLocation.trim() || `${newDistrict} এলাকা`,
+          arrest_location_bn: newLocation.trim() || newDistrict,
+          arrested_at: newDate,
+          jail_name_bn: newFacility.trim(),
+          photo_url: newPhotoUrl.trim() || undefined,
+          news_url: newNewsUrl.trim() || undefined,
+          family_contact_name: newFamilyName.trim() || undefined,
+          family_contact_phone: newFamilyPhone.trim() || undefined,
+          monthly_family_support_bdt: Number(newMonthlySupport) || 0,
+          notes_bn: newNotes.trim(),
+          reported_by_id: currentUser.id,
+          reported_by_name: currentUser.full_name
+        });
+        if (created) {
+          setShowCreateModal(false);
+          resetForm();
+          await loadData();
+        }
       }
     } finally {
       setSubmitting(false);
@@ -539,13 +654,24 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
           ))}
         </select>
 
-        {(districtFilter !== 'ALL' || upazilaFilter !== 'ALL' || wingFilter !== 'ALL' || searchQ.trim() !== '') && (
+        <select
+          value={timeFilter}
+          onChange={(e) => setTimeFilter(e.target.value as 'ALL' | '7D' | '30D')}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল সময়</option>
+          <option value="7D">গত ৭ দিন</option>
+          <option value="30D">গত ৩০ দিন</option>
+        </select>
+
+        {(districtFilter !== 'ALL' || upazilaFilter !== 'ALL' || wingFilter !== 'ALL' || timeFilter !== 'ALL' || searchQ.trim() !== '') && (
           <button
             type="button"
             onClick={() => {
               setDistrictFilter('ALL');
               setUpazilaFilter('ALL');
               setWingFilter('ALL');
+              setTimeFilter('ALL');
               setSearchQ('');
             }}
             className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
@@ -573,19 +699,35 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
                 key={rec.id}
                 className="glass-card rounded-2xl p-4 border border-rose-500/25 hover:border-rose-500/50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-black text-white">{rec.full_name}</h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black border bg-slate-900 text-rose-300 border-rose-500/50">
-                      🕊️ শহীদ / নিহত
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/50 text-blue-300 border border-blue-500/30">
-                      {PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 font-bold">
-                    {rec.designation_bn || 'দলীয় কর্মী'}
-                  </p>
+                <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                  {rec.photo_url ? (
+                    <img
+                      src={rec.photo_url}
+                      alt={rec.full_name}
+                      className="w-14 h-14 rounded-xl object-cover border border-rose-500/40 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-xl bg-rose-950/50 border border-rose-500/30 flex items-center justify-center text-xl shrink-0">
+                      🕊️
+                    </div>
+                  )}
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-black text-white">{rec.full_name}</h3>
+                      {rec.age_label && (
+                        <span className="text-[11px] font-bold text-slate-300">({rec.age_label})</span>
+                      )}
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black border bg-slate-900 text-rose-300 border-rose-500/50">
+                        🕊️ শহীদ / নিহত
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/50 text-blue-300 border border-blue-500/30">
+                        {PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 font-bold">
+                      {rec.designation_bn || 'দলীয় কর্মী'}
+                      {rec.father_name_bn ? ` • পিতা: ${rec.father_name_bn}` : ''}
+                    </p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
                     <span className="flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-rose-400" />
@@ -607,13 +749,31 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
                       {ep.notes_bn}
                     </p>
                   )}
+                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                    {rec.news_url && (
+                      <a
+                        href={rec.news_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-cyan-300 hover:underline font-bold flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" /> সংবাদ সূত্র দেখুন
+                      </a>
+                    )}
+                    {rec.monthly_family_support_bdt > 0 && (
+                      <span className="text-emerald-300 font-bold">
+                        🤝 পরিবার সহায়তা: ৳{rec.monthly_family_support_bdt.toLocaleString()}/মাস
+                      </span>
+                    )}
+                  </div>
+                </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
-                      setProfileCardPhoto('');
+                      setProfileCardPhoto(rec.photo_url || '');
                       setProfileCardTarget(rec);
                     }}
                     className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white flex items-center gap-1.5"
@@ -623,11 +783,27 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
                   </button>
                   <button
                     type="button"
+                    onClick={() => openEditModal(rec)}
+                    className="px-3 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-xs font-bold text-white flex items-center gap-1.5"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    এডিট
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleCopyBrief(rec)}
                     className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     {copiedId === rec.id ? 'কপি হয়েছে ✓' : 'তথ্য কপি'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(rec)}
+                    className="p-2 rounded-xl bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white transition"
+                    title="রেকর্ড মুছুন"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -791,10 +967,15 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
             className="glass-card rounded-2xl p-5 border border-rose-500/40 w-full max-w-xl max-h-[90vh] overflow-y-auto space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-white">🕊️ নতুন শহীদ / নিহত নেতা-কর্মী নথিভুক্ত করুন</h3>
+              <h3 className="text-base font-black text-white">
+                {editTarget ? '✏️ শহীদ / নিহত কর্মীর তথ্য সম্পাদনা' : '🕊️ নতুন শহীদ / নিহত নেতা-কর্মী নথিভুক্ত করুন'}
+              </h3>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  setShowCreateModal(false);
+                  resetForm();
+                }}
                 className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -865,6 +1046,24 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
+                <label className="block text-slate-300 font-bold mb-1">পিতার নাম (ঐচ্ছিক)</label>
+                <input
+                  value={newFatherName}
+                  onChange={(e) => setNewFatherName(e.target.value)}
+                  placeholder="যেমন: আইয়ুব আলী শেখ"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">বয়স (ঐচ্ছিক)</label>
+                <input
+                  value={newAgeLabel}
+                  onChange={(e) => setNewAgeLabel(e.target.value)}
+                  placeholder="যেমন: ২৬ বছর"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
                 <label className="block text-slate-300 font-bold mb-1">ঘটনাস্থল</label>
                 <input
                   value={newLocation}
@@ -881,6 +1080,49 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
                   placeholder="যেমন: গোপালগঞ্জ মেডিকেল কলেজ হাসপাতাল"
                   className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
                 />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">সংবাদপত্রের লিংক (URL)</label>
+                <input
+                  value={newNewsUrl}
+                  onChange={(e) => setNewNewsUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">মাসিক পরিবার সহায়তা (৳)</label>
+                <input
+                  type="number"
+                  value={newMonthlySupport}
+                  onChange={(e) => setNewMonthlySupport(e.target.value)}
+                  placeholder="0"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+              <span className="text-slate-300 font-bold">স্থায়ী ছবি যুক্ত করুন (ঐচ্ছিক):</span>
+              <div className="flex items-center gap-2">
+                {newPhotoUrl && (
+                  <img src={newPhotoUrl} alt="preview" className="w-8 h-8 rounded object-cover border border-rose-500" />
+                )}
+                <label className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white font-bold cursor-pointer flex items-center gap-1">
+                  <ImagePlus className="w-3.5 h-3.5" /> ছবি আপলোড
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => setNewPhotoUrl(String(reader.result || ''));
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
               </div>
             </div>
 

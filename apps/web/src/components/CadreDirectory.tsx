@@ -92,6 +92,13 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
   >({});
   const [bonusPointsInput, setBonusPointsInput] = useState('50');
   const [bonusReasonInput, setBonusReasonInput] = useState('');
+  const [editingCadre, setEditingCadre] = useState(false);
+  const [editFullName, setEditFullName] = useState('');
+  const [editDesignation, setEditDesignation] = useState('');
+  const [editIsFormer, setEditIsFormer] = useState(false);
+  const [editTenure, setEditTenure] = useState('');
+  const [savingCadreEdit, setSavingCadreEdit] = useState(false);
+  const [detentionNotice, setDetentionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     api.getPointActivities().then(({ items, statsMap }) => {
@@ -1659,6 +1666,48 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                 </button>
 
                 <button
+                  onClick={() => {
+                    if (!editingCadre) {
+                      setEditFullName(activeCadreForModal.full_name || '');
+                      setEditDesignation(activeCadreForModal.designation_bn || '');
+                      setEditIsFormer(Boolean((activeCadreForModal as any).is_former_leader));
+                      setEditTenure((activeCadreForModal as any).tenure_bn || '');
+                    }
+                    setEditingCadre(!editingCadre);
+                  }}
+                  className="py-2.5 px-3 rounded-xl border border-indigo-500/40 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                >
+                  ✏️ তথ্য / প্রাক্তন পদবি এডিট
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const created = await api.createDetention({
+                      cadre_id: activeCadreForModal.id,
+                      full_name: activeCadreForModal.full_name,
+                      designation_bn: activeCadreForModal.designation_bn,
+                      wing: activeCadreForModal.wing || 'AWAMI_LEAGUE',
+                      division_name_bn: activeCadreForModal.division_name_bn || 'ঢাকা',
+                      district_name_bn: activeCadreForModal.district_name_bn || 'ঢাকা',
+                      upazila_name_bn: activeCadreForModal.upazila_name_bn || '',
+                      union_name_bn: activeCadreForModal.union_name_bn || '',
+                      village_name_bn: activeCadreForModal.village_name_bn || '',
+                      current_status: 'IN_JAIL',
+                      thana_or_agency_bn: `${activeCadreForModal.upazila_name_bn || activeCadreForModal.district_name_bn} থানা`,
+                      reported_by_id: currentUser?.id || 'user-001',
+                      reported_by_name: currentUser?.full_name || 'অ্যাডমিন'
+                    });
+                    if (created) {
+                      setDetentionNotice(`✅ ${activeCadreForModal.full_name}-কে কারাবন্দি রেজিস্ট্রিতে যুক্ত করা হয়েছে।`);
+                      setTimeout(() => setDetentionNotice(null), 4000);
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-xl border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                >
+                  🏛️ কারাবন্দি হিসেবে যুক্ত
+                </button>
+
+                <button
                   onClick={() => handleToggleBlock(activeCadreForModal)}
                   className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                     activeCadreForModal.is_active
@@ -1679,6 +1728,79 @@ export const CadreDirectory: React.FC<CadreDirectoryProps> = ({
                   )}
                 </button>
               </div>
+
+              {detentionNotice && (
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+                  {detentionNotice}
+                </div>
+              )}
+
+              {editingCadre && (
+                <div className="p-3.5 rounded-xl bg-slate-900/90 border border-indigo-500/40 space-y-2.5 text-xs">
+                  <p className="font-black text-indigo-300">✏️ কর্মীর নাম, পদবি ও প্রাক্তন স্ট্যাটাস সম্পাদনা</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={editFullName}
+                      onChange={(e) => setEditFullName(e.target.value)}
+                      placeholder="পূর্ণ নাম"
+                      className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                    <input
+                      value={editDesignation}
+                      onChange={(e) => setEditDesignation(e.target.value)}
+                      placeholder="পদবি"
+                      className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                    <input
+                      value={editTenure}
+                      onChange={(e) => setEditTenure(e.target.value)}
+                      placeholder="দায়িত্বকাল (যেমন: ২০১৯–২০২৪)"
+                      className="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white"
+                    />
+                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editIsFormer}
+                        onChange={(e) => setEditIsFormer(e.target.checked)}
+                      />
+                      <span>প্রাক্তন নেতা ব্যাজ দিন</span>
+                    </label>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingCadre(false)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold"
+                    >
+                      বাতিল
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingCadreEdit}
+                      onClick={async () => {
+                        setSavingCadreEdit(true);
+                        try {
+                          const updated = await api.updateCadre(activeCadreForModal.id, {
+                            full_name: editFullName.trim() || activeCadreForModal.full_name,
+                            designation_bn: editDesignation.trim() || activeCadreForModal.designation_bn,
+                            ...(editTenure.trim() ? { tenure_bn: editTenure.trim() } : {}),
+                            is_former_leader: editIsFormer
+                          } as any);
+                          if (updated) {
+                            onUpdateStatus(activeCadreForModal.id, updated);
+                            setEditingCadre(false);
+                          }
+                        } finally {
+                          setSavingCadreEdit(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black"
+                    >
+                      {savingCadreEdit ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

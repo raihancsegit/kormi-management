@@ -950,6 +950,18 @@ export const api = {
     return null;
   },
 
+  deleteDetention: async (recordId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/detentions/${encodeURIComponent(recordId)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
   getSecurityAuditLogs: async (requesterId?: string): Promise<SecurityAuditEntry[]> => {
     const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
     return safeFetch(`/security/audit-logs${qs}`, () => dbStore.getAuditLogs());
