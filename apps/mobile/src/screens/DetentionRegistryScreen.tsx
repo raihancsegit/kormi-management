@@ -91,7 +91,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     upcoming_hearings_7d: 0,
     total_legal_fund_bdt: 0,
   });
-  const [filterMode, setFilterMode] = useState<'ALL' | 'MINE' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
+  const [filterMode, setFilterMode] = useState<'ALL' | 'MARTYR' | 'MINE' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
   const [searchQ, setSearchQ] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -171,7 +171,9 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     const res = await mobileApi.getDetentions({
       requesterId: currentUser.id,
       status:
-        filterMode === 'REMAND'
+        filterMode === 'MARTYR'
+          ? 'MARTYR_DECEASED'
+          : filterMode === 'REMAND'
           ? 'ON_REMAND'
           : filterMode === 'JAIL'
           ? 'IN_JAIL'
@@ -643,6 +645,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           {(
             [
               { id: 'ALL', label: `সব (${summary.total_records})` },
+              { id: 'MARTYR', label: `🕊️ শহীদ / নিহত (${summary.martyrs_count ?? 0})` },
               { id: 'MINE', label: `📝 আমার জমা দেওয়া (${summary.my_submissions})` },
               { id: 'REPEAT', label: `🔴 ২+ বার পুনঃগ্রেপ্তার (${summary.repeat_detainees})` },
               { id: 'REMAND', label: `🚨 রিমান্ডে (${summary.on_remand})` },
