@@ -377,6 +377,65 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
         </div>
       </section>
 
+      {/* SECTION 0A-2: POST-2024 CONTEXT (WHY THESE MARTYRS & PRISONERS) */}
+      <section id="post-2024" className="max-w-7xl mx-auto px-4 sm:px-6 py-12 border-b border-slate-800/70">
+        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-rose-500/35 bg-gradient-to-br from-rose-950/50 via-obsidian-900 to-slate-950/60 space-y-6">
+          <div className="max-w-3xl space-y-2">
+            <span className="text-xs font-black text-rose-400 uppercase tracking-wider">
+              ২০২৪ পরবর্তী প্রেক্ষাপট (আগস্ট ২০২৪ – জানুয়ারি ২০২৭)
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              🕯️ জুলাই–আগস্ট ২০২৪ পরবর্তী ঘটনাপ্রবাহ ও এই শহীদ-কারাবন্দির কারণ
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              ২০২৪ সালের জুলাই–আগস্টে রাজনৈতিক পটপরিবর্তনের পর সৃষ্ট পরিস্থিতি, দলীয় কার্যক্রমের ওপর নিষেধাজ্ঞা, সারাদেশে গণমামলা-গ্রেপ্তার এবং সাম্প্রতিক সংঘাতের ধারাবাহিক ইতিহাস।
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-obsidian-950/80 border border-rose-500/30 space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black">
+                ৫ আগস্ট ২০২৪
+              </span>
+              <h3 className="text-sm font-black text-white">ক্ষমতা পরিবর্তন ও পটপরিবর্তন</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                জুলাই–আগস্টের গণঅভ্যুত্থানের পর ৫ আগস্ট আওয়ামী লীগ সরকারের পতন ঘটে এবং দলটির সভাপতি ও সাবেক প্রধানমন্ত্রী শেখ হাসিনা দেশত্যাগ করেন।
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-obsidian-950/80 border border-amber-500/30 space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-black">
+                ২০২৪ – ২০২৫
+              </span>
+              <h3 className="text-sm font-black text-white">কার্যক্রম নিষিদ্ধ ও গণগ্রেপ্তার</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                ছাত্রলীগ ও আওয়ামী লীগের কার্যক্রম নিষিদ্ধ/নিয়ন্ত্রিত হয়; সাবেক মন্ত্রী-এমপি থেকে শুরু করে তৃণমূল পর্যায়ের হাজারো নেতাকর্মীর বিরুদ্ধে মামলা ও গ্রেপ্তার অভিযান চলে।
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-obsidian-950/80 border border-cyan-500/30 space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-black">
+                ২০২৫ – ২০২৬
+              </span>
+              <h3 className="text-sm font-black text-white">কারা-হেফাজতে মৃত্যু ও হামলা</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                দেশের বিভিন্ন কারাগারে বন্দি অবস্থায় একাধিক নেতা-কর্মী অসুস্থ হয়ে মারা যান এবং বিভিন্ন জেলায় রাজনৈতিক সহিংসতায় কর্মীরা হতাহত হন।
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-obsidian-950/80 border border-emerald-500/30 space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">
+                ডিসেম্বর ২০২৬ – জানুয়ারি ২০২৭
+              </span>
+              <h3 className="text-sm font-black text-white">প্রত্যাবর্তন ও গোপালগঞ্জ সংঘাত</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                শেখ হাসিনার দেশে ফেরার ঘোষণাকে কেন্দ্র করে মুকসুদপুর, কালনা সেতু ও টুঙ্গিপাড়ায় যৌথ বাহিনীর সাথে সংঘর্ষে বহু হতাহত ও গ্রেপ্তারের ঘটনা ঘটে।
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* SECTION 0B: ILLUSTRIOUS & SACRIFICING LEADERS */}
       <section id="leaders" className="bg-obsidian-900/35 border-b border-slate-800/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-6">
