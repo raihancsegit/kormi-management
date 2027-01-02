@@ -54,8 +54,12 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
 
   const myRank = ROLE_RANK[currentUser.role] ?? 1;
   const isLeaderOrAdmin = myRank >= 2;
-  const [activeTab, setActiveTab] = useState<'detentions' | 'media' | 'stats'>('detentions');
+  const [activeTab, setActiveTab] = useState<'detentions' | 'martyrs' | 'media' | 'stats'>('detentions');
   const [records, setRecords] = useState<DetentionRecord[]>([]);
+  const [martyrRecords, setMartyrRecords] = useState<DetentionRecord[]>([]);
+  const [martyrDistrict, setMartyrDistrict] = useState<string>('ALL');
+  const [martyrUpazila, setMartyrUpazila] = useState<string>('ALL');
+  const [martyrSearchQ, setMartyrSearchQ] = useState<string>('');
   const [mediaDossiers, setMediaDossiers] = useState<MobileMediaDossierEntry[]>([]);
   const [kormiLeaderboard, setKormiLeaderboard] = useState<KormiSubmissionStat[]>([]);
 
@@ -90,6 +94,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
     repeat_detainees: 0,
     upcoming_hearings_7d: 0,
     total_legal_fund_bdt: 0,
+    martyrs_count: 0,
   });
   const [filterMode, setFilterMode] = useState<'ALL' | 'MARTYR' | 'MINE' | 'REPEAT' | 'REMAND' | 'JAIL' | 'BAIL'>('ALL');
   const [searchQ, setSearchQ] = useState('');
@@ -185,8 +190,14 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
       query: searchQ,
     });
     setRecords(res.items);
-    setSummary(res.summary);
+    setSummary({ ...res.summary, martyrs_count: res.summary.martyrs_count ?? 0 });
     if (res.kormi_leaderboard) setKormiLeaderboard(res.kormi_leaderboard);
+
+    const martyrRes = await mobileApi.getDetentions({
+      requesterId: currentUser.id,
+      status: 'MARTYR_DECEASED',
+    });
+    setMartyrRecords(martyrRes.items || []);
 
     const mRes = await mobileApi.getMediaDossiers(currentUser.id);
     setMediaDossiers(mRes.items);
@@ -424,24 +435,42 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
         </TouchableOpacity>
       </View>
 
-      {/* Top Sub-Tabs: Movement/Detentions | Social Media Dossier | Leader Stats */}
-      <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingTop: 10 }}>
+      {/* Top Sub-Tabs: Prisoners | Martyrs | Social Media Dossier | Leader Stats */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 2 }}
+      >
         <TouchableOpacity
           onPress={() => setActiveTab('detentions')}
           style={{
-            flex: 1,
+            paddingHorizontal: 12,
             paddingVertical: 9,
             borderRadius: 10,
             backgroundColor: activeTab === 'detentions' ? '#e11d48' : '#1e293b',
             alignItems: 'center',
           }}
         >
-          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>🏛️ বন্দি/আহত/শহীদ</Text>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>🏛️ কারাবন্দি</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setActiveTab('martyrs')}
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            borderRadius: 10,
+            backgroundColor: activeTab === 'martyrs' ? '#be123c' : '#1e293b',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>
+            🕊️ শহীদ তালিকা ({martyrRecords.length})
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setActiveTab('media')}
           style={{
-            flex: 1,
+            paddingHorizontal: 12,
             paddingVertical: 9,
             borderRadius: 10,
             backgroundColor: activeTab === 'media' ? '#e11d48' : '#1e293b',
@@ -454,7 +483,7 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
           <TouchableOpacity
             onPress={() => setActiveTab('stats')}
             style={{
-              flex: 1,
+              paddingHorizontal: 12,
               paddingVertical: 9,
               borderRadius: 10,
               backgroundColor: activeTab === 'stats' ? '#f59e0b' : '#1e293b',
@@ -466,7 +495,176 @@ export const DetentionRegistryScreen: React.FC<DetentionRegistryScreenProps> = (
             </Text>
           </TouchableOpacity>
         )}
-      </View>
+      </ScrollView>
+
+      {activeTab === 'martyrs' && (() => {
+        const districtMap = new Map<string, number>();
+        for (const r of martyrRecords) {
+          const d = (r.district_name_bn || 'অন্যান্য').trim();
+          districtMap.set(d, (districtMap.get(d) || 0) + 1);
+        }
+        const districtList = Array.from(districtMap.entries())
+          .map(([district, count]) => ({ district, count }))
+          .sort((a, b) => b.count - a.count);
+
+        const upazilaSet = new Set<string>();
+        for (const r of martyrRecords) {
+          if (martyrDistrict !== 'ALL' && (r.district_name_bn || '').trim() !== martyrDistrict) continue;
+          if (r.upazila_name_bn && r.upazila_name_bn.trim()) upazilaSet.add(r.upazila_name_bn.trim());
+        }
+        const upazilaList = Array.from(upazilaSet).sort();
+
+        const q = martyrSearchQ.trim().toLowerCase();
+        const filteredMartyrs = martyrRecords.filter((r) => {
+          if (martyrDistrict !== 'ALL' && (r.district_name_bn || '').trim() !== martyrDistrict) return false;
+          if (martyrUpazila !== 'ALL' && (r.upazila_name_bn || '').trim() !== martyrUpazila) return false;
+          if (q) {
+            const hay = [
+              r.full_name,
+              r.designation_bn,
+              r.district_name_bn,
+              r.upazila_name_bn,
+              r.unit_name_bn,
+              r.current_jail_bn,
+              ...(r.episodes || []).map((e) => `${e.arrest_location_bn} ${e.notes_bn || ''}`),
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        return (
+          <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 10 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={[styles.kpiBox, { borderColor: 'rgba(244, 63, 94, 0.4)' }]}>
+                <Text style={[styles.kpiNum, { color: '#fb7185' }]}>{martyrRecords.length}</Text>
+                <Text style={styles.kpiLbl}>🕊️ মোট শহীদ/নিহত</Text>
+              </View>
+              <View style={[styles.kpiBox, { borderColor: 'rgba(245, 158, 11, 0.4)' }]}>
+                <Text style={[styles.kpiNum, { color: '#fbbf24' }]}>{districtList.length}</Text>
+                <Text style={styles.kpiLbl}>📍 জেলা-বিস্তৃতি</Text>
+              </View>
+              <View style={[styles.kpiBox, { borderColor: 'rgba(16, 185, 129, 0.4)' }]}>
+                <Text style={[styles.kpiNum, { color: '#34d399' }]}>{filteredMartyrs.length}</Text>
+                <Text style={styles.kpiLbl}>🔎 ফিল্টারকৃত</Text>
+              </View>
+            </View>
+
+            <Text style={{ color: '#fda4af', fontSize: 11, fontWeight: '800', marginTop: 2 }}>
+              জেলা অনুযায়ী ফিল্টার করুন:
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+              <TouchableOpacity
+                style={[styles.chip, martyrDistrict === 'ALL' && styles.chipActive]}
+                onPress={() => {
+                  setMartyrDistrict('ALL');
+                  setMartyrUpazila('ALL');
+                }}
+              >
+                <Text style={[styles.chipText, martyrDistrict === 'ALL' && styles.chipTextActive]}>
+                  সব জেলা ({martyrRecords.length})
+                </Text>
+              </TouchableOpacity>
+              {districtList.map((d) => (
+                <TouchableOpacity
+                  key={d.district}
+                  style={[styles.chip, martyrDistrict === d.district && styles.chipActive]}
+                  onPress={() => {
+                    setMartyrDistrict(martyrDistrict === d.district ? 'ALL' : d.district);
+                    setMartyrUpazila('ALL');
+                  }}
+                >
+                  <Text style={[styles.chipText, martyrDistrict === d.district && styles.chipTextActive]}>
+                    {d.district} ({d.count})
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {upazilaList.length > 0 && (
+              <>
+                <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '800' }}>
+                  উপজেলা / থানা অনুযায়ী ফিল্টার:
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+                  <TouchableOpacity
+                    style={[styles.chip, martyrUpazila === 'ALL' && styles.chipActive]}
+                    onPress={() => setMartyrUpazila('ALL')}
+                  >
+                    <Text style={[styles.chipText, martyrUpazila === 'ALL' && styles.chipTextActive]}>
+                      সব উপজেলা
+                    </Text>
+                  </TouchableOpacity>
+                  {upazilaList.map((u) => (
+                    <TouchableOpacity
+                      key={u}
+                      style={[styles.chip, martyrUpazila === u && styles.chipActive]}
+                      onPress={() => setMartyrUpazila(martyrUpazila === u ? 'ALL' : u)}
+                    >
+                      <Text style={[styles.chipText, martyrUpazila === u && styles.chipTextActive]}>
+                        {u}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </>
+            )}
+
+            <TextInput
+              style={styles.input}
+              placeholder="শহীদ/নিহতের নাম, পদবি, গ্রাম বা সূত্র খুঁজুন..."
+              placeholderTextColor="#64748b"
+              value={martyrSearchQ}
+              onChangeText={setMartyrSearchQ}
+            />
+
+            {filteredMartyrs.length === 0 ? (
+              <View style={[styles.card, { alignItems: 'center', paddingVertical: 20 }]}>
+                <Text style={{ color: '#94a3b8', fontSize: 12 }}>নির্বাচিত জেলা/উপজেলায় কোনো রেকর্ড পাওয়া যায়নি।</Text>
+              </View>
+            ) : (
+              filteredMartyrs.map((rec) => {
+                const ep = rec.episodes?.[0];
+                return (
+                  <View key={rec.id} style={[styles.card, { borderColor: 'rgba(244, 63, 94, 0.35)' }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: isLight ? '#0f172a' : '#f8fafc', fontSize: 14, fontWeight: '900' }}>
+                          {rec.full_name}
+                        </Text>
+                        <Text style={{ color: isLight ? '#475569' : '#94a3b8', fontSize: 11, marginTop: 2 }}>
+                          {rec.designation_bn || 'দলীয় কর্মী'} • {rec.unit_name_bn || rec.district_name_bn}
+                        </Text>
+                      </View>
+                      <View style={{ backgroundColor: '#be123c', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>🕊️ শহীদ / নিহত</Text>
+                      </View>
+                    </View>
+                    {ep?.arrested_at && (
+                      <Text style={{ color: '#fbbf24', fontSize: 11, fontWeight: '700', marginTop: 6 }}>
+                        📅 তারিখ: {ep.arrested_at}
+                      </Text>
+                    )}
+                    {(rec.current_jail_bn || ep?.arrest_location_bn) && (
+                      <Text style={{ color: '#38bdf8', fontSize: 11, marginTop: 3 }}>
+                        📍 স্থান/হাসপাতাল: {rec.current_jail_bn || ep?.arrest_location_bn}
+                      </Text>
+                    )}
+                    {ep?.notes_bn ? (
+                      <Text style={{ color: isLight ? '#334155' : '#cbd5e1', fontSize: 11, marginTop: 6, lineHeight: 17 }}>
+                        {ep.notes_bn}
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+        );
+      })()}
 
       {activeTab === 'media' && (
         <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 42, gap: 12 }}>

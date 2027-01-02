@@ -22,7 +22,10 @@ import {
   Calendar,
   X,
   Building2,
-  RotateCcw
+  RotateCcw,
+  IdCard,
+  Download,
+  ImagePlus
 } from 'lucide-react';
 
 interface MartyrRegistryProps {
@@ -41,6 +44,8 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [profileCardTarget, setProfileCardTarget] = useState<DetentionRecord | null>(null);
+  const [profileCardPhoto, setProfileCardPhoto] = useState<string>('');
 
   // Form states
   const [newName, setNewName] = useState('');
@@ -185,6 +190,155 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
     navigator.clipboard.writeText(text);
     setCopiedId(rec.id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handlePrintProfileCard = (rec: DetentionRecord) => {
+    const ep = rec.episodes?.[0];
+    const esc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const area = rec.unit_name_bn || [rec.village_name_bn, rec.union_name_bn, rec.upazila_name_bn, rec.district_name_bn].filter(Boolean).join(' • ');
+    const win = window.open('', '_blank', 'width=760,height=900');
+    if (!win) return;
+    const avatarHtml = profileCardPhoto
+      ? `<img src="${profileCardPhoto}" style="width:128px;height:128px;border-radius:18px;object-fit:cover;border:3px solid #f43f5e;" />`
+      : `<div style="width:128px;height:128px;border-radius:18px;background:linear-gradient(135deg,#064e3b,#881337);display:flex;align-items:center;justify-content:center;font-size:48px;border:3px solid #f43f5e;color:#fff;">🕊️</div>`;
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>শহীদ প্রোফাইল কার্ড — ${esc(rec.full_name)}</title>
+      <style>
+        body{margin:0;padding:32px;font-family:system-ui,-apple-system,sans-serif;background:#f1f5f9;display:flex;justify-content:center;}
+        .card{width:620px;background:#021b14;color:#f8fafc;border-radius:24px;overflow:hidden;border:3px solid #e11d48;box-shadow:0 20px 50px rgba(0,0,0,0.35);}
+        .hdr{background:linear-gradient(135deg,#006a4e,#881337);padding:20px 26px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid rgba(255,255,255,0.15);}
+        .body{padding:26px;}
+        @media print{body{background:#fff;padding:0;} .card{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+      </style></head><body>
+      <div class="card">
+        <div class="hdr">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:#fda4af;">বিনম্র শ্রদ্ধাঞ্জলি • বাংলাদেশ আওয়ামী লীগ</div>
+            <div style="font-size:20px;font-weight:900;margin-top:4px;">শহীদ ও নিহত কর্মী স্মৃতি প্রোফাইল কার্ড</div>
+          </div>
+          <div style="background:#be123c;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:900;">🕊️ শহীদ / নিহত</div>
+        </div>
+        <div class="body">
+          <div style="display:flex;gap:20px;align-items:center;">
+            ${avatarHtml}
+            <div style="flex:1;">
+              <div style="font-size:24px;font-weight:900;color:#fff;">${esc(rec.full_name)}</div>
+              <div style="font-size:14px;font-weight:700;color:#fda4af;margin-top:4px;">${esc(rec.designation_bn || 'দলীয় কর্মী')}</div>
+              <div style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;background:#064e3b;border:1px solid #10b981;font-size:12px;font-weight:800;color:#6ee7b7;">${esc(PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ')}</div>
+            </div>
+          </div>
+          <div style="margin-top:22px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:16px;display:grid;gap:10px;font-size:13px;">
+            <div><strong style="color:#94a3b8;">📍 ঠিকানা / ইউনিট:</strong> <span style="color:#f8fafc;font-weight:700;">${esc(area)}</span></div>
+            <div><strong style="color:#94a3b8;">📅 তারিখ:</strong> <span style="color:#fbbf24;font-weight:800;">${esc(ep?.arrested_at || '—')}</span></div>
+            <div><strong style="color:#94a3b8;">🏥 স্থান / হাসপাতাল:</strong> <span style="color:#38bdf8;font-weight:700;">${esc(rec.current_jail_bn || ep?.arrest_location_bn || '—')}</span></div>
+            <div><strong style="color:#94a3b8;">📰 বিবরণ ও সূত্র:</strong> <span style="color:#e2e8f0;">${esc(ep?.notes_bn || '—')}</span></div>
+          </div>
+          <div style="margin-top:18px;display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;">
+            <span>যাচাইকৃত: কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন সেল</span>
+            <span>প্রিন্ট: ${esc(new Date().toLocaleDateString('bn-BD'))}</span>
+          </div>
+        </div>
+      </div>
+      <script>window.onload=function(){window.print();}</script>
+      </body></html>`);
+    win.document.close();
+  };
+
+  const handleDownloadProfilePng = async (rec: DetentionRecord) => {
+    const ep = rec.episodes?.[0];
+    const canvas = document.createElement('canvas');
+    canvas.width = 1000;
+    canvas.height = 620;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background
+    ctx.fillStyle = '#021b14';
+    ctx.fillRect(0, 0, 1000, 620);
+
+    // Header gradient
+    const grad = ctx.createLinearGradient(0, 0, 1000, 120);
+    grad.addColorStop(0, '#006a4e');
+    grad.addColorStop(1, '#881337');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1000, 120);
+
+    // Border
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 992, 612);
+
+    ctx.fillStyle = '#fda4af';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('বিনম্র শ্রদ্ধাঞ্জলি • বাংলাদেশ আওয়ামী লীগ', 40, 48);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.fillText('শহীদ ও নিহত কর্মী স্মৃতি প্রোফাইল কার্ড', 40, 90);
+
+    // Avatar box
+    const drawTextContent = () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText(rec.full_name, 250, 200);
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(rec.designation_bn || 'দলীয় কর্মী', 250, 240);
+
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(`সংগঠন: ${PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'}`, 250, 278);
+
+      const area = rec.unit_name_bn || [rec.upazila_name_bn, rec.district_name_bn].filter(Boolean).join(', ');
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '20px sans-serif';
+      ctx.fillText(`📍 এলাকা: ${area}`, 40, 380);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`📅 তারিখ: ${ep?.arrested_at || '—'}`, 40, 420);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`🏥 স্থান/হাসপাতাল: ${rec.current_jail_bn || ep?.arrest_location_bn || '—'}`, 40, 460);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '18px sans-serif';
+      const note = (ep?.notes_bn || '').slice(0, 95);
+      ctx.fillText(`📰 ${note}`, 40, 510);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '15px sans-serif';
+      ctx.fillText('যাচাইকৃত: কেন্দ্রীয় অ্যাডমিনিস্ট্রেশন • বাংলাদেশ আওয়ামী লীগ', 40, 580);
+
+      const link = document.createElement('a');
+      link.download = `martyr-card-${rec.id}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+
+    if (profileCardPhoto) {
+      const img = new Image();
+      img.onload = () => {
+        ctx.drawImage(img, 40, 155, 175, 175);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(40, 155, 175, 175);
+        drawTextContent();
+      };
+      img.onerror = () => drawTextContent();
+      img.src = profileCardPhoto;
+    } else {
+      ctx.fillStyle = '#064e3b';
+      ctx.fillRect(40, 155, 175, 175);
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(40, 155, 175, 175);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '64px sans-serif';
+      ctx.fillText('🕊️', 92, 262);
+      drawTextContent();
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -455,7 +609,18 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileCardPhoto('');
+                      setProfileCardTarget(rec);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white flex items-center gap-1.5"
+                  >
+                    <IdCard className="w-3.5 h-3.5" />
+                    প্রোফাইল কার্ড
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleCopyBrief(rec)}
@@ -479,6 +644,141 @@ export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) =
               pageSizeOptions={[8, 16, 32]}
               itemLabelBn="জন শহীদ / নিহত"
             />
+          </div>
+        </div>
+      )}
+
+      {/* Profile Card Builder Modal */}
+      {profileCardTarget && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="glass-card rounded-2xl p-5 border border-rose-500/40 w-full max-w-2xl max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white flex items-center gap-2">
+                <IdCard className="w-5 h-5 text-rose-400" />
+                শহীদ ও নিহত কর্মী স্মৃতি প্রোফাইল কার্ড তৈরি
+              </h3>
+              <button
+                type="button"
+                onClick={() => setProfileCardTarget(null)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Optional Photo Upload */}
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+              <span className="text-slate-300 font-bold">
+                ছবি যুক্ত করুন (ঐচ্ছিক — না দিলে স্মৃতি প্রতীক থাকবে):
+              </span>
+              <label className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white font-bold cursor-pointer flex items-center gap-1.5">
+                <ImagePlus className="w-3.5 h-3.5" />
+                ছবি নির্বাচন করুন
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => setProfileCardPhoto(String(reader.result || ''));
+                    reader.readAsDataURL(file);
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Live Card Preview */}
+            <div className="rounded-2xl overflow-hidden border-2 border-rose-500 bg-[#021b14] text-white shadow-2xl">
+              <div className="bg-gradient-to-r from-[#006a4e] to-[#881337] px-5 py-4 flex items-center justify-between border-b border-white/15">
+                <div>
+                  <p className="text-[11px] font-extrabold tracking-wide text-rose-200">
+                    বিনম্র শ্রদ্ধাঞ্জলি • বাংলাদেশ আওয়ামী লীগ
+                  </p>
+                  <h4 className="text-lg font-black text-white mt-0.5">
+                    শহীদ ও নিহত কর্মী স্মৃতি প্রোফাইল কার্ড
+                  </h4>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-rose-700 text-white text-xs font-black">
+                  🕊️ শহীদ / নিহত
+                </span>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  {profileCardPhoto ? (
+                    <img
+                      src={profileCardPhoto}
+                      alt={profileCardTarget.full_name}
+                      className="w-28 h-28 rounded-2xl object-cover border-2 border-rose-500 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-28 h-28 rounded-2xl bg-gradient-to-br from-emerald-900 to-rose-900 border-2 border-rose-500 flex items-center justify-center text-4xl shrink-0">
+                      🕊️
+                    </div>
+                  )}
+                  <div className="text-center sm:text-left space-y-1">
+                    <h5 className="text-2xl font-black text-white">{profileCardTarget.full_name}</h5>
+                    <p className="text-sm font-bold text-rose-300">
+                      {profileCardTarget.designation_bn || 'দলীয় কর্মী'}
+                    </p>
+                    <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-900/70 border border-emerald-500/40 text-xs font-bold text-emerald-300">
+                      {PARTY_WING_SHORT_BN[profileCardTarget.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-2 text-xs">
+                  <p>
+                    <strong className="text-slate-400">📍 ঠিকানা / ইউনিট:</strong>{' '}
+                    <span className="text-white font-bold">
+                      {profileCardTarget.unit_name_bn ||
+                        [profileCardTarget.upazila_name_bn, profileCardTarget.district_name_bn]
+                          .filter(Boolean)
+                          .join(' • ')}
+                    </span>
+                  </p>
+                  <p>
+                    <strong className="text-slate-400">📅 তারিখ:</strong>{' '}
+                    <span className="text-amber-300 font-bold">
+                      {profileCardTarget.episodes?.[0]?.arrested_at || '—'}
+                    </span>
+                  </p>
+                  <p>
+                    <strong className="text-slate-400">🏥 স্থান / হাসপাতাল:</strong>{' '}
+                    <span className="text-cyan-300 font-bold">
+                      {profileCardTarget.current_jail_bn ||
+                        profileCardTarget.episodes?.[0]?.arrest_location_bn ||
+                        '—'}
+                    </span>
+                  </p>
+                  {profileCardTarget.episodes?.[0]?.notes_bn && (
+                    <p>
+                      <strong className="text-slate-400">📰 বিবরণ ও সূত্র:</strong>{' '}
+                      <span className="text-slate-200">{profileCardTarget.episodes[0].notes_bn}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleDownloadProfilePng(profileCardTarget)}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> ছবি (PNG) ডাউনলোড
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintProfileCard(profileCardTarget)}
+                className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-xs font-black text-white flex items-center gap-1.5"
+              >
+                <Printer className="w-4 h-4" /> কার্ড প্রিন্ট / PDF
+              </button>
+            </div>
           </div>
         </div>
       )}
