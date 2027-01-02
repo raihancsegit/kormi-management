@@ -363,32 +363,56 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
 
       {/* Live KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-        <div className="glass-card rounded-xl p-3.5 border border-slate-800">
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('ALL'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-slate-800 hover:border-slate-600 transition cursor-pointer"
+        >
           <p className="text-[11px] text-slate-400 font-bold">মোট নথিভুক্ত</p>
           <p className="text-2xl font-black text-white mt-1">{summary.total_records}</p>
-        </div>
-        <div className="glass-card rounded-xl p-3.5 border border-amber-500/30">
+        </button>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('IN_JAIL'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-amber-500/30 hover:border-amber-400 transition cursor-pointer"
+        >
           <p className="text-[11px] text-amber-400 font-bold">🏛️ বর্তমানে কারাগারে</p>
           <p className="text-2xl font-black text-amber-300 mt-1">{summary.currently_in_jail}</p>
-        </div>
-        <div className="glass-card rounded-xl p-3.5 border border-rose-500/40 bg-rose-950/20">
+        </button>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('ON_REMAND'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-rose-500/40 bg-rose-950/20 hover:border-rose-400 transition cursor-pointer"
+        >
           <p className="text-[11px] text-rose-400 font-bold">🚨 বর্তমানে রিমান্ডে</p>
           <p className="text-2xl font-black text-rose-300 mt-1">{summary.on_remand}</p>
-        </div>
-        <div className="glass-card rounded-xl p-3.5 border border-red-500/40 bg-red-950/20">
+        </button>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('ALL'); setRepeatOnly(true); setUpcomingOnly(false); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-red-500/40 bg-red-950/20 hover:border-red-400 transition cursor-pointer"
+        >
           <p className="text-[11px] text-red-400 font-bold">🔴 ২+ বার পুনঃগ্রেপ্তার</p>
           <p className="text-2xl font-black text-red-300 mt-1">{summary.repeat_detainees}</p>
-        </div>
-        <div className="glass-card rounded-xl p-3.5 border border-cyan-500/30">
+        </button>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('ALL'); setRepeatOnly(false); setUpcomingOnly(true); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-cyan-500/30 hover:border-cyan-400 transition cursor-pointer"
+        >
           <p className="text-[11px] text-cyan-400 font-bold">📅 ৭ দিনে কোর্ট হাজিরা</p>
           <p className="text-2xl font-black text-cyan-300 mt-1">{summary.upcoming_hearings_7d}</p>
-        </div>
-        <div className="glass-card rounded-xl p-3.5 border border-rose-500/30">
-          <p className="text-[11px] text-rose-300 font-bold">🕊️ শহীদ / 🩹 আহত</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('MARTYR_DECEASED'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          className="text-left glass-card rounded-xl p-3.5 border border-rose-500/30 hover:border-rose-400 transition cursor-pointer"
+        >
+          <p className="text-[11px] text-rose-300 font-bold">🕊️ শহীদ / 🩹 আহত (ক্লিক করুন)</p>
           <p className="text-xl font-black text-white mt-1">
             {summary.martyrs_count || 0} / {summary.injured_count || 0}
           </p>
-        </div>
+        </button>
         <div className="glass-card rounded-xl p-3.5 border border-emerald-500/30">
           <p className="text-[11px] text-emerald-400 font-bold">⚖️ মোট আইনি সহায়তা</p>
           <p className="text-xl font-black text-emerald-300 mt-1">৳{summary.total_legal_fund_bdt.toLocaleString()}</p>
@@ -538,12 +562,23 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
           className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
         >
           <option value="ALL">সকল অবস্থা</option>
+          <option value="MARTYR_DECEASED">🕊️ শহীদ / নিহত</option>
+          <option value="INJURED_MOVEMENT">🩹 আন্দোলনে আহত</option>
           <option value="ON_REMAND">🚨 রিমান্ডে</option>
           <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
           <option value="IN_JAIL">🏛️ কারাগারে বন্দি</option>
           <option value="IN_CUSTODY_THANA">🚔 থানা হেফাজতে</option>
           <option value="BAIL_GRANTED_RELEASED">✅ জামিনে মুক্ত</option>
         </select>
+        <button
+          onClick={() => setStatusFilter(statusFilter === 'MARTYR_DECEASED' ? 'ALL' : 'MARTYR_DECEASED')}
+          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${statusFilter === 'MARTYR_DECEASED'
+            ? 'bg-rose-600 text-white border-rose-500'
+            : 'bg-slate-900 text-rose-300 border-rose-500/40 hover:bg-slate-800'
+            }`}
+        >
+          🕊️ শহীদ / নিহত ({summary.martyrs_count || 0})
+        </button>
         <button
           onClick={() => setRepeatOnly(!repeatOnly)}
           className={`px-3 py-2 rounded-xl text-xs font-black border transition ${repeatOnly
