@@ -1719,6 +1719,7 @@ const server = http.createServer(async (req, res) => {
       pathname === '/api/auth/facebook' ||
       (pathname === '/api/app-config' && method === 'GET') ||
       (pathname === '/api/app-version' && method === 'GET') ||
+      (pathname === '/api/public/memorial-summary' && method === 'GET') ||
       (pathname === '/api/cadres/verify-qr' && method === 'GET') ||
       ((pathname === '/api/divisions' || pathname === '/api/districts') && method === 'GET') ||
       (pathname.startsWith('/api/shared/') && method === 'GET');
@@ -1727,6 +1728,49 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, {
         success: false,
         error: 'অননুমোদিত অ্যাক্সেস! অনুগ্রহ করে লগইন করুন।'
+      });
+    }
+
+    // 1B. Public Sanitized Memorial & Detention Summary (for Landing Page)
+    if (pathname === '/api/public/memorial-summary' && method === 'GET') {
+      const all = dbStore.getDetentionRecords();
+      const sanitizePublic = (r: any) => ({
+        id: r.id,
+        full_name: r.full_name,
+        designation_bn: r.designation_bn,
+        wing: r.wing,
+        district_name_bn: r.district_name_bn,
+        upazila_name_bn: r.upazila_name_bn,
+        unit_name_bn: r.unit_name_bn,
+        current_status: r.current_status,
+        current_jail_bn: r.current_jail_bn,
+        photo_url: r.photo_url,
+        news_url: r.news_url,
+        father_name_bn: r.father_name_bn,
+        age_label: r.age_label,
+        date: r.episodes?.[0]?.arrested_at || r.created_at,
+        location: r.episodes?.[0]?.arrest_location_bn || r.unit_name_bn,
+        notes: r.episodes?.[0]?.notes_bn || '',
+      });
+      const martyrs = all.filter((r) => r.current_status === 'MARTYR_DECEASED').map(sanitizePublic);
+      const detained = all
+        .filter((r) => r.current_status !== 'MARTYR_DECEASED' && r.current_status !== 'BAIL_GRANTED_RELEASED')
+        .map(sanitizePublic);
+      const districts = new Set([
+        ...martyrs.map((m) => m.district_name_bn).filter(Boolean),
+        ...detained.map((d) => d.district_name_bn).filter(Boolean),
+      ]);
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          stats: {
+            total_martyrs: martyrs.length,
+            total_detained: detained.length,
+            districts_count: districts.size,
+          },
+          martyrs,
+          detained,
+        },
       });
     }
 

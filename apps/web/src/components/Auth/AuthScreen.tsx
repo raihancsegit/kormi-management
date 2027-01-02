@@ -32,7 +32,11 @@ import {
 } from '@/lib/supabase';
 import { PARTY_WING_LABELS_BN, PARTY_WING_LIST, PartyWing, UserRole } from '@kormi/shared-types';
 
-export const AuthScreen: React.FC = () => {
+interface AuthScreenProps {
+  onBack?: () => void;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
   const {
     login,
     loginWithOtp,
@@ -191,6 +195,15 @@ export const AuthScreen: React.FC = () => {
 
       {/* Main Authentication Card */}
       <div className="w-full max-w-xl bg-obsidian-900/90 border border-slate-800/80 rounded-3xl p-6 sm:p-8 backdrop-blur-2xl shadow-2xl relative z-10">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-4 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 transition"
+          >
+            ← মূল পেজে (শহীদ ও কারাবন্দি তালিকা) ফিরে যান
+          </button>
+        )}
         {/* Top Header & Brand */}
         <div className="flex items-center justify-between border-b border-slate-800/80 pb-5 mb-6">
           <div className="flex items-center gap-3">

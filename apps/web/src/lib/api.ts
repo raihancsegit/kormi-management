@@ -1010,6 +1010,23 @@ export const api = {
     return false;
   },
 
+  getPublicMemorialSummary: async (): Promise<{
+    stats: { total_martyrs: number; total_detained: number; districts_count: number };
+    martyrs: any[];
+    detained: any[];
+  }> => {
+    try {
+      const res = await fetch(`${API_BASE}/public/memorial-summary`, {
+        signal: AbortSignal.timeout(8000)
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) return json.data;
+      }
+    } catch {}
+    return { stats: { total_martyrs: 0, total_detained: 0, districts_count: 0 }, martyrs: [], detained: [] };
+  },
+
   getSecurityAuditLogs: async (requesterId?: string): Promise<SecurityAuditEntry[]> => {
     const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
     return safeFetch(`/security/audit-logs${qs}`, () => dbStore.getAuditLogs());

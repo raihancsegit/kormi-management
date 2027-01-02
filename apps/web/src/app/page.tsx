@@ -16,6 +16,7 @@ import {
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/Auth/AuthScreen';
+import { PublicLandingPage } from '@/components/PublicLandingPage';
 import { Header } from '@/components/Header';
 import { MiniChatPopup } from '@/components/MiniChatPopup';
 import { Sidebar, WebTabType } from '@/components/Sidebar';
@@ -50,6 +51,7 @@ import { Shield } from 'lucide-react';
 function DashboardInner() {
   const { user, isAuthenticated, isLoading, logout, supabaseConfig } = useAuth();
   const [activeTab, setActiveTab] = useState<WebTabType>('overview');
+  const [showAuthGate, setShowAuthGate] = useState(false);
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
 
@@ -240,9 +242,12 @@ function DashboardInner() {
     );
   }
 
-  // 2. Unauthenticated State -> Show Complete Login & Registration Gate
+  // 2. Unauthenticated State -> Show Animated Public Landing Page or Login Gate
   if (!isAuthenticated || !user) {
-    return <AuthScreen />;
+    if (showAuthGate) {
+      return <AuthScreen onBack={() => setShowAuthGate(false)} />;
+    }
+    return <PublicLandingPage onOpenLogin={() => setShowAuthGate(true)} />;
   }
 
   // 3. Authenticated State -> Load Command Center for Logged-In Cadre
