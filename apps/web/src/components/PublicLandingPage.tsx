@@ -18,7 +18,11 @@ import {
   Sun,
   Moon,
   ChevronRight,
-  Download
+  Download,
+  Award,
+  BookOpen,
+  Landmark,
+  Sparkles
 } from 'lucide-react';
 
 interface PublicRecordItem {
@@ -160,18 +164,21 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-5 text-xs font-bold text-slate-300">
+          <nav className="hidden lg:flex items-center gap-4 text-xs font-bold text-slate-300">
+            <a href="#history" className="hover:text-emerald-400 transition-colors whitespace-nowrap">
+              📜 ইতিহাস
+            </a>
+            <a href="#leaders" className="hover:text-amber-400 transition-colors whitespace-nowrap">
+              🌟 গুণী ও ত্যাগী নেতা
+            </a>
+            <a href="#sheikh-hasina" className="hover:text-cyan-400 transition-colors whitespace-nowrap">
+              🇧🇩 শেখ হাসিনা
+            </a>
             <a href="#martyrs" className="hover:text-rose-400 transition-colors whitespace-nowrap">
               🕊️ শহীদ তালিকা
             </a>
             <a href="#prisoners" className="hover:text-amber-400 transition-colors whitespace-nowrap">
-              🏛️ কারাবন্দি তালিকা
-            </a>
-            <a href="#features" className="hover:text-emerald-400 transition-colors whitespace-nowrap">
-              🛡️ গুরুত্বপূর্ণ তথ্য
-            </a>
-            <a href="#mobile-app" className="hover:text-cyan-400 transition-colors whitespace-nowrap">
-              📱 মোবাইল অ্যাপ
+              🏛️ কারাবন্দি
             </a>
           </nav>
 
@@ -198,42 +205,58 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
 
       {/* Animated Hero Section */}
       <section className="relative overflow-hidden border-b border-emerald-500/20">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(0,106,78,0.28),transparent_55%),radial-gradient(circle_at_bottom_right,rgba(225,29,72,0.22),transparent_55%)] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(0,106,78,0.34),transparent_55%),radial-gradient(circle_at_bottom_right,rgba(225,29,72,0.26),transparent_55%)] pointer-events-none" />
+        <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl animate-pulse pointer-events-none" />
+        <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-rose-500/15 blur-3xl animate-pulse pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5 animate-fade-in-up">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-black">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-              বিনম্র শ্রদ্ধাঞ্জলি • যাচাইকৃত ডিজিটাল আর্কাইভ
+            <div className="flex flex-wrap items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/al-logo.png"
+                alt="বাংলাদেশ আওয়ামী লীগ"
+                className="w-12 h-12 rounded-full bg-white p-0.5 border-2 border-emerald-400 animate-pulse-glow object-contain"
+              />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-black">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                জয় বাংলা • ১৯৪৯ থেকে অবিচল সংগ্রাম
+              </div>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-black leading-tight text-white">
-              গণতন্ত্র ও সংগঠনের পথে{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-400">
-                শহীদ ও কারাবন্দিদের
+              গণতন্ত্র, স্বাধীনতা ও{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-400 animate-gradient-text">
+                ত্যাগী নেতা-কর্মীদের
               </span>{' '}
-              পূর্ণাঙ্গ দলিল
+              গৌরবময় দলিল
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              সারাদেশে আন্দোলন, সংঘর্ষ ও কারা-হেফাজতে নিহত নেতা-কর্মীদের জেলা-উপজেলা ভিত্তিক স্মৃতি তালিকা,
-              কারাবন্দিদের আইনি তথ্য এবং তৃণমূল কর্মীদের সুরক্ষিত সমন্বয় প্ল্যাটফর্ম।
+              ১৯৪৯ সালে রোজ গার্ডেনে প্রতিষ্ঠা থেকে ১৯৭১-এর মহান মুক্তিযুদ্ধ, জননেত্রী শেখ হাসিনার নেতৃত্বে উন্নয়ন ও গণতন্ত্রের সংগ্রাম এবং সারাদেশে শহীদ ও কারাবন্দি নেতা-কর্মীদের যাচাইকৃত ডিজিটাল আর্কাইভ।
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <a
                 href="#martyrs"
-                className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-lg shadow-rose-600/25 transition"
+                className="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-lg shadow-rose-600/25 hover:-translate-y-0.5 transition"
               >
                 <HeartHandshake className="w-4 h-4" />
                 শহীদ তালিকা দেখুন ({stats.total_martyrs})
               </a>
+              <a
+                href="#history"
+                className="px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-lg shadow-amber-600/20 hover:-translate-y-0.5 transition"
+              >
+                <BookOpen className="w-4 h-4" />
+                দলের ইতিহাস
+              </a>
               <button
                 type="button"
-                onClick={onOpenLogin}
-                className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-lg shadow-emerald-600/25 transition"
+                onClick={isAuthenticated && onBackToDashboard ? onBackToDashboard : onOpenLogin}
+                className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-lg shadow-emerald-600/25 hover:-translate-y-0.5 transition"
               >
                 <LogIn className="w-4 h-4" />
-                অ্যাডমিন / কর্মী লগইন
+                {isAuthenticated ? 'ড্যাশবোর্ডে ফিরে যান' : 'অ্যাডমিন / কর্মী লগইন'}
               </button>
               <a
                 href={APK_DOWNLOAD_URL}
@@ -288,6 +311,215 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </p>
               <p className="text-[11px] text-slate-400 mt-1">কর্মী ও কেন্দ্রীয় প্যানেল</p>
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 0: AWAMI LEAGUE HISTORY TIMELINE */}
+      <section id="history" className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-6 border-b border-slate-800/70">
+        <div className="text-center max-w-3xl mx-auto space-y-2 animate-fade-in-up">
+          <span className="text-xs font-black text-emerald-400 uppercase tracking-wider">
+            ৭৫+ বছরের গৌরবময় পথচলা
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-black text-white">
+            📜 বাংলাদেশ আওয়ামী লীগের ইতিহাস ও সংগ্রাম
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400">
+            বাঙালির ভাষা, স্বাধিকার, স্বাধীনতা ও গণতান্ত্রিক অধিকার আদায়ের প্রতিটি ঐতিহাসিক অধ্যায়ের নেতৃত্বে বাংলাদেশ আওয়ামী লীগ।
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          {[
+            {
+              year: '২৩ জুন ১৯৪৯',
+              title: 'রোজ গার্ডেনে প্রতিষ্ঠা',
+              desc: 'পুরান ঢাকার কে. এম. দাস লেনের রোজ গার্ডেনে মওলানা ভাসানী সভাপতি, শামসুল হক সাধারণ সম্পাদক ও শেখ মুজিবুর রহমান যুগ্ম-সম্পাদক হিসেবে দলের যাত্রা শুরু।',
+              border: 'border-emerald-500/35'
+            },
+            {
+              year: '১৯৫২ – ১৯৫৪',
+              title: 'ভাষা আন্দোলন ও যুক্তফ্রন্ট',
+              desc: 'রাষ্ট্রভাষা বাংলা প্রতিষ্ঠার সংগ্রাম এবং ১৯৫৪ সালের প্রাদেশিক নির্বাচনে ২১ দফার ভিত্তিতে যুক্তফ্রন্টের ঐতিহাসিক বিজয়।',
+              border: 'border-cyan-500/35'
+            },
+            {
+              year: '৫ ফেব্রুয়ারি ১৯৬৬',
+              title: 'ঐতিহাসিক ৬ দফা',
+              desc: 'বঙ্গবন্ধু শেখ মুজিবুর রহমান ঘোষিত "বাঙালির বাঁচার দাবি" ৬ দফা পূর্ব বাংলার স্বায়ত্তশাসন ও মুক্তির সনদে পরিণত হয়।',
+              border: 'border-amber-500/35'
+            },
+            {
+              year: '১৯৬৯ – ১৯৭১',
+              title: 'গণঅভ্যুত্থান ও মুক্তিযুদ্ধ',
+              desc: '৬৯-এর গণঅভ্যুত্থান, ৭০-এর নির্বাচনে নিরঙ্কুশ বিজয়, ৭ মার্চের ভাষণ ও ৯ মাসের রক্তক্ষয়ী মুক্তিযুদ্ধে স্বাধীন বাংলাদেশের অভ্যুদয়।',
+              border: 'border-rose-500/40'
+            },
+            {
+              year: '১৯৭৫ – বর্তমান',
+              title: 'প্রত্যাবর্তন ও গণতন্ত্রের লড়াই',
+              desc: '১৫ আগস্ট ও ৩ নভেম্বরের নির্মম হত্যাযজ্ঞের পর ১৯৮১ সালে শেখ হাসিনার স্বদেশ প্রত্যাবর্তন এবং গণতন্ত্র ও উন্নয়নের অবিরাম সংগ্রাম।',
+              border: 'border-indigo-500/35'
+            }
+          ].map((item, idx) => (
+            <div
+              key={item.year}
+              className={`glass-card p-5 rounded-2xl border ${item.border} hover:-translate-y-1 transition-all space-y-2 animate-fade-in-up`}
+              style={{ animationDelay: `${idx * 0.08}s` }}
+            >
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-black">
+                {item.year}
+              </span>
+              <h3 className="text-sm font-black text-white">{item.title}</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* SECTION 0B: ILLUSTRIOUS & SACRIFICING LEADERS */}
+      <section id="leaders" className="bg-obsidian-900/35 border-b border-slate-800/70">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+          <div className="text-center max-w-3xl mx-auto space-y-2">
+            <span className="text-xs font-black text-amber-400 uppercase tracking-wider">
+              বিনম্র শ্রদ্ধা ও আদর্শের উত্তরাধিকার
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              🌟 দলের গুণী ও ত্যাগী নেতৃবৃন্দ
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400">
+              যাঁদের মেধা, ত্যাগ ও আত্মদানে গড়ে উঠেছে স্বাধীন বাংলাদেশ ও বাংলাদেশ আওয়ামী লীগের আদর্শিক ভিত্তি।
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                badge: 'জাতির পিতা',
+                name: 'বঙ্গবন্ধু শেখ মুজিবুর রহমান',
+                role: 'স্বাধীন বাংলাদেশের স্থপতি ও প্রথম রাষ্ট্রপতি',
+                bio: 'ভাষা আন্দোলন, ৬ দফা, ৬৯-এর গণঅভ্যুত্থান ও ১৯৭১ সালের মহান মুক্তিযুদ্ধের অবিসংবাদিত নেতা। ১৯৭৫ সালের ১৫ আগস্ট সপরিবারে শাহাদাত বরণ করেন।'
+              },
+              {
+                badge: 'জাতীয় চার নেতা',
+                name: 'সৈয়দ নজরুল ইসলাম ও তাজউদ্দীন আহমদ',
+                role: 'মুজিবনগর সরকারের অস্থায়ী রাষ্ট্রপতি ও প্রথম প্রধানমন্ত্রী',
+                bio: 'মুক্তিযুদ্ধ পরিচালনায় অসামান্য নেতৃত্ব ও ত্যাগের প্রতীক। ১৯৭৫ সালের ৩ নভেম্বর ঢাকা কেন্দ্রীয় কারাগারে নির্মমভাবে শহীদ হন।'
+              },
+              {
+                badge: 'জাতীয় চার নেতা',
+                name: 'ক্যাপ্টেন এম. মনসুর আলী ও এ. এইচ. এম. কামারুজ্জামান',
+                role: 'মুজিবনগর সরকারের অর্থ ও স্বরাষ্ট্রমন্ত্রী',
+                bio: 'আজীবন বঙ্গবন্ধুর আদর্শের প্রতি অবিচল থেকে ৩ নভেম্বর ১৯৭৫ কারাগারের ভেতর জীবন উৎসর্গ করেন।'
+              },
+              {
+                badge: 'প্রতিষ্ঠাকালীন পুরোধা',
+                name: 'মওলানা ভাসানী, শামসুল হক ও সোহরাওয়ার্দী',
+                role: 'গণতান্ত্রিক রাজনীতির পথিকৃৎ',
+                bio: '১৯৪৯ সালে দল প্রতিষ্ঠা ও পাকিস্তানি শাসকদের বিরুদ্ধে বাঙালির গণতান্ত্রিক অধিকার প্রতিষ্ঠায় ঐতিহাসিক ভূমিকা রাখেন।'
+              },
+              {
+                badge: 'গণতন্ত্রের শহীদ',
+                name: 'নূর হোসেন ও স্বৈরাচারবিরোধী শহীদগণ',
+                role: '১৯৮৭–১৯৯০ গণতান্ত্রিক আন্দোলন',
+                bio: '"স্বৈরাচার নিপাত যাক, গণতন্ত্র মুক্তি পাক" — বুকে-পিঠে স্লোগান ধারণ করে রাজপথে আত্মাহুতি দেওয়া অকুতোভয় কর্মীরা।'
+              },
+              {
+                badge: 'তৃণমূল ত্যাগী কর্মী',
+                name: 'জেলা-উপজেলা ও ওয়ার্ডের অগণিত ত্যাগী কর্মী',
+                role: 'দলের মূল চালিকাশক্তি',
+                bio: 'জেল-জুলুম, মিথ্যা মামলা ও শত প্রতিকূলতার মাঝেও যাঁরা গ্রাম-ইউনিয়নে জয় বাংলার পতাকা সমুন্নত রেখেছেন।'
+              }
+            ].map((leader) => (
+              <div
+                key={leader.name}
+                className="glass-card p-5 rounded-2xl border border-amber-500/25 hover:border-amber-400/60 hover:-translate-y-1 transition-all space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-black">
+                    <Award className="w-3 h-3 inline mr-1" />
+                    {leader.badge}
+                  </span>
+                </div>
+                <h3 className="text-base font-black text-white">{leader.name}</h3>
+                <p className="text-xs font-bold text-emerald-300">{leader.role}</p>
+                <p className="text-xs text-slate-300 leading-relaxed">{leader.bio}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 0C: SHEIKH HASINA SPOTLIGHT */}
+      <section id="sheikh-hasina" className="max-w-7xl mx-auto px-4 sm:px-6 py-12 border-b border-slate-800/70">
+        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-emerald-500/35 bg-gradient-to-br from-emerald-950/60 via-obsidian-900 to-rose-950/35 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-black">
+              <Sparkles className="w-3.5 h-3.5" />
+              আওয়ামী লীগ সভাপতি ও বাংলাদেশের চারবারের প্রধানমন্ত্রী
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black text-white">
+              🇧🇩 জননেত্রী শেখ হাসিনা: সংগ্রাম, স্বদেশ প্রত্যাবর্তন ও নেতৃত্ব
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              ১৯৪৭ সালের ২৮ সেপ্টেম্বর গোপালগঞ্জের টুঙ্গিপাড়ায় জন্মগ্রহণকারী শেখ হাসিনা ১৯৭৫ সালের ১৫ আগস্ট সপরিবারে পরিবারের সদস্যদের হারানোর পর ছয় বছর নির্বাসিত জীবন কাটান। ১৯৮১ সালের ১৭ মে রক্তস্নাত বাংলাদেশে ফিরে এসে তিনি বাংলাদেশ আওয়ামী লীগের সভাপতির দায়িত্ব গ্রহণ করেন এবং দীর্ঘ গণতান্ত্রিক আন্দোলনে নেতৃত্ব দেন।
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="p-3.5 rounded-xl bg-obsidian-950/75 border border-slate-800 space-y-1">
+                <p className="text-xs font-black text-emerald-300">📅 ১৭ মে ১৯৮১: স্বদেশ প্রত্যাবর্তন</p>
+                <p className="text-[11px] text-slate-300">
+                  দলের ঐক্য পুনরুদ্ধার ও সামরিক শাসনবিরোধী আন্দোলনে রাজপথে অগ্রণী ভূমিকা।
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-obsidian-950/75 border border-slate-800 space-y-1">
+                <p className="text-xs font-black text-amber-300">🌉 অবকাঠামো ও ডিজিটাল বাংলাদেশ</p>
+                <p className="text-[11px] text-slate-300">
+                  নিজস্ব অর্থায়নে পদ্মা সেতু, মেট্রোরেল, কর্ণফুলী টানেল, শতভাগ বিদ্যুতায়ন ও ডিজিটাল রূপান্তর।
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-obsidian-950/75 border border-slate-800 space-y-1">
+                <p className="text-xs font-black text-cyan-300">🕊️ মানবিক ও বিশ্ব নেতৃত্ব</p>
+                <p className="text-[11px] text-slate-300">
+                  বাস্তুচ্যুত রোহিঙ্গাদের আশ্রয় দিয়ে "মাদার অব হিউম্যানিটি" ও পরিবেশ সুরক্ষায় "চ্যাম্পিয়নস অব দ্য আর্থ" সম্মাননা অর্জন।
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-obsidian-950/75 border border-slate-800 space-y-1">
+                <p className="text-xs font-black text-rose-300">⚖️ তৃণমূল ও কর্মীবান্ধব সংগঠন</p>
+                <p className="text-[11px] text-slate-300">
+                  আশ্রয়ণ প্রকল্প, সামাজিক নিরাপত্তা বেষ্টনী ও প্রতিটি ওয়ার্ড-ইউনিয়নে শক্তিশালী সাংগঠনিক কাঠামো।
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-3">
+            <div className="rounded-2xl p-5 bg-obsidian-950/85 border border-emerald-500/30 space-y-3">
+              <div className="flex items-center gap-3">
+                <Landmark className="w-8 h-8 text-amber-400 shrink-0" />
+                <div>
+                  <h3 className="text-sm font-black text-white">গুরুত্বপূর্ণ মাইলফলক</h3>
+                  <p className="text-[11px] text-slate-400">একনজরে নেতৃত্বের ধারাবাহিকতা</p>
+                </div>
+              </div>
+              <ul className="space-y-2 text-xs text-slate-300">
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-400 font-black">•</span>
+                  <span><strong>১৯৮১:</strong> বাংলাদেশ আওয়ামী লীগের সভাপতি নির্বাচিত ও দেশে প্রত্যাবর্তন।</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-400 font-black">•</span>
+                  <span><strong>১৯৯৬–২০০১:</strong> ২১ বছর পর আওয়ামী লীগকে ক্ষমতায় এনে পার্বত্য শান্তি চুক্তি ও গঙ্গা পানি চুক্তি সম্পাদন।</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-400 font-black">•</span>
+                  <span><strong>২০০৯–২০২৪:</strong> টানা চার মেয়াদে প্রধানমন্ত্রীত্ব, দারিদ্র্য বিমোচন ও বৃহৎ অবকাঠামো উন্নয়ন।</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-400 font-black">•</span>
+                  <span><strong>বর্তমান সংগ্রাম:</strong> প্রতিকূল সময়েও দেশে-বিদেশে সংগঠনের নেতা-কর্মীদের ঐক্যবদ্ধ রাখা।</span>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </section>

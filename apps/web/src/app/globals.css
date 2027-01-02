@@ -343,3 +343,33 @@ html.light-theme a.bg-gradient-to-tr * {
 .animate-float-slow {
   animation: floatSlow 4.5s ease-in-out infinite;
 }
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.28), 0 0 48px rgba(225, 29, 72, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(16, 185, 129, 0.48), 0 0 72px rgba(225, 29, 72, 0.34);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.animate-gradient-text {
+  background-size: 200% 200%;
+  animation: gradientShift 6s ease infinite;
+}
