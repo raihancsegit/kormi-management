@@ -218,7 +218,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
                 <h1 className="text-xl font-black text-white tracking-tight">
                   বাংলাদেশ আওয়ামী লীগ
                 </h1>
-                <span className="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                   অ্যাডমিন প্যানেল
                 </span>
               </div>
@@ -231,7 +231,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
           {/* Supabase Status Pill */}
           <button
             onClick={() => setShowSupabaseModal(true)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition-all ${
               supabaseConfig.isConfigured
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
                 : 'bg-amber-500/15 border-amber-500/30 text-amber-300 hover:bg-amber-500/25'

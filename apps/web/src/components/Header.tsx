@@ -38,6 +38,7 @@ interface HeaderProps {
   onOpenFullMessenger?: () => void;
   themeMode?: 'dark' | 'light';
   onToggleTheme?: () => void;
+  onOpenLandingPage?: () => void;
 }
 
 function getCategoryMeta(cat: AppNotificationItem['category']): { emoji: string; badgeClass: string } {
@@ -80,7 +81,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenChat,
   onOpenFullMessenger,
   themeMode = 'dark',
-  onToggleTheme
+  onToggleTheme,
+  onOpenLandingPage
 }) => {
   const [openMenu, setOpenMenu] = useState<'NONE' | 'NOTIFICATIONS' | 'MESSAGES'>('NONE');
   const [notiFilter, setNotiFilter] = useState<'ALL' | 'UNREAD'>('ALL');
@@ -223,6 +225,17 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </button>
 
+        {onOpenLandingPage && (
+          <button
+            type="button"
+            onClick={onOpenLandingPage}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+            title="পাবলিক ল্যান্ডিং পেজ দেখুন"
+          >
+            🏠 মূল পেজ
+          </button>
+        )}
+
         {onToggleTheme && (
           <button
             onClick={onToggleTheme}
@@ -361,7 +374,11 @@ export const Header: React.FC<HeaderProps> = ({
                               {conv.peer_name}
                             </span>
                             <span className="text-[10px] text-slate-500 shrink-0 whitespace-nowrap">
-                              {conv.last_message_at}
+                              {(() => {
+                                const d = new Date(conv.last_message_at || '');
+                                if (Number.isNaN(d.getTime())) return conv.last_message_at;
+                                return d.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+                              })()}
                             </span>
                           </div>
                           <p

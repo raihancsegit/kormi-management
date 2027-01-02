@@ -155,7 +155,13 @@ export const MiniChatPopup: React.FC<MiniChatPopupProps> = ({
                           mine ? 'text-emerald-100/80' : 'text-slate-400'
                         }`}
                       >
-                        <span>{m.created_at}</span>
+                        <span>
+                          {(() => {
+                            const d = new Date(m.created_at || '');
+                            if (Number.isNaN(d.getTime())) return m.created_at;
+                            return d.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+                          })()}
+                        </span>
                         {mine && <CheckCheck className="w-3 h-3" />}
                       </div>
                     </div>

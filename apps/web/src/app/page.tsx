@@ -52,6 +52,7 @@ function DashboardInner() {
   const { user, isAuthenticated, isLoading, logout, supabaseConfig } = useAuth();
   const [activeTab, setActiveTab] = useState<WebTabType>('overview');
   const [showAuthGate, setShowAuthGate] = useState(false);
+  const [viewPublicLanding, setViewPublicLanding] = useState(false);
   const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
 
@@ -248,6 +249,16 @@ function DashboardInner() {
       return <AuthScreen onBack={() => setShowAuthGate(false)} />;
     }
     return <PublicLandingPage onOpenLogin={() => setShowAuthGate(true)} />;
+  }
+
+  if (isAuthenticated && user && viewPublicLanding) {
+    return (
+      <PublicLandingPage
+        isAuthenticated
+        onBackToDashboard={() => setViewPublicLanding(false)}
+        onOpenLogin={() => setViewPublicLanding(false)}
+      />
+    );
   }
 
   // 3. Authenticated State -> Load Command Center for Logged-In Cadre
@@ -495,6 +506,7 @@ function DashboardInner() {
         onOpenFullMessenger={() => setActiveTab('teamcomms')}
         themeMode={themeMode}
         onToggleTheme={handleToggleTheme}
+        onOpenLandingPage={() => setViewPublicLanding(true)}
       />
 
       {/* Main Command Workspace */}

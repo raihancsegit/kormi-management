@@ -42,12 +42,18 @@ interface PublicRecordItem {
 
 interface PublicLandingPageProps {
   onOpenLogin: () => void;
+  isAuthenticated?: boolean;
+  onBackToDashboard?: () => void;
 }
 
 const APK_DOWNLOAD_URL =
   'https://github.com/raihancsegit/kormi-management/releases/download/v1.0.0-latest/AwamiLeague-Kormi-App-v1.0.0.apk';
 
-export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onOpenLogin }) => {
+export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
+  onOpenLogin,
+  isAuthenticated = false,
+  onBackToDashboard
+}) => {
   const [stats, setStats] = useState({ total_martyrs: 0, total_detained: 0, districts_count: 0 });
   const [martyrs, setMartyrs] = useState<PublicRecordItem[]>([]);
   const [detained, setDetained] = useState<PublicRecordItem[]>([]);
@@ -180,11 +186,11 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({ onOpenLogi
             </button>
             <button
               type="button"
-              onClick={onOpenLogin}
+              onClick={isAuthenticated && onBackToDashboard ? onBackToDashboard : onOpenLogin}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#006a4e] to-[#e11d48] hover:opacity-95 text-white text-xs font-black flex items-center gap-1.5 shadow-lg shadow-rose-600/20 transition whitespace-nowrap"
             >
               <LogIn className="w-4 h-4" />
-              লগইন / ড্যাশবোর্ড
+              {isAuthenticated ? 'ড্যাশবোর্ডে ফিরে যান' : 'লগইন / ড্যাশবোর্ড'}
             </button>
           </div>
         </div>
