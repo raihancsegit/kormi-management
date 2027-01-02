@@ -226,24 +226,18 @@ export function mapMessageRow(m: any) {
 }
 
 function applySupabaseTruth(targetArr: any[], sbRows: any[], normalize?: (r: any) => any) {
-  if (!Array.isArray(sbRows) || sbRows.length === 0) return;
-  const byId = new Map<string, any>();
-  for (const raw of sbRows) {
+  if (!Array.isArray(sbRows)) return;
+  const existingById = new Map<string, any>();
+  for (const item of targetArr) {
+    if (item?.id) existingById.set(item.id, item);
+  }
+  const merged = sbRows.map((raw) => {
     const row = normalize ? normalize(raw) : raw;
-    if (row?.id) byId.set(row.id, row);
-  }
-  // Update existing items in place from Supabase DB truth
-  for (let i = 0; i < targetArr.length; i++) {
-    const existing = targetArr[i];
-    if (existing?.id && byId.has(existing.id)) {
-      targetArr[i] = { ...existing, ...byId.get(existing.id) };
-      byId.delete(existing.id);
-    }
-  }
-  // Prepend/append any Supabase-only rows
-  for (const extra of byId.values()) {
-    targetArr.unshift(extra);
-  }
+    const prev = row?.id ? existingById.get(row.id) : undefined;
+    return prev ? { ...prev, ...row } : row;
+  });
+  targetArr.length = 0;
+  targetArr.push(...merged);
 }
 
 export async function saveStateBlob(id: string, data: any): Promise<void> {

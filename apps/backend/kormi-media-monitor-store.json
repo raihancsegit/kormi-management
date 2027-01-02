@@ -1,5 +1,83 @@
 [
   {
+    "date_iso": "2026-12-30",
+    "platform": "YOUTUBE",
+    "source_name": "Jamuna TV (YouTube Official)",
+    "post_url": "https://www.youtube.com/watch?v=53kU6GZZjiQ",
+    "title_or_excerpt": "‘ভারত শেখ হাসিনাকে একটা টুলস হিসেবে ব্যবহার করবে’ | 24 Ghonta | News | India | Hasina | Jamuna TV",
+    "thumbnail_url": "https://i.ytimg.com/vi/53kU6GZZjiQ/hqdefault.jpg",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "শেখ হাসিনা"
+    ],
+    "top_topics": [
+      "আন্তর্জাতিক ও কূটনীতি"
+    ],
+    "source_type": "WATCHLIST_RSS",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
+    "id": "sm-1798607964255-173",
+    "created_at": "১১:১৯ AM"
+  },
+  {
+    "date_iso": "2026-12-30",
+    "platform": "YOUTUBE",
+    "source_name": "Jamuna TV (YouTube Official)",
+    "post_url": "https://www.youtube.com/watch?v=nWDYxSrVfrE",
+    "title_or_excerpt": "‘যখন শেখ হাসিনাকে হাতের নাগালের মধ্যে পেয়েছিলেন, তখন ধরে ফেলা উচিত ছিল’ | 24 Ghonta| News| Jamuna TV",
+    "thumbnail_url": "https://i.ytimg.com/vi/nWDYxSrVfrE/hqdefault.jpg",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "শেখ হাসিনা"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "WATCHLIST_RSS",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
+    "id": "sm-1798607964252-769",
+    "created_at": "১১:১৯ AM"
+  },
+  {
+    "date_iso": "2026-12-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Bangladesh Sangbad Sangstha (BSS)",
+    "post_url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE9EcWRqYy1vV3FKMy1xdWRwTTlxX21HeGZGM1h5em8xYThnOWM1V0tidzJobVF3aEJERjVsWmZscndELTNaLXN1V3FjOXVROFQybnFnNUFIaVdOQWYx?oc=5",
+    "title_or_excerpt": "হাসিনা আওয়ামী লীগ নেতাকর্মীদের ধোঁকা দিয়ে আবারও পালিয়েছেন : তথ্য প্রতিমন্ত্রী - Bangladesh Sangbad Sangstha (BSS)",
+    "sentiment": "CRITICAL_OPPOSITION",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798607966336-822",
+    "created_at": "১১:১৯ AM"
+  },
+  {
+    "date_iso": "2026-12-29",
+    "platform": "NEWS_PORTAL",
+    "source_name": "Anandabazar Patrika",
+    "post_url": "https://news.google.com/rss/articles/CBMiowJBVV95cUxPa3dFbkhWTjM4bGcyTkFKWEl5aWlvcktlODdfNzhPdW12bE5UMDl0QzZGVHJvUS04V3FXeFpFdFN5WEl5VkZKWlhYOHdCSmhYNUI2Unp1bkVBckpZTWJObHVjODUzejJ0OEZjTHV4ajc5Y2tfcGpPZjVES2JhOWRFeUYtWGE1aVdsajM3X0cyQUozdlhvaUk3R0FRcHNRbUJqYVd3X05YRFp5dmo1SDJ6eDRZZ0NCbGE2MlQ1Y01FY000bm1MNjZGRF9IcHRCZU1BRFBJV09yS1FhVUpsYjZWYmNCMzFDWElDZlNGU1g0RXI1bUM5VjZuTTEzbDNYcUItU3NvR2VsWkJOUDZGRTJVMFNfSnFSNWFBYnlVel8tQk10aknSAagCQVVfeXFMUEV4aFlGRE5hOXlUekxxeXdvT3JjQTBJLXNvZGlSN09rcUZoSHdzU2wzS2xmTFktNXNHQ0dRaGpUdHFKSk5CbXp2ZEZJSWVNeU9QNk5XVF9lQncyVjA0eVJSaGo3ZnZ2WDNPa3RSNmRXQzZJVEx5d1U5djd6a1FRZDN1M1lSU1hSZG84Wk5XWkhCZDVxN1BMeVBwV0JZZHAyeHhCZ0RXSDE4WFVhQ19iTlRhWmhxR2RoTi1BbUUtZWhhM1FrdzJ4d1JEUU85MVpFZU9NbkJCdjY2QXYyeUZEU2I2XzJ4aVRjekMtWUpfVXpIdEpYQXRCT2hnWS0zeEdmT2JWZEpZMGQ1b0ZzZkZoNGpnV3RlaXlEQzVkb0ZzejBOWWg3NUpfQUU?oc=5",
+    "title_or_excerpt": "এ বার জেলায় জেলায় আওয়ামী লীগ দফতরে ঢুকে মার, ভাঙচুর, অগ্নিসংযোগ! বাংলাদেশ জুড়ে দু’দিনে হিংসায় নিহত অন্তত ১৭ - Anandabazar Patrika",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798607966334-778",
+    "created_at": "১১:১৯ AM"
+  },
+  {
     "date_iso": "2026-12-29",
     "platform": "NEWS_PORTAL",
     "source_name": "প্রথম আলো",
@@ -406,6 +484,25 @@
     "logged_by_name": "ওয়াচলিস্ট অটো-স্ক্যানার",
     "id": "sm-1798520261988-475",
     "created_at": "১০:৫৭ AM"
+  },
+  {
+    "date_iso": "2026-12-28",
+    "platform": "NEWS_PORTAL",
+    "source_name": "BBC",
+    "post_url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTFBwYzFHVkdpenhzN0F3eGhCSnNrQjQteVRVT0FWclVlQ2dpVHNtRlNobWIzeE1la0E4c21obU44a081THp0QVc4YmhYNEIwb1A4T1YxQmNHUEU0UQ?oc=5",
+    "title_or_excerpt": "বাংলাদেশে ফেরার চেষ্টা ব্যর্থ হওয়ার পর শেখ হাসিনা বললেন আবারও চেষ্টা করবেন - BBC",
+    "sentiment": "NEUTRAL_NEWS",
+    "keywords_matched": [
+      "আওয়ামী লীগ"
+    ],
+    "top_topics": [
+      "সাধারণ রাজনৈতিক আলোচনা"
+    ],
+    "source_type": "LIVE_AUTO_SCAN",
+    "response_status": "PENDING_REVIEW",
+    "logged_by_name": "লাইভ অটো-স্ক্যানার",
+    "id": "sm-1798607966335-415",
+    "created_at": "১১:১৯ AM"
   },
   {
     "date_iso": "2026-12-28",
