@@ -723,10 +723,22 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
                     </button>
                     <button
                       onClick={() => setExpandedId(isOpen ? null : rec.id)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-black flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-black flex items-center gap-1 whitespace-nowrap"
                     >
                       {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       টাইমলাইন ({rec.episodes.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm(`"${rec.full_name}"-এর রেকর্ডটি মুছে ফেলতে চান?`)) return;
+                        const ok = await api.deleteDetention(rec.id);
+                        if (ok) setRecords((prev) => prev.filter((x) => x.id !== rec.id));
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white text-xs font-bold whitespace-nowrap transition"
+                      title="রেকর্ড মুছুন"
+                    >
+                      🗑️ মুছুন
                     </button>
                   </div>
                 </div>

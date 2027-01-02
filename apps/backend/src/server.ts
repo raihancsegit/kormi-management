@@ -4968,6 +4968,53 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { success: true, message: 'রেকর্ড সফলভাবে মুছে ফেলা হয়েছে।' });
     }
 
+    // 38E. Universal Admin Delete Routes for Dossiers, Posts, SOS Alerts & Voters
+    if (pathname.startsWith('/api/dossiers/') && !pathname.includes('/notes') && !pathname.includes('/evidence') && method === 'DELETE') {
+      const id = pathname.split('/')[3];
+      const actor = authToken?.sub ? dbStore.getUserById(authToken.sub) : undefined;
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 7) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন মুছতে পারবেন।' });
+      }
+      dbStore.dossiers = dbStore.dossiers.filter((d) => d.id !== id);
+      saveDossiersToDisk();
+      deleteRowFromSupabase('adverse_dossiers', id);
+      return sendJson(res, 200, { success: true });
+    }
+
+    if (pathname.startsWith('/api/posts/') && method === 'DELETE') {
+      const id = pathname.split('/')[3];
+      const actor = authToken?.sub ? dbStore.getUserById(authToken.sub) : undefined;
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 7) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন মুছতে পারবেন।' });
+      }
+      dbStore.posts = dbStore.posts.filter((p) => p.id !== id);
+      savePostsToDisk();
+      return sendJson(res, 200, { success: true });
+    }
+
+    if (pathname.startsWith('/api/sos/') && !pathname.endsWith('/status') && method === 'DELETE') {
+      const id = pathname.split('/')[3];
+      const actor = authToken?.sub ? dbStore.getUserById(authToken.sub) : undefined;
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 7) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন মুছতে পারবেন।' });
+      }
+      dbStore.sosAlerts = dbStore.sosAlerts.filter((s) => s.id !== id);
+      saveSosToDisk();
+      deleteRowFromSupabase('sos_alerts', id);
+      return sendJson(res, 200, { success: true });
+    }
+
+    if (pathname.startsWith('/api/voters/') && method === 'DELETE') {
+      const id = pathname.split('/')[3];
+      const actor = authToken?.sub ? dbStore.getUserById(authToken.sub) : undefined;
+      if (actor && (ROLE_RANK[actor.role] ?? 0) < 7) {
+        return sendJson(res, 403, { success: false, error: 'শুধুমাত্র অ্যাডমিনিস্ট্রেশন মুছতে পারবেন।' });
+      }
+      dbStore.voters = dbStore.voters.filter((v) => v.id !== id);
+      saveVotersToDisk();
+      return sendJson(res, 200, { success: true });
+    }
+
     // =========================================================================
     // 39. DAY-WISE PUBLIC SOCIAL MEDIA MONITOR, WATCHLIST, API v3 & OPENGRAPH
     // =========================================================================

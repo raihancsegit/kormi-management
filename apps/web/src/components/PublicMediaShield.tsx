@@ -1172,27 +1172,27 @@ export const PublicMediaShield: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Official API Keys & Scheduled Auto-Scan Settings */}
           <form onSubmit={handleSaveConfig} className="glass-card rounded-2xl p-5 border border-indigo-500/30 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-black text-white flex items-center gap-1.5">
-                <Settings className="w-4 h-4 text-indigo-400" /> অফিসিয়াল API কানেক্টর ও অটো-স্ক্যান সিডিউল
+                <Settings className="w-4 h-4 text-indigo-400 shrink-0" /> API কানেক্টর ও অটো-স্ক্যান
               </h3>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-300 text-[10px] font-black">
-                🔒 AES-256 এনক্রিপ্টেড
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-600/20 text-emerald-300 text-[10px] font-black whitespace-nowrap shrink-0">
+                🔒 AES-256
               </span>
             </div>
 
             {/* YouTube Data API v3 */}
             <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-black text-red-300">▶️ YouTube Data API v3 Key (পাবলিক ভিডিও + কমেন্ট অ্যানালাইসিস)</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-black text-red-300">▶️ YouTube API v3 (ভিডিও + কমেন্ট)</label>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${
                     monitorConfig?.has_youtube_key
                       ? 'bg-emerald-600/20 text-emerald-300'
                       : 'bg-slate-800 text-slate-400'
                   }`}
                 >
-                  {monitorConfig?.has_youtube_key ? '✅ সংযুক্ত' : '⚪ সেট করা নেই'}
+                  {monitorConfig?.has_youtube_key ? '✅ সংযুক্ত' : '⚪ সেট নেই'}
                 </span>
               </div>
               <input
@@ -1213,16 +1213,16 @@ export const PublicMediaShield: React.FC = () => {
 
             {/* Official Meta Graph API */}
             <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-black text-blue-300">📘 Meta Graph API (দলের অফিসিয়াল Facebook পেজের কমেন্ট ট্র্যাক)</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-black text-blue-300">📘 Meta Graph API (Facebook পেজ)</label>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${
                     monitorConfig?.has_meta_token && monitorConfig?.meta_page_id
                       ? 'bg-emerald-600/20 text-emerald-300'
                       : 'bg-slate-800 text-slate-400'
                   }`}
                 >
-                  {monitorConfig?.has_meta_token && monitorConfig?.meta_page_id ? '✅ সংযুক্ত' : '⚪ সেট করা নেই'}
+                  {monitorConfig?.has_meta_token && monitorConfig?.meta_page_id ? '✅ সংযুক্ত' : '⚪ সেট নেই'}
                 </span>
               </div>
               <input

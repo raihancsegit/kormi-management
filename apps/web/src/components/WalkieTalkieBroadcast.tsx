@@ -414,10 +414,10 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                 {sosAlerts.slice((sosPage - 1) * SOS_PAGE_SIZE, sosPage * SOS_PAGE_SIZE).map((s) => (
                   <div key={s.id} className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <strong className="text-white">🆘 {s.cadre_name}</strong>
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <strong className="text-white truncate">🆘 {s.cadre_name}</strong>
                         <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-black ${s.status === 'RESOLVED'
+                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-black whitespace-nowrap shrink-0 ${s.status === 'RESOLVED'
                             ? 'bg-emerald-500/20 text-emerald-300'
                             : s.status === 'RESPONDED'
                               ? 'bg-amber-500/20 text-amber-300'
@@ -431,7 +431,13 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                               : '🚨 সক্রিয়'}
                         </span>
                       </div>
-                      <span className="text-[10px] text-rose-300 font-bold">{s.created_at}</span>
+                      <span className="text-[10px] text-rose-300 font-bold whitespace-nowrap shrink-0">
+                        {(() => {
+                          const d = new Date(s.created_at);
+                          if (Number.isNaN(d.getTime())) return s.created_at;
+                          return d.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+                        })()}
+                      </span>
                     </div>
                     <p className="text-slate-300">{s.message_bn}</p>
                     <p className="text-slate-400 flex flex-wrap items-center gap-3">
@@ -445,36 +451,49 @@ export const WalkieTalkieBroadcast: React.FC<WalkieTalkieBroadcastProps> = ({
                         </span>
                       )}
                     </p>
-                    {s.status !== 'RESOLVED' && (
-                      <div className="flex items-center gap-2 pt-1">
-                        {s.status !== 'RESPONDED' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {s.status !== 'RESOLVED' && (
+                        <>
+                          {s.status !== 'RESPONDED' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const upd = await api.updateSosStatus(s.id, 'RESPONDED');
+                                if (upd) {
+                                  setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? upd : x)));
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold whitespace-nowrap"
+                            >
+                              📞 রেসপন্স করুন
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={async () => {
-                              const upd = await api.updateSosStatus(s.id, 'RESPONDED');
+                              const upd = await api.updateSosStatus(s.id, 'RESOLVED');
                               if (upd) {
                                 setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? upd : x)));
                               }
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold whitespace-nowrap"
                           >
-                            📞 রেসপন্স করুন
+                            ✅ সমাধান হয়েছে
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const upd = await api.updateSosStatus(s.id, 'RESOLVED');
-                            if (upd) {
-                              setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? upd : x)));
-                            }
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold"
-                        >
-                          ✅ সমাধান হয়েছে
-                        </button>
-                      </div>
-                    )}
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm('এই SOS অ্যালার্টটি মুছে ফেলতে চান?')) return;
+                          const ok = await api.deleteSosAlert(s.id);
+                          if (ok) setSosAlerts((prev) => prev.filter((x) => x.id !== s.id));
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white text-[11px] font-bold whitespace-nowrap"
+                      >
+                        🗑️ মুছুন
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

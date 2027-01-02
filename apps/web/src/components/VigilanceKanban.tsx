@@ -610,12 +610,12 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       </div>
 
       {/* Category Filter Tabs + Village/Union Search + Severity Filter */}
-      <div className="p-4 rounded-2xl bg-obsidian-900/80 border border-slate-800/80 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-obsidian-900/80 border border-slate-800/80 flex flex-col gap-3">
         {/* Category Switcher */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-obsidian-950 border border-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-obsidian-950 border border-slate-800">
           <button
             onClick={() => setFilterCategory('ALL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
               filterCategory === 'ALL'
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -625,28 +625,28 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
           </button>
           <button
             onClick={() => setFilterCategory('ANTI_PARTY_SPEECH')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
               filterCategory === 'ANTI_PARTY_SPEECH'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <span>🗣️ বিপক্ষে কথা বলছে ({speechCount})</span>
+            <span>🗣️ বিপক্ষে কথা ({speechCount})</span>
           </button>
           <button
             onClick={() => setFilterCategory('ANTI_PARTY_SABOTAGE')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
               filterCategory === 'ANTI_PARTY_SABOTAGE'
                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <UserX className="w-3.5 h-3.5" />
+            <UserX className="w-3.5 h-3.5 shrink-0" />
             <span>বিপক্ষে কাজ ({sabotageCount})</span>
           </button>
           <button
             onClick={() => setFilterCategory('PERSON_ACTIVITY_LOG')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
               filterCategory === 'PERSON_ACTIVITY_LOG'
                 ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -656,73 +656,76 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
           </button>
           <button
             onClick={() => setFilterCategory('FALSE_CASE_OPPRESSION')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
               filterCategory === 'FALSE_CASE_OPPRESSION'
                 ? 'bg-orange-500/20 text-orange-300 border border-orange-500/30'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Scale className="w-3.5 h-3.5" />
+            <Scale className="w-3.5 h-3.5 shrink-0" />
             <span>মিথ্যা মামলা ({oppressionCount})</span>
           </button>
         </div>
 
-        {/* View Mode Switcher: Kanban vs Person Timeline */}
-        <div className="flex items-center gap-1.5 bg-obsidian-950 p-1 rounded-xl border border-slate-800 shrink-0">
-          <button
-            onClick={() => setViewMode('KANBAN')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              viewMode === 'KANBAN'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            📋 ক্যানবান বোর্ড
-          </button>
-          <button
-            onClick={() => setViewMode('PERSON_TIMELINE')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              viewMode === 'PERSON_TIMELINE'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            🔍 ব্যক্তি-ভিত্তিক: কে কী করেছে ({dossiersByPerson.length} জন)
-          </button>
-          {viewMode === 'PERSON_TIMELINE' && dossiersByPerson.length > 0 && (
+        {/* Row 2: View Mode + Search + Severity */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* View Mode Switcher: Kanban vs Person Timeline */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-obsidian-950 p-1 rounded-xl border border-slate-800 shrink-0">
             <button
-              type="button"
-              onClick={handlePrintPersonCardsPdf}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
-              title="কে কী করেছে — ব্যক্তি তালিকা প্রিন্ট বা PDF সেভ করুন"
+              onClick={() => setViewMode('KANBAN')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+                viewMode === 'KANBAN'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              🖨️ PDF প্রিন্ট
+              📋 ক্যানবান বোর্ড
             </button>
-          )}
-        </div>
-
-        {/* Village/Union Search + Severity */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-[260px]">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              value={locationQuery}
-              onChange={(e) => setLocationQuery(e.target.value)}
-              placeholder="গ্রাম, ইউনিয়ন, উপজেলা, অভিযুক্ত বা ভুক্তভোগীর নাম খুঁজুন..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
-            />
+            <button
+              onClick={() => setViewMode('PERSON_TIMELINE')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${
+                viewMode === 'PERSON_TIMELINE'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              🔍 ব্যক্তি-ভিত্তিক ({dossiersByPerson.length} জন)
+            </button>
+            {viewMode === 'PERSON_TIMELINE' && dossiersByPerson.length > 0 && (
+              <button
+                type="button"
+                onClick={handlePrintPersonCardsPdf}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+                title="কে কী করেছে — ব্যক্তি তালিকা প্রিন্ট বা PDF সেভ করুন"
+              >
+                🖨️ PDF প্রিন্ট
+              </button>
+            )}
           </div>
-          <select
-            value={filterSeverity}
-            onChange={(e) => setFilterSeverity(e.target.value)}
-            className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-rose-500"
-          >
-            <option value="ALL">সকল ঝুঁকি</option>
-            <option value="CRITICAL_EMERGENCY">🚨 জরুরি রেড অ্যালার্ট</option>
-            <option value="HIGH">উচ্চ ঝুঁকি</option>
-            <option value="MEDIUM">মাঝারি</option>
-          </select>
+
+          {/* Village/Union Search + Severity */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-[260px]">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={locationQuery}
+                onChange={(e) => setLocationQuery(e.target.value)}
+                placeholder="গ্রাম, ইউনিয়ন, উপজেলা, অভিযুক্ত বা ভুক্তভোগীর নাম খুঁজুন..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-obsidian-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-500/50"
+              />
+            </div>
+            <select
+              value={filterSeverity}
+              onChange={(e) => setFilterSeverity(e.target.value)}
+              className="bg-obsidian-950 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2 shrink-0 focus:outline-none focus:border-rose-500"
+            >
+              <option value="ALL">সকল ঝুঁকি</option>
+              <option value="CRITICAL_EMERGENCY">🚨 জরুরি রেড অ্যালার্ট</option>
+              <option value="HIGH">উচ্চ ঝুঁকি</option>
+              <option value="MEDIUM">মাঝারি</option>
+            </select>
+          </div>
         </div>
       </div>
 

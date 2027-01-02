@@ -252,9 +252,9 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
               {sosAlerts.slice(0, 12).map((s) => (
                 <div key={s.id} className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <strong className="text-white">{s.cadre_name}</strong>
+                    <strong className="text-white truncate">{s.cadre_name}</strong>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${
                         s.status === 'ACTIVE'
                           ? 'bg-rose-600 text-white animate-pulse'
                           : s.status === 'RESPONDED'
@@ -262,7 +262,7 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
                           : 'bg-emerald-600 text-white'
                       }`}
                     >
-                      {s.status}
+                      {s.status === 'RESOLVED' ? '✅ সমাধান' : s.status === 'RESPONDED' ? '📞 রেসপন্সড' : '🚨 সক্রিয়'}
                     </span>
                   </div>
                   <p className="text-slate-300">{s.message_bn}</p>
@@ -300,9 +300,20 @@ export const CommandOpsCenter: React.FC<CommandOpsCenterProps> = ({ currentUser,
                           const updated = await api.updateSosStatus(s.id, 'RESOLVED');
                           if (updated) setSosAlerts((prev) => prev.map((x) => (x.id === s.id ? updated : x)));
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap"
                       >
                         ✅ সমাধান হয়েছে
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm('এই SOS অ্যালার্টটি মুছে ফেলতে চান?')) return;
+                          const ok = await api.deleteSosAlert(s.id);
+                          if (ok) setSosAlerts((prev) => prev.filter((x) => x.id !== s.id));
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-700 text-rose-300 hover:text-white text-[11px] font-bold whitespace-nowrap"
+                      >
+                        🗑️ মুছুন
                       </button>
                     </div>
                   )}

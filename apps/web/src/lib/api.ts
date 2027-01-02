@@ -962,6 +962,54 @@ export const api = {
     return false;
   },
 
+  deleteDossier: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/dossiers/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  deletePost: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/posts/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  deleteSosAlert: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/sos/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
+  deleteVoter: async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_BASE}/voters/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: buildHeaders(),
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok;
+    } catch {}
+    return false;
+  },
+
   getSecurityAuditLogs: async (requesterId?: string): Promise<SecurityAuditEntry[]> => {
     const qs = requesterId ? `?requesterId=${encodeURIComponent(requesterId)}` : '';
     return safeFetch(`/security/audit-logs${qs}`, () => dbStore.getAuditLogs());
