@@ -270,8 +270,24 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
             </div>
           </div>
 
-          {/* Floating Animated Stats Grid */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-3.5 animate-fade-in-up" style={{ animationDelay: '0.12s' }}>
+          {/* Floating Animated Stats Grid + Visual Banner */}
+          <div className="lg:col-span-5 space-y-3.5 animate-fade-in-up" style={{ animationDelay: '0.12s' }}>
+            <div className="relative rounded-2xl overflow-hidden border border-emerald-500/35 shadow-xl shadow-emerald-950/50 group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/hero-banner.jpg"
+                alt="জাতীয় স্মৃতিসৌধ ও শহীদ মিনার — বাংলাদেশের মুক্তিযুদ্ধ ও ত্যাগের প্রতীক"
+                className="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-700"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/90 via-obsidian-950/20 to-transparent flex items-end p-3.5">
+                <p className="text-[11px] font-bold text-emerald-200 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                  মুক্তিযুদ্ধের চেতনা ও ত্যাগী নেতা-কর্মীদের ডিজিটাল স্মারক
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5">
             <a
               href="#martyrs"
               className="glass-card p-5 rounded-2xl border border-rose-500/40 bg-rose-950/20 hover:-translate-y-1 transition-transform animate-float-slow"
@@ -311,6 +327,7 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
               </p>
               <p className="text-[11px] text-slate-400 mt-1">কর্মী ও কেন্দ্রীয় প্যানেল</p>
             </button>
+            </div>
           </div>
         </div>
       </section>
@@ -327,6 +344,21 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           <p className="text-xs sm:text-sm text-slate-400">
             বাঙালির ভাষা, স্বাধিকার, স্বাধীনতা ও গণতান্ত্রিক অধিকার আদায়ের প্রতিটি ঐতিহাসিক অধ্যায়ের নেতৃত্বে বাংলাদেশ আওয়ামী লীগ।
           </p>
+        </div>
+
+        <div className="relative rounded-2xl overflow-hidden border border-emerald-500/30 shadow-2xl shadow-emerald-950/40">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/history-heritage.jpg"
+            alt="রোজ গার্ডেন ও বাংলাদেশ আওয়ামী লীগের ঐতিহাসিক পথচলা"
+            className="w-full h-48 sm:h-64 md:h-72 object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/95 via-obsidian-950/30 to-transparent flex flex-col justify-end p-4 sm:p-6">
+            <span className="text-[11px] font-black text-amber-300 uppercase tracking-wider">১৯৪৯ – বর্তমান</span>
+            <p className="text-sm sm:text-base font-bold text-white mt-0.5">
+              রোজ গার্ডেনে জন্ম থেকে মহান মুক্তিযুদ্ধ ও গণতান্ত্রিক সংগ্রামের ৭৫+ বছরের গৌরবময় ইতিহাস
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -552,6 +584,20 @@ export const PublicLandingPage: React.FC<PublicLandingPageProps> = ({
           </div>
 
           <div className="lg:col-span-5 space-y-3">
+            <div className="relative rounded-2xl overflow-hidden border border-emerald-500/35 shadow-xl">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/sheikh-hasina-development.jpg"
+                alt="পদ্মা সেতু ও মেট্রোরেল — শেখ হাসিনার নেতৃত্বে বাংলাদেশের অবকাঠামোগত উন্নয়ন"
+                className="w-full h-44 sm:h-48 object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950/90 via-transparent to-transparent flex items-end p-3.5">
+                <p className="text-[11px] font-bold text-amber-200">
+                  পদ্মা সেতু, মেট্রোরেল ও আধুনিক বাংলাদেশের উন্নয়ন-মাইলফলক
+                </p>
+              </div>
+            </div>
+
             <div className="rounded-2xl p-5 bg-obsidian-950/85 border border-emerald-500/30 space-y-3">
               <div className="flex items-center gap-3">
                 <Landmark className="w-8 h-8 text-amber-400 shrink-0" />
