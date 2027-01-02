@@ -32,6 +32,7 @@ import { ElectionNightTally } from '@/components/ElectionNightTally';
 import { VoterSlipDesk } from '@/components/VoterSlipDesk';
 import { LegalDefenseCell } from '@/components/LegalDefenseCell';
 import { DetentionRegistry } from '@/components/DetentionRegistry';
+import { MartyrRegistry } from '@/components/MartyrRegistry';
 import { SecurityAuditCenter } from '@/components/SecurityAuditCenter';
 import { PartyOperationsControl } from '@/components/PartyOperationsControl';
 import { AwamiLeagueHub } from '@/components/AwamiLeagueHub';
@@ -589,6 +590,10 @@ function DashboardInner() {
 
           {activeTab === 'detention' && (
             <DetentionRegistry currentUser={user} />
+          )}
+
+          {activeTab === 'martyrs' && (
+            <MartyrRegistry currentUser={user} />
           )}
 
           {activeTab === 'legal' && (

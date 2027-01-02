@@ -78,6 +78,8 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
   const isLeaderOrAdmin = (ROLE_RANK_MAP[currentUser.role] ?? 0) >= 2;
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [districtFilter, setDistrictFilter] = useState<string>('ALL');
+  const [upazilaFilter, setUpazilaFilter] = useState<string>('ALL');
   const [repeatOnly, setRepeatOnly] = useState(false);
   const [upcomingOnly, setUpcomingOnly] = useState(false);
   const [searchQ, setSearchQ] = useState('');
@@ -151,16 +153,23 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
       }),
       api.getUpcomingHearings(currentUser.id, 14)
     ]);
-    setRecords(res.items);
+    const prisonerOnly = (res.items || []).filter((r) => r.current_status !== 'MARTYR_DECEASED');
+    const geoFiltered = prisonerOnly.filter((r) => {
+      if (districtFilter !== 'ALL' && (r.district_name_bn || '').trim() !== districtFilter) return false;
+      if (upazilaFilter !== 'ALL' && (r.upazila_name_bn || '').trim() !== upazilaFilter) return false;
+      return true;
+    });
+    setRecords(geoFiltered);
     setSummary({
       ...res.summary,
+      total_records: Math.max(0, (res.summary.total_records || 0) - (res.summary.martyrs_count || 0)),
       martyrs_count: res.summary.martyrs_count ?? 0,
       injured_count: res.summary.injured_count ?? 0,
     });
     setKormiLeaderboard(res.kormi_leaderboard || []);
     setUpcomingHearings(hearList);
     setLoading(false);
-  }, [currentUser.id, statusFilter, repeatOnly, upcomingOnly, searchQ]);
+  }, [currentUser.id, statusFilter, districtFilter, upazilaFilter, repeatOnly, upcomingOnly, searchQ]);
 
   const handleTriggerReminders = async () => {
     const res = await api.triggerCourtReminders();
@@ -405,12 +414,12 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         </button>
         <button
           type="button"
-          onClick={() => { setStatusFilter('MARTYR_DECEASED'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          onClick={() => { setStatusFilter('INJURED_MOVEMENT'); setRepeatOnly(false); setUpcomingOnly(false); }}
           className="text-left glass-card rounded-xl p-3.5 border border-rose-500/30 hover:border-rose-400 transition cursor-pointer"
         >
-          <p className="text-[11px] text-rose-300 font-bold">🕊️ শহীদ / 🩹 আহত (ক্লিক করুন)</p>
-          <p className="text-xl font-black text-white mt-1">
-            {summary.martyrs_count || 0} / {summary.injured_count || 0}
+          <p className="text-[11px] text-rose-300 font-bold">🩹 আন্দোলনে আহত</p>
+          <p className="text-2xl font-black text-white mt-1">
+            {summary.injured_count || 0}
           </p>
         </button>
         <div className="glass-card rounded-xl p-3.5 border border-emerald-500/30">
@@ -563,7 +572,6 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         >
           <option value="ALL">সকল অবস্থা</option>
           <option value="ALL_IN_JAIL">🏛️ সকল কারাবন্দি ও হেফাজতে</option>
-          <option value="MARTYR_DECEASED">🕊️ শহীদ / নিহত</option>
           <option value="INJURED_MOVEMENT">🩹 আন্দোলনে আহত</option>
           <option value="ON_REMAND">🚨 রিমান্ডে</option>
           <option value="RE_ARRESTED_AT_GATE">🔴 জেলগেট পুনঃগ্রেপ্তার</option>
@@ -571,15 +579,36 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
           <option value="IN_CUSTODY_THANA">🚔 থানা হেফাজতে</option>
           <option value="BAIL_GRANTED_RELEASED">✅ জামিনে মুক্ত</option>
         </select>
-        <button
-          onClick={() => setStatusFilter(statusFilter === 'MARTYR_DECEASED' ? 'ALL' : 'MARTYR_DECEASED')}
-          className={`px-3 py-2 rounded-xl text-xs font-black border transition ${statusFilter === 'MARTYR_DECEASED'
-            ? 'bg-rose-600 text-white border-rose-500'
-            : 'bg-slate-900 text-rose-300 border-rose-500/40 hover:bg-slate-800'
-            }`}
+        <select
+          value={districtFilter}
+          onChange={(e) => {
+            setDistrictFilter(e.target.value);
+            setUpazilaFilter('ALL');
+          }}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
         >
-          🕊️ শহীদ / নিহত ({summary.martyrs_count || 0})
-        </button>
+          <option value="ALL">সকল জেলা</option>
+          {Array.from(new Set(records.map((r) => (r.district_name_bn || '').trim()).filter(Boolean))).sort().map((d) => (
+            <option key={d} value={d}>{d}</option>
+          ))}
+        </select>
+        <select
+          value={upazilaFilter}
+          onChange={(e) => setUpazilaFilter(e.target.value)}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল উপজেলা / থানা</option>
+          {Array.from(
+            new Set(
+              records
+                .filter((r) => districtFilter === 'ALL' || (r.district_name_bn || '').trim() === districtFilter)
+                .map((r) => (r.upazila_name_bn || '').trim())
+                .filter(Boolean)
+            )
+          ).sort().map((u) => (
+            <option key={u} value={u}>{u}</option>
+          ))}
+        </select>
         <button
           onClick={() => setRepeatOnly(!repeatOnly)}
           className={`px-3 py-2 rounded-xl text-xs font-black border transition ${repeatOnly

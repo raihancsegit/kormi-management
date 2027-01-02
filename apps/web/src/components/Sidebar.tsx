@@ -17,7 +17,8 @@ import {
   Scale,
   PhoneCall,
   Sliders,
-  Sparkles
+  Sparkles,
+  HeartHandshake
 } from 'lucide-react';
 import { CadreUser, PARTY_WING_SHORT_BN } from '@kormi/shared-types';
 
@@ -35,6 +36,7 @@ export type WebTabType =
   | 'voters'
   | 'legal'
   | 'detention'
+  | 'martyrs'
   | 'security_audit'
   | 'partyops'
   | 'alhub'
@@ -110,6 +112,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: '১১. কারাবন্দি ও পুনঃগ্রেপ্তার',
       icon: ShieldAlert,
       badge: 'জরুরি',
+      color: 'text-rose-400'
+    },
+    {
+      id: 'martyrs',
+      label: '১১ক. শহীদ ও নিহত তালিকা',
+      icon: HeartHandshake,
+      badge: 'শহীদ',
       color: 'text-rose-400'
     },
     {

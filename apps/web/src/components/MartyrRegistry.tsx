@@ -1,0 +1,619 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  CadreUser,
+  DetentionRecord,
+  PartyWing,
+  PARTY_WING_SHORT_BN
+} from '@kormi/shared-types';
+import { api } from '@/lib/api';
+import { exportBengaliPdfReport } from '@/lib/pdfExport';
+import { PaginationBar } from './PaginationBar';
+import { BdAddressSelect } from './BdAddressSelect';
+import {
+  HeartHandshake,
+  Plus,
+  Search,
+  RefreshCw,
+  Printer,
+  Copy,
+  MapPin,
+  Calendar,
+  X,
+  Building2,
+  RotateCcw
+} from 'lucide-react';
+
+interface MartyrRegistryProps {
+  currentUser: CadreUser;
+}
+
+export const MartyrRegistry: React.FC<MartyrRegistryProps> = ({ currentUser }) => {
+  const [records, setRecords] = useState<DetentionRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQ, setSearchQ] = useState('');
+  const [districtFilter, setDistrictFilter] = useState<string>('ALL');
+  const [upazilaFilter, setUpazilaFilter] = useState<string>('ALL');
+  const [wingFilter, setWingFilter] = useState<string>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Form states
+  const [newName, setNewName] = useState('');
+  const [newDesignation, setNewDesignation] = useState('');
+  const [newWing, setNewWing] = useState<PartyWing>('AWAMI_LEAGUE');
+  const [newDivision, setNewDivision] = useState('ঢাকা');
+  const [newDistrict, setNewDistrict] = useState('গোপালগঞ্জ');
+  const [newUpazila, setNewUpazila] = useState('');
+  const [newUnion, setNewUnion] = useState('');
+  const [newVillage, setNewVillage] = useState('');
+  const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
+  const [newLocation, setNewLocation] = useState('');
+  const [newFacility, setNewFacility] = useState('');
+  const [newNotes, setNewNotes] = useState('');
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.getDetentions({
+        requesterId: currentUser.id,
+        status: 'MARTYR_DECEASED'
+      });
+      setRecords(res.items || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [searchQ, districtFilter, upazilaFilter, wingFilter]);
+
+  const districtStats = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of records) {
+      const d = (r.district_name_bn || 'অন্যান্য').trim();
+      map.set(d, (map.get(d) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([district, count]) => ({ district, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [records]);
+
+  const availableUpazilas = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of records) {
+      if (districtFilter !== 'ALL' && (r.district_name_bn || '').trim() !== districtFilter) continue;
+      if (r.upazila_name_bn && r.upazila_name_bn.trim()) {
+        set.add(r.upazila_name_bn.trim());
+      }
+    }
+    return Array.from(set).sort();
+  }, [records, districtFilter]);
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    return records.filter((r) => {
+      if (districtFilter !== 'ALL' && (r.district_name_bn || '').trim() !== districtFilter) return false;
+      if (upazilaFilter !== 'ALL' && (r.upazila_name_bn || '').trim() !== upazilaFilter) return false;
+      if (wingFilter !== 'ALL' && (r.wing || 'AWAMI_LEAGUE') !== wingFilter) return false;
+      if (q) {
+        const hay = [
+          r.full_name,
+          r.designation_bn,
+          r.district_name_bn,
+          r.upazila_name_bn,
+          r.unit_name_bn,
+          r.current_jail_bn,
+          ...(r.episodes || []).map((e) => `${e.arrest_location_bn} ${e.thana_or_agency_bn} ${e.notes_bn || ''}`)
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [records, districtFilter, upazilaFilter, wingFilter, searchQ]);
+
+  const custodialDeathsCount = useMemo(
+    () =>
+      records.filter((r) =>
+        `${r.current_jail_bn || ''} ${(r.episodes || []).map((e) => `${e.thana_or_agency_bn} ${e.notes_bn || ''}`).join(' ')}`.match(
+          /কারা|হেফাজত|ডিবি/
+        )
+      ).length,
+    [records]
+  );
+
+  const recent30dCount = useMemo(() => {
+    const cutoff = Date.now() - 30 * 86400 * 1000;
+    return records.filter((r) => {
+      const dt = r.episodes?.[0]?.arrested_at || r.created_at;
+      const ms = Date.parse(dt || '');
+      return !Number.isNaN(ms) && ms >= cutoff;
+    }).length;
+  }, [records]);
+
+  const pagedRecords = useMemo(
+    () => filteredRecords.slice((page - 1) * pageSize, page * pageSize),
+    [filteredRecords, page, pageSize]
+  );
+
+  const handleExportPdf = () => {
+    const scopeLabel =
+      districtFilter !== 'ALL'
+        ? `${districtFilter}${upazilaFilter !== 'ALL' ? ` • ${upazilaFilter}` : ''}`
+        : 'সারাদেশ';
+    exportBengaliPdfReport({
+      titleBn: 'শহীদ ও নিহত নেতা-কর্মী তালিকা',
+      subtitleBn: `এলাকা: ${scopeLabel} • মোট: ${filteredRecords.length} জন • প্রিন্টকারী: ${currentUser.full_name}`,
+      headers: ['নাম', 'পদবি ও উইং', 'জেলা / উপজেলা / এলাকা', 'তারিখ', 'ঘটনার বিবরণ ও সূত্র'],
+      rows: filteredRecords.map((r) => {
+        const ep = r.episodes?.[0];
+        return [
+          r.full_name,
+          `${r.designation_bn || 'দলীয় কর্মী'} (${PARTY_WING_SHORT_BN[r.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'})`,
+          r.unit_name_bn || [r.upazila_name_bn, r.district_name_bn].filter(Boolean).join(', '),
+          ep?.arrested_at || '—',
+          ep?.notes_bn || r.current_jail_bn || ep?.arrest_location_bn || '—'
+        ];
+      })
+    });
+  };
+
+  const handleCopyBrief = (rec: DetentionRecord) => {
+    const ep = rec.episodes?.[0];
+    const text = [
+      `🕊️ শহীদ / নিহত নেতা-কর্মীর তথ্য`,
+      `নাম: ${rec.full_name}`,
+      `পদবি: ${rec.designation_bn || 'দলীয় কর্মী'} (${PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'})`,
+      `এলাকা: ${rec.unit_name_bn || rec.district_name_bn}`,
+      `তারিখ: ${ep?.arrested_at || '—'}`,
+      `স্থান/হাসপাতাল: ${rec.current_jail_bn || ep?.arrest_location_bn || '—'}`,
+      `বিবরণ ও সূত্র: ${ep?.notes_bn || '—'}`
+    ].join('\n');
+    navigator.clipboard.writeText(text);
+    setCopiedId(rec.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !newDistrict.trim()) return;
+    setSubmitting(true);
+    try {
+      const created = await api.createDetention({
+        full_name: newName.trim(),
+        designation_bn: newDesignation.trim() || 'দলীয় কর্মী',
+        wing: newWing,
+        division_name_bn: newDivision,
+        district_name_bn: newDistrict,
+        upazila_name_bn: newUpazila,
+        union_name_bn: newUnion,
+        village_name_bn: newVillage,
+        current_status: 'MARTYR_DECEASED',
+        thana_or_agency_bn: newLocation.trim() || `${newDistrict} এলাকা`,
+        arrest_location_bn: newLocation.trim() || newDistrict,
+        arrested_at: newDate,
+        jail_name_bn: newFacility.trim(),
+        notes_bn: newNotes.trim(),
+        reported_by_id: currentUser.id,
+        reported_by_name: currentUser.full_name
+      });
+      if (created) {
+        setShowCreateModal(false);
+        setNewName('');
+        setNewDesignation('');
+        setNewLocation('');
+        setNewFacility('');
+        setNewNotes('');
+        await loadData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="glass-card rounded-2xl p-5 border border-rose-500/30 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-black text-white flex items-center gap-2">
+            <HeartHandshake className="w-6 h-6 text-rose-400" />
+            শহীদ ও নিহত নেতা-কর্মী তালিকা (Martyr & Deceased Registry)
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            সারাদেশে আন্দোলন, সংঘর্ষ ও কারা-হেফাজতে নিহত/শহীদ নেতা-কর্মীদের জেলা-উপজেলা ভিত্তিক যাচাইকৃত রেকর্ড ও PDF রিপোর্ট।
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportPdf}
+            disabled={filteredRecords.length === 0}
+            className="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 text-xs font-black text-white flex items-center gap-1.5"
+          >
+            <Printer className="w-3.5 h-3.5" /> PDF রিপোর্ট ({filteredRecords.length})
+          </button>
+          <button
+            onClick={loadData}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> রিফ্রেশ
+          </button>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white flex items-center gap-1.5 shadow-lg shadow-rose-600/20"
+          >
+            <Plus className="w-4 h-4" /> নতুন শহীদ/নিহত নথিভুক্ত করুন
+          </button>
+        </div>
+      </div>
+
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="glass-card rounded-xl p-4 border border-rose-500/30 bg-rose-950/20">
+          <p className="text-[11px] text-rose-300 font-bold">মোট শহীদ / নিহত</p>
+          <p className="text-2xl font-black text-white mt-1">{records.length} জন</p>
+        </div>
+        <div className="glass-card rounded-xl p-4 border border-amber-500/30 bg-amber-950/15">
+          <p className="text-[11px] text-amber-300 font-bold">জেলা-বিস্তৃতি</p>
+          <p className="text-2xl font-black text-amber-300 mt-1">{districtStats.length} টি জেলা</p>
+        </div>
+        <div className="glass-card rounded-xl p-4 border border-cyan-500/30">
+          <p className="text-[11px] text-cyan-300 font-bold">কারা / হেফাজতে মৃত্যু</p>
+          <p className="text-2xl font-black text-cyan-300 mt-1">{custodialDeathsCount} জন</p>
+        </div>
+        <div className="glass-card rounded-xl p-4 border border-emerald-500/30">
+          <p className="text-[11px] text-emerald-300 font-bold">সর্বশেষ ৩০ দিনে নিহত</p>
+          <p className="text-2xl font-black text-emerald-300 mt-1">{recent30dCount} জন</p>
+        </div>
+      </div>
+
+      {/* District-wise Summary Cards */}
+      {districtStats.length > 0 && (
+        <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-black text-rose-300 flex items-center gap-1.5">
+              <Building2 className="w-4 h-4" /> জেলা-ভিত্তিক শহীদ ও নিহতের সংখ্যা (ক্লিক করে ফিল্টার করুন)
+            </h2>
+            {districtFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDistrictFilter('ALL');
+                  setUpazilaFilter('ALL');
+                }}
+                className="text-[11px] font-bold text-cyan-300 hover:underline flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" /> সব জেলা দেখুন
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+            {districtStats.map((d) => {
+              const active = districtFilter === d.district;
+              return (
+                <button
+                  key={d.district}
+                  type="button"
+                  onClick={() => {
+                    setDistrictFilter(active ? 'ALL' : d.district);
+                    setUpazilaFilter('ALL');
+                  }}
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    active
+                      ? 'bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/20'
+                      : 'bg-slate-900/80 border-slate-800 hover:border-rose-500/40'
+                  }`}
+                >
+                  <p className={`text-xs font-black truncate ${active ? 'text-white' : 'text-slate-200'}`}>
+                    {d.district}
+                  </p>
+                  <p className={`text-lg font-black mt-0.5 ${active ? 'text-white' : 'text-rose-400'}`}>
+                    {d.count} জন
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Filters Bar */}
+      <div className="glass-card rounded-2xl p-3.5 border border-slate-800 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="নাম, পদবি, গ্রাম, ইউনিয়ন বা সূত্র খুঁজুন..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-rose-500"
+          />
+        </div>
+
+        <select
+          value={districtFilter}
+          onChange={(e) => {
+            setDistrictFilter(e.target.value);
+            setUpazilaFilter('ALL');
+          }}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল জেলা ({records.length})</option>
+          {districtStats.map((d) => (
+            <option key={d.district} value={d.district}>
+              {d.district} ({d.count})
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={upazilaFilter}
+          onChange={(e) => setUpazilaFilter(e.target.value)}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল উপজেলা / থানা</option>
+          {availableUpazilas.map((u) => (
+            <option key={u} value={u}>
+              {u}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={wingFilter}
+          onChange={(e) => setWingFilter(e.target.value)}
+          className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
+        >
+          <option value="ALL">সকল সংগঠন / উইং</option>
+          {Object.entries(PARTY_WING_SHORT_BN).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+
+        {(districtFilter !== 'ALL' || upazilaFilter !== 'ALL' || wingFilter !== 'ALL' || searchQ.trim() !== '') && (
+          <button
+            type="button"
+            onClick={() => {
+              setDistrictFilter('ALL');
+              setUpazilaFilter('ALL');
+              setWingFilter('ALL');
+              setSearchQ('');
+            }}
+            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> রিসেট
+          </button>
+        )}
+      </div>
+
+      {/* Records List */}
+      {loading ? (
+        <div className="glass-card rounded-2xl p-10 text-center text-xs text-slate-400">
+          তথ্য লোড হচ্ছে...
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div className="glass-card rounded-2xl p-10 text-center text-xs text-slate-400">
+          নির্বাচিত ফিল্টারে কোনো শহীদ বা নিহত নেতা-কর্মীর রেকর্ড পাওয়া যায়নি।
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {pagedRecords.map((rec) => {
+            const ep = rec.episodes?.[0];
+            return (
+              <div
+                key={rec.id}
+                className="glass-card rounded-2xl p-4 border border-rose-500/25 hover:border-rose-500/50 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-white">{rec.full_name}</h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black border bg-slate-900 text-rose-300 border-rose-500/50">
+                      🕊️ শহীদ / নিহত
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/50 text-blue-300 border border-blue-500/30">
+                      {PARTY_WING_SHORT_BN[rec.wing || 'AWAMI_LEAGUE'] || 'আওয়ামী লীগ'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 font-bold">
+                    {rec.designation_bn || 'দলীয় কর্মী'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-rose-400" />
+                      {rec.unit_name_bn || [rec.village_name_bn, rec.union_name_bn, rec.upazila_name_bn, rec.district_name_bn].filter(Boolean).join(' • ')}
+                    </span>
+                    {ep?.arrested_at && (
+                      <span className="flex items-center gap-1 text-amber-300 font-bold">
+                        <Calendar className="w-3.5 h-3.5" /> তারিখ: {ep.arrested_at}
+                      </span>
+                    )}
+                    {(rec.current_jail_bn || ep?.arrest_location_bn) && (
+                      <span className="text-cyan-300">
+                        স্থান/হাসপাতাল: {rec.current_jail_bn || ep?.arrest_location_bn}
+                      </span>
+                    )}
+                  </div>
+                  {ep?.notes_bn && (
+                    <p className="text-xs text-slate-300 bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2 mt-1">
+                      {ep.notes_bn}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyBrief(rec)}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedId === rec.id ? 'কপি হয়েছে ✓' : 'তথ্য কপি'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="rounded-2xl overflow-hidden border border-slate-800">
+            <PaginationBar
+              currentPage={page}
+              totalItems={filteredRecords.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[8, 16, 32]}
+              itemLabelBn="জন শহীদ / নিহত"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Create Martyr Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreate}
+            className="glass-card rounded-2xl p-5 border border-rose-500/40 w-full max-w-xl max-h-[90vh] overflow-y-auto space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-white">🕊️ নতুন শহীদ / নিহত নেতা-কর্মী নথিভুক্ত করুন</h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">নাম *</label>
+                <input
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="শহীদ/নিহত কর্মীর নাম"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">পদবি</label>
+                <input
+                  value={newDesignation}
+                  onChange={(e) => setNewDesignation(e.target.value)}
+                  placeholder="যেমন: ওয়ার্ড কর্মী / ইউনিয়ন নেতা"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">সংগঠন / উইং</label>
+                <select
+                  value={newWing}
+                  onChange={(e) => setNewWing(e.target.value as PartyWing)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                >
+                  {Object.entries(PARTY_WING_SHORT_BN).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">ঘটনার তারিখ</label>
+                <input
+                  type="date"
+                  value={newDate}
+                  onChange={(e) => setNewDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+            </div>
+
+            <BdAddressSelect
+              value={{
+                division: newDivision,
+                district: newDistrict,
+                upazila: newUpazila,
+                union: newUnion,
+                village: newVillage
+              }}
+              onChange={(v) => {
+                setNewDivision(v.division);
+                setNewDistrict(v.district);
+                setNewUpazila(v.upazila);
+                setNewUnion(v.union);
+                setNewVillage(v.village);
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">ঘটনাস্থল</label>
+                <input
+                  value={newLocation}
+                  onChange={(e) => setNewLocation(e.target.value)}
+                  placeholder="যেমন: পাটগাতী, টুঙ্গিপাড়া"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-300 font-bold mb-1">হাসপাতাল / কারাগার</label>
+                <input
+                  value={newFacility}
+                  onChange={(e) => setNewFacility(e.target.value)}
+                  placeholder="যেমন: গোপালগঞ্জ মেডিকেল কলেজ হাসপাতাল"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+                />
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="block text-slate-300 font-bold mb-1">বিস্তারিত বিবরণ ও সংবাদ সূত্র</label>
+              <textarea
+                rows={3}
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="সংবাদপত্র বা সূত্রের নাম ও সংক্ষিপ্ত বিবরণ..."
+                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-200"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-black text-white"
+              >
+                {submitting ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
