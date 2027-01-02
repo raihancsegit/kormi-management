@@ -126,7 +126,7 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
       {/* 1-Click Remote Device Wipe / Kill-Switch */}
       <div className="glass-card rounded-2xl p-5 border border-rose-500/40 space-y-3">
         <h3 className="text-sm font-black text-rose-300 flex items-center gap-2">
-          <Trash2 className="w-4 h-4" /> 🔴 জরুরি রিমোট ডিভাইস ওয়াইপ ও সেশন বাতিল (Kill-Switch)
+          <Trash2 className="w-4 h-4" /> জরুরি রিমোট ডিভাইস ওয়াইপ ও সেশন বাতিল (Kill-Switch)
         </h3>
         <p className="text-xs text-slate-400">
           কোনো কর্মী গ্রেপ্তার হলে বা ফোন হাতছাড়া হলে নিচে কর্মী সিলেক্ট করে রিমোট ওয়াইপ দিন — ফোনটি নেটে আসামাত্রই লগআউট হয়ে সব লোকাল চ্যাট/সেশন মুছে যাবে।
@@ -211,7 +211,7 @@ export const SecurityAuditCenter: React.FC<SecurityAuditCenterProps> = ({
               className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{backupBusy ? '⏳ ব্যাকআপ হচ্ছে...' : '💾 এখনই এনক্রিপ্টেড ব্যাকআপ নিন'}</span>
+              <span>{backupBusy ? '⏳ ব্যাকআপ হচ্ছে...' : 'এখনই এনক্রিপ্টেড ব্যাকআপ নিন'}</span>
             </button>
           </div>
         </div>

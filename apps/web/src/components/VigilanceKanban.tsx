@@ -610,7 +610,7 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
       </div>
 
       {/* Category Filter Tabs + Village/Union Search + Severity Filter */}
-      <div className="p-4 rounded-2xl bg-obsidian-900/80 border border-slate-800/80 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-obsidian-900/80 border border-slate-800/80 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
         {/* Category Switcher */}
         <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-obsidian-950 border border-slate-800">
           <button
@@ -702,8 +702,8 @@ export const VigilanceKanban: React.FC<VigilanceKanbanProps> = ({
         </div>
 
         {/* Village/Union Search + Severity */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:max-w-lg">
-          <div className="relative flex-1">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 min-w-[260px]">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"

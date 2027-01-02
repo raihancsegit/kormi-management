@@ -362,7 +362,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
       </div>
 
       {/* Live KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <button
           type="button"
           onClick={() => { setStatusFilter('ALL'); setRepeatOnly(false); setUpcomingOnly(false); }}
@@ -373,7 +373,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         </button>
         <button
           type="button"
-          onClick={() => { setStatusFilter('IN_JAIL'); setRepeatOnly(false); setUpcomingOnly(false); }}
+          onClick={() => { setStatusFilter('ALL_IN_JAIL'); setRepeatOnly(false); setUpcomingOnly(false); }}
           className="text-left glass-card rounded-xl p-3.5 border border-amber-500/30 hover:border-amber-400 transition cursor-pointer"
         >
           <p className="text-[11px] text-amber-400 font-bold">🏛️ বর্তমানে কারাগারে</p>
@@ -466,7 +466,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-black text-cyan-300 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" /> 📅 আগামী ১৪ দিনের কোর্ট হাজিরা ক্যালেন্ডার ({upcomingHearings.length}টি নির্ধারিত)
+              <Calendar className="w-4 h-4" /> আগামী ১৪ দিনের কোর্ট হাজিরা ক্যালেন্ডার ({upcomingHearings.length}টি নির্ধারিত)
             </h3>
             <p className="text-[11px] text-slate-400">
               হাজিরার ৩ দিন ও ১ দিন আগে অটোমেটিক নেতা ও লিগ্যাল সেলের বেল আইকনে রিমাইন্ডার অ্যালার্ট চলে যায়।
@@ -546,7 +546,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
 
       {/* Filters Bar */}
       <div className="glass-card rounded-2xl p-3.5 border border-slate-800 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 min-w-[260px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
@@ -562,6 +562,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
           className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white font-bold"
         >
           <option value="ALL">সকল অবস্থা</option>
+          <option value="ALL_IN_JAIL">🏛️ সকল কারাবন্দি ও হেফাজতে</option>
           <option value="MARTYR_DECEASED">🕊️ শহীদ / নিহত</option>
           <option value="INJURED_MOVEMENT">🩹 আন্দোলনে আহত</option>
           <option value="ON_REMAND">🚨 রিমান্ডে</option>
@@ -666,16 +667,18 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => {
-                        setReArrestTarget(rec);
-                        setEpJail(rec.current_jail_bn || '');
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black flex items-center gap-1"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" /> + পুনঃগ্রেপ্তার যোগ
-                    </button>
-                    {rec.current_status !== 'BAIL_GRANTED_RELEASED' && (
+                    {rec.current_status !== 'MARTYR_DECEASED' && (
+                      <button
+                        onClick={() => {
+                          setReArrestTarget(rec);
+                          setEpJail(rec.current_jail_bn || '');
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black flex items-center gap-1"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" /> + পুনঃগ্রেপ্তার যোগ
+                      </button>
+                    )}
+                    {rec.current_status !== 'BAIL_GRANTED_RELEASED' && rec.current_status !== 'MARTYR_DECEASED' && (
                       <button
                         onClick={() => handleQuickStatus(rec, 'BAIL_GRANTED_RELEASED')}
                         className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1"
@@ -896,7 +899,7 @@ export const DetentionRegistry: React.FC<DetentionRegistryProps> = ({ currentUse
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
               pageSizeOptions={[6, 12, 24]}
-              itemLabelBn="জন কারাবন্দি"
+              itemLabelBn={statusFilter === 'MARTYR_DECEASED' ? 'জন শহীদ / নিহত' : 'জন কারাবন্দি / নথিভুক্ত'}
             />
           </div>
         </div>

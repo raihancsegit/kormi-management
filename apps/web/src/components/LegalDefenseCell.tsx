@@ -98,15 +98,20 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
               </div>
             </div>
           ))}
-          <div className="rounded-xl overflow-hidden border border-slate-800">
-            <PaginationBar
-              currentPage={detPage}
-              totalItems={detentions.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={setDetPage}
-              itemLabelBn="টি মামলা"
-            />
-          </div>
+          {detentions.length === 0 ? (
+            <p className="text-xs text-slate-400 py-6 text-center">কোনো সক্রিয় কারাবন্দি মামলা পাওয়া যায়নি।</p>
+          ) : (
+            <div className="rounded-xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={detPage}
+                totalItems={detentions.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setDetPage}
+                itemLabelBn="টি মামলা"
+                compact
+              />
+            </div>
+          )}
         </div>
 
         <div className="glass-card rounded-2xl p-4 border border-slate-800 space-y-3">
@@ -121,15 +126,20 @@ export const LegalDefenseCell: React.FC<LegalDefenseCellProps> = ({ currentUser 
               {w.notes_bn && <p className="text-slate-300">{w.notes_bn}</p>}
             </div>
           ))}
-          <div className="rounded-xl overflow-hidden border border-slate-800">
-            <PaginationBar
-              currentPage={welPage}
-              totalItems={welfare.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={setWelPage}
-              itemLabelBn="টি পরিবার"
-            />
-          </div>
+          {welfare.length === 0 ? (
+            <p className="text-xs text-slate-400 py-6 text-center">এখনো কোনো পরিবার কল্যাণ কেস যুক্ত করা হয়নি।</p>
+          ) : (
+            <div className="rounded-xl overflow-hidden border border-slate-800">
+              <PaginationBar
+                currentPage={welPage}
+                totalItems={welfare.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setWelPage}
+                itemLabelBn="টি পরিবার"
+                compact
+              />
+            </div>
+          )}
         </div>
       </div>
     </div>

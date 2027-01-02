@@ -587,7 +587,7 @@ export const PublicMediaShield: React.FC = () => {
                   className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold flex items-center gap-1"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  {briefingCopied ? '✅ ব্রিফিং কপি হয়েছে!' : '📋 ডেইলি ব্রিফিং কপি'}
+                  {briefingCopied ? '✅ ব্রিফিং কপি হয়েছে!' : 'ডেইলি ব্রিফিং কপি'}
                 </button>
                 <button
                   onClick={handleExportCsv}
@@ -628,7 +628,7 @@ export const PublicMediaShield: React.FC = () => {
                   onClick={() => setShowAddModal(true)}
                   className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1"
                 >
-                  <Plus className="w-3.5 h-3.5" /> + পাবলিক পোস্ট লগ করুন
+                  <Plus className="w-3.5 h-3.5" /> পাবলিক পোস্ট লগ করুন
                 </button>
               </div>
             </div>
@@ -658,7 +658,7 @@ export const PublicMediaShield: React.FC = () => {
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
-                {scanning ? 'লাইভ স্ক্যান চলছে...' : '🔍 লাইভ স্ক্যান চালান'}
+                {scanning ? 'লাইভ স্ক্যান চলছে...' : 'লাইভ স্ক্যান চালান'}
               </button>
             </div>
 
@@ -847,7 +847,10 @@ export const PublicMediaShield: React.FC = () => {
               )}
               {monitorConfig?.last_auto_scan_at && (
                 <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-800">
-                  ⏱️ সর্বশেষ স্ক্যান: {new Date(monitorConfig.last_auto_scan_at).toLocaleString('bn-BD')}
+                  ⏱️ সর্বশেষ স্ক্যান:{' '}
+                  {monitorConfig.last_auto_scan_at && !Number.isNaN(Date.parse(monitorConfig.last_auto_scan_at))
+                    ? new Date(monitorConfig.last_auto_scan_at).toLocaleString('bn-BD')
+                    : 'এখনো স্ক্যান হয়নি'}
                 </p>
               )}
             </div>

@@ -4709,7 +4709,11 @@ const server = http.createServer(async (req, res) => {
         list = list.filter((r) => r.reported_by_id === reportedById || r.cadre_id === reportedById);
       }
       if (status && status !== 'ALL') {
-        list = list.filter((r) => r.current_status === status);
+        if (status === 'ALL_IN_JAIL') {
+          list = list.filter((r) => r.current_status === 'IN_JAIL' || r.current_status === 'RE_ARRESTED_AT_GATE' || r.current_status === 'IN_CUSTODY_THANA');
+        } else {
+          list = list.filter((r) => r.current_status === status);
+        }
       }
       if (repeatOnly) {
         list = list.filter((r) => (r.arrest_count || 1) >= 2);

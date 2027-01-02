@@ -391,6 +391,7 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
                 pageSize={DOSSIER_PAGE_SIZE}
                 onPageChange={setDossierPage}
                 itemLabelBn="টি ডসিয়ার"
+                compact
               />
             </div>
           )}
@@ -422,11 +423,20 @@ export const OverviewCockpit: React.FC<OverviewCockpitProps> = ({
               key={task.id}
               className="flex items-center gap-4 p-3.5 rounded-xl bg-obsidian-950/80 border border-slate-800/80"
             >
-              <img
-                src={task.photo_url}
-                alt={task.notes}
-                className="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-700"
-              />
+              {task.photo_url ? (
+                <img
+                  src={task.photo_url}
+                  alt={task.notes}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
+                  className="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-700"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-xl shrink-0 border border-slate-700 bg-slate-900/70 flex items-center justify-center text-cyan-400 text-xs font-bold">
+                  🎙️
+                </div>
+              )}
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold bg-cyan-500/20 text-cyan-400 px-2 py-0.5 rounded-full">
